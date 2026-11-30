@@ -31,6 +31,8 @@
 @jump afterstarter
 
 *afterstarter
+// 最初の1匹をもらった（博士の会話・ふしぎな いし の条件に使う）
+@on got_starter
 #博士
 いい選択だ。\nさっそく、草むらで練習してみよう。
 

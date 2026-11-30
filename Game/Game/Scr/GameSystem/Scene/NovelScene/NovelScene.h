@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,6 +13,7 @@ class ItemData;
 class Inventory;
 class BattleScene;
 class GameFlags;
+class MonsterDex;
 
 // ストーリー（ノベルパート）を再生するシーン
 //
@@ -54,6 +56,12 @@ public:
 		const ItemData* items = nullptr, Inventory* inventory = nullptr,
 		GameFlags* flags = nullptr);
 
+	// 台本の @heal で回復したときに呼ぶ関数（フィールド側で「最後に回復した場所」を覚えるため。省略可）
+	void SetOnHeal(std::function<void(void)> onHeal) { onHeal_ = std::move(onHeal); }
+
+	// 図鑑（台本の @battle で見たモンスターを記録する。省略可）
+	void SetDex(MonsterDex* dex) { dex_ = dex; }
+
 	// スクリプト内の変数を読む（終了後のフラグ確認用。PopScene後もshared_ptrを持っていれば読める）
 	int GetVar(const std::string& name) const { return novel_.GetVar(name); }
 
@@ -71,7 +79,9 @@ private:
 	MonsterParty* party_ = nullptr;
 	const ItemData* items_ = nullptr;
 	Inventory* inventory_ = nullptr;
-	GameFlags* flags_ = nullptr;	// ゲーム全体のフラグ（台本の $名前）。nullptrなら $名前 もこのシーン限り
+	GameFlags* flags_ = nullptr;
+	std::function<void(void)> onHeal_;	// @heal のときに呼ぶ（なくてもよい）
+	MonsterDex* dex_ = nullptr;			// 図鑑（なくてもよい）	// ゲーム全体のフラグ（台本の $名前）。nullptrなら $名前 もこのシーン限り
 
 	// @battle で積んだバトル。終わるまで、ノベルの進行を止める
 	std::shared_ptr<BattleScene> battle_;

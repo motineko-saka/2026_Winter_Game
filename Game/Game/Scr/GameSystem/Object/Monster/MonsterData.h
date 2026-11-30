@@ -43,6 +43,18 @@ enum class MoveEffect
 	DEF_DOWN,       // 防御ランク低下
 	HEAL,           // 回復
 	RECOIL,         // 反動
+	SLEEP,          // 睡眠
+	BURN,           // 火傷
+	DREAM,          // 夢（ゆめうつつで自分を攻撃することがある）
+	COLD,           // 風邪（くしゃみで動けないことがある・防御が下がる）
+	ATK_DOWN,       // 攻撃ランク低下（相手）
+	DEF_UP,         // 防御ランク上昇（自分）
+	SPD_UP,         // 素早さランク上昇（自分）
+	SPD_DOWN,       // 素早さランク低下（相手）
+	SPATK_UP,       // 特攻ランク上昇（自分）
+	SPATK_DOWN,     // 特攻ランク低下（相手）
+	SPDEF_UP,       // 特防ランク上昇（自分）
+	SPDEF_DOWN,     // 特防ランク低下（相手）
 };
 
 // 状態異常
@@ -54,6 +66,7 @@ enum class StatusAilment
 	BURN,      // 火傷
 	DREAM,     // 夢
 	COLD,      // 風邪
+	PARALYSIS, // 麻痺（セーブの数値がずれないよう末尾に追加）
 };
 
 // 経験値の成長曲線
@@ -75,6 +88,14 @@ enum class AnimPos
 // ---------- マスターデータ（変わらない定義） ----------
 
 // 技
+// 技の分類：物理は「攻撃・防御」、特殊は「特攻・特防」でダメージを計算する
+enum class MoveCategory
+{
+	PHYSICAL,	// 物理
+	SPECIAL,	// 特殊
+	STATUS,		// 変化（ダメージなし）
+};
+
 struct MoveData
 {
 	int id;              // 技のID
@@ -88,6 +109,7 @@ struct MoveData
 	int effectValue;     // 効果の数値（上昇段階、回復量など）
 	int effectChance;    // 効果発動確率（%）
 	std::string description; // 説明
+	MoveCategory category = MoveCategory::PHYSICAL;	// 物理／特殊／変化
 	int animId = 0;      // 技エフェクトのID（自分が使うとき。0ならエフェクトなし）
 	int enemyAnimId = 0; // 相手が使うときのエフェクトID（0なら animId と同じ）
 };
@@ -136,6 +158,8 @@ struct MonsterMasterData
 	int baseAttack;     // 攻撃
 	int baseDefense;    // 防御
 	int baseSpeed;      // 素早さ
+	int baseSpAttack;   // 特攻（特殊技のダメージに使う）
+	int baseSpDefense;  // 特防（特殊技のダメージを減らす）
 
 	// 成長・捕獲
 	GrowthRate growthRate; // 成長率
@@ -173,6 +197,7 @@ struct MonsterInstance
 	int currentHp;       // 現在のHP
 	StatusAilment ailment; // 状態異常
 	std::array<MoveSlot, 4> moves; // 技のスロット
+	int heldItemId = 0;  // 持たせているアイテムのID（0なら何も持っていない）
 };
 
 class MonsterData
@@ -220,6 +245,9 @@ public:
 
 	// モンスターのマスターデータを取得する関数
 	const MonsterMasterData* GetMonster(int id) const;
+
+	// 読み込めたモンスターの図鑑番号を小さい順に返す（図鑑用）
+	std::vector<int> GetMonsterIds(void) const;
 
 	// 技エフェクトのデータを取得する関数
 	const MoveAnimData* GetMoveAnim(int id) const;

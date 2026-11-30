@@ -167,10 +167,18 @@
     <ClCompile Include="Scr\GameSystem\Scene\SceneManager.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\ShopScene\ShopScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\TitleScene\TitleScene.cpp" />
+    <ClCompile Include="Scr\AppSystem\Sound\SoundManager.cpp" />
+    <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterDex.cpp" />
+    <ClCompile Include="Scr\GameSystem\Scene\DexScene\DexScene.cpp" />
+    <ClCompile Include="Scr\GameSystem\Object\Palace\PalaceData.cpp" />
     <ClCompile Include="Scr\main.cpp" />
     <ClCompile Include="Scr\Utility\Utility.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Scr\AppSystem\Sound\SoundManager.h" />
+    <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterDex.h" />
+    <ClInclude Include="Scr\GameSystem\Scene\DexScene\DexScene.h" />
+    <ClInclude Include="Scr\GameSystem\Object\Palace\PalaceData.h" />
     <ClInclude Include="Scr\AppSystem\Application\Application.h" />
     <ClInclude Include="Scr\AppSystem\Camera\Camera2D.h" />
     <ClInclude Include="Scr\AppSystem\FpsControl\FpsControl.h" />

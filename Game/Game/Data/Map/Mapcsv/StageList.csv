@@ -1,3 +1,17 @@
-#マップID,地面csv,オブジェクトcsv,マップチップ画像,一つのチップのサイズのX,一つのチップのサイズのY,マップチップ画像のXの数,マップチップ画像のYの数
-0,Data/Map/Mapcsv/0.csv,,Data/Image/Map/mapchip1.png,64,64,10,10
-1,Data/Map/Mapcsv/1.csv,,Data/Image/Map/mapchip1.png,64,64,10,10
+#マップID,地面csv,オブジェクトcsv,マップチップ画像,一つのチップのサイズのX,一つのチップのサイズのY,マップチップ画像のXの数,マップチップ画像のYの数,地名
+0,Data/Map/Mapcsv/0.csv,Data/Map/Mapcsv/0_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,シモウミタウン
+1,Data/Map/Mapcsv/1.csv,,Data/Image/Map/mapchip1.png,64,64,10,20,1ばんどうろ
+2,Data/Map/Mapcsv/2.csv,,Data/Image/Map/mapchip1.png,64,64,10,20,2ばんどうろ
+3,Data/Map/Mapcsv/3.csv,Data/Map/Mapcsv/3_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,カミシロタウン
+4,Data/Map/Mapcsv/4.csv,Data/Map/Mapcsv/4_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,カミシロの宮殿
+5,Data/Map/Mapcsv/5.csv,Data/Map/Mapcsv/5_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,大宮殿（グランド・パレス）
+# ---- 建物の中（6～14）。地名が空なら、入っても地名は出ない ----
+6,Data/Map/Mapcsv/6.csv,Data/Map/Mapcsv/6_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,
+7,Data/Map/Mapcsv/7.csv,Data/Map/Mapcsv/7_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,
+8,Data/Map/Mapcsv/8.csv,Data/Map/Mapcsv/8_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,黒宝の聖堂
+9,Data/Map/Mapcsv/9.csv,Data/Map/Mapcsv/9_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,
+10,Data/Map/Mapcsv/10.csv,Data/Map/Mapcsv/10_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,
+11,Data/Map/Mapcsv/11.csv,Data/Map/Mapcsv/11_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,
+12,Data/Map/Mapcsv/12.csv,Data/Map/Mapcsv/12_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,
+13,Data/Map/Mapcsv/13.csv,Data/Map/Mapcsv/13_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,
+14,Data/Map/Mapcsv/14.csv,Data/Map/Mapcsv/14_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,20,

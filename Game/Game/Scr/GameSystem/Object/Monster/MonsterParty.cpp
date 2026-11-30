@@ -34,14 +34,16 @@ namespace
 	//  1行目：MONSTER_PARTY,バージョン
 	//  2行目：手持ちの数
 	//  3行目以降（1匹1行）：
-	//    図鑑番号,レベル,経験値,現在HP,状態異常,技ID1,PP1,技ID2,PP2,技ID3,PP3,技ID4,PP4,ニックネーム
+	//    図鑑番号,レベル,経験値,現在HP,状態異常,技ID1,PP1,技ID2,PP2,技ID3,PP3,技ID4,PP4,[H持ち物ID,]ニックネーム
 	//  ニックネームは最後なので、カンマが含まれていても読める。
+	//  持ち物は「H21」のように H を付けて書く（持っていなければ書かない）。
+	//  H が無い古いセーブもそのまま読める。
 	const char* const SAVE_MAGIC = "MONSTER_PARTY";
 	const int SAVE_VERSION = 1;
 	const int NUM_FIELDS = 13;	// ニックネームより前の数値の数
 
 	// 状態異常の最大値（StatusAilmentに追加したらここも更新する）
-	const int STATUS_MAX = static_cast<int>(StatusAilment::COLD);
+	const int STATUS_MAX = static_cast<int>(StatusAilment::PARALYSIS);
 
 	// 数字だけの文字列のときだけ true
 	bool ToIntStrict(const std::string& s, int& out)
@@ -102,7 +104,20 @@ namespace
 			}
 			start = pos + 1;
 		}
-		const std::string nickname = line.substr(start);
+		std::string nickname = line.substr(start);
+
+		// 持ち物（"H21,ニックネーム" の形のときだけ）
+		int heldItemId = 0;
+		if (nickname.size() >= 3 && nickname[0] == 'H')
+		{
+			const size_t comma = nickname.find(',');
+			int value = 0;
+			if (comma != std::string::npos && ToIntStrict(nickname.substr(1, comma - 1), value) && value > 0)
+			{
+				heldItemId = value;
+				nickname = nickname.substr(comma + 1);
+			}
+		}
 
 		const MonsterMasterData* master = data.GetMonster(nums[0]);
 		if (master == nullptr)
@@ -128,6 +143,7 @@ namespace
 		const int maxHp = MonsterParty::CalcMaxHp(*master, level);
 		out.currentHp = std::max(0, std::min(nums[3], maxHp));
 		out.ailment = static_cast<StatusAilment>(nums[4]);
+		out.heldItemId = heldItemId;
 
 		for (size_t i = 0; i < out.moves.size(); i++)
 		{
@@ -359,6 +375,18 @@ int MonsterParty::CalcSpeed(const MonsterMasterData& master, int level)
 	return BaseStat(master.baseSpeed, level) + 5;
 }
 
+int MonsterParty::CalcSpAttack(const MonsterMasterData& master, int level)
+{
+	level = ClampLevel(level);
+	return BaseStat(master.baseSpAttack, level) + 5;
+}
+
+int MonsterParty::CalcSpDefense(const MonsterMasterData& master, int level)
+{
+	level = ClampLevel(level);
+	return BaseStat(master.baseSpDefense, level) + 5;
+}
+
 int MonsterParty::GetMaxHp(const MonsterData& data, const MonsterInstance& monster)
 {
 	const MonsterMasterData* master = data.GetMonster(monster.monsterId);
@@ -459,6 +487,10 @@ std::string MonsterParty::ToSaveLine(const MonsterInstance& monster)
 	for (const auto& slot : monster.moves)
 	{
 		oss << "," << slot.moveId << "," << slot.currentPp;
+	}
+	if (monster.heldItemId > 0)
+	{
+		oss << ",H" << monster.heldItemId;	// 持ち物
 	}
 	oss << "," << SanitizeName(monster.nickname);
 	return oss.str();

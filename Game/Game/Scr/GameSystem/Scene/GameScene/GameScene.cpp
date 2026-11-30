@@ -1,4 +1,5 @@
 ﻿#include "GameScene.h"
+#include "../../../AppSystem/Sound/SoundManager.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -44,9 +45,10 @@ namespace
 	// 歩きのコマを切り替えるピクセル数（これだけ歩くごとに次のコマ）
 	const int TRAINER_WALK_ANIM_PIXELS = 12;
 
-	// トレーナー画像を描く倍率（1.0 = 画像そのままの大きさ。プレイヤーと同じ大きさにしたいときは 1.0）
-	// プレイヤーより大きい／小さいときは、ここを変える（例：プレイヤーが画像の1.5倍なら 1.5）
-	const double TRAINER_DRAW_SCALE = 1.0;
+	// NPC（トレーナー・画像付きイベント）を描く高さ（ピクセル）
+	// 画像の大きさに関係なく、この高さにそろえて描く（横は縦横比を保つ）
+	// プレイヤーは 64x64 の画像を 0.5倍で描いている → 32。プレイヤーの倍率を変えたら、ここも 64×倍率 にする
+	const int TRAINER_DRAW_HEIGHT = 32;
 
 	// ---------- 回復スポット ----------
 	// 画像（5列x4行・1コマ480x480 のアニメーション）。Data/Image/Effect/ に置く
@@ -68,18 +70,34 @@ namespace
 	// 「回復した」メッセージを出しておくフレーム数
 	const int HEAL_MESSAGE_FRAMES = 120;
 
+	// 地名を出しておくフレーム数（最後の30フレームで消えていく）
+	const int STAGE_NAME_FRAMES = 150;
+
 	// ---------- ゲームクリア（α版） ----------
 	// このトレーナー（Trainer.csv の id）に勝ったらゲームクリア
-	const int CLEAR_TRAINER_ID = 1;
+	// ※GrandPalace.csv の統率者（グランドマスター）がいればそちらが優先。これは CSV が無いときの予備
+	const int CLEAR_TRAINER_ID = 105;
 
-	// 画像をタイルの中央に、TRAINER_DRAW_SCALE の大きさで描く（mirror = 左右反転）
+	// ---------- はじめからのときの持ち物 ----------
+	// true にすると、テスト用に Item.csv の ID 1〜20 を5個ずつ持たせる（デバッグ用）
+	const bool DEBUG_GIVE_ALL_ITEMS = false;
+	const int START_MONEY = 3000;		// はじめの所持金
+	// はじめの持ち物：{ アイテムID, 個数 }
+	const int START_ITEMS[][2] =
+	{
+		{ 1, 3 },	// キズぐすり
+		{ 12, 5 },	// モンスターボール
+	};
+
+	// 画像をタイルの中央に、高さ TRAINER_DRAW_HEIGHT にそろえて描く（mirror = 左右反転）
 	void DrawTrainerImage(int img, int tileX, int tileY, int csx, int csy, bool mirror)
 	{
 		int w = 0;
 		int h = 0;
 		GetGraphSize(img, &w, &h);
-		const int dw = static_cast<int>(w * TRAINER_DRAW_SCALE);
-		const int dh = static_cast<int>(h * TRAINER_DRAW_SCALE);
+		const double scale = (h > 0) ? static_cast<double>(TRAINER_DRAW_HEIGHT) / h : 1.0;
+		const int dw = static_cast<int>(w * scale);
+		const int dh = static_cast<int>(h * scale);
 		const int x0 = tileX + (csx - dw) / 2;
 		const int y0 = tileY + (csy - dh) / 2;
 		if (mirror)
@@ -369,6 +387,7 @@ void GameScene::Init(void)
 	itemData_.Init();
 	inventory_.Init();
 	monsterBox_.Init();
+	dex_.Init();
 
 	trainerData_.Init();
 	eventData_.Init();
@@ -387,15 +406,32 @@ void GameScene::Init(void)
 	currentSlot_ = -1;
 	playFrames_ = 0;
 
-	// テスト用：Item.csv の ID 1〜5 を5個ずつ持たせる（存在するIDだけ）
-	// ※本番では、ショップや拾得で増える形に差し替える
-	for (int id = 1; id <= 15; id++)
+	healStageId_ = -1;
+	healPosX_ = 0.0f;
+	healPosY_ = 0.0f;
+
+	// はじめの持ち物と所持金（DEBUG_GIVE_ALL_ITEMS が true なら、テスト用に全部5個ずつ）
+	if (DEBUG_GIVE_ALL_ITEMS)
 	{
-		if (itemData_.GetItem(id) != nullptr)
+		for (int id = 1; id <= 20; id++)
 		{
-			inventory_.Add(id, 5);
+			if (itemData_.GetItem(id) != nullptr)
+			{
+				inventory_.Add(id, 5);
+			}
 		}
 	}
+	else
+	{
+		for (const auto& entry : START_ITEMS)
+		{
+			if (itemData_.GetItem(entry[0]) != nullptr)
+			{
+				inventory_.Add(entry[0], entry[1]);
+			}
+		}
+	}
+	money_ = START_MONEY;
 
 	// 図鑑番号7番のモンスターをLv5で手持ちに入れる
 	//MonsterInstance starter;
@@ -417,6 +453,7 @@ void GameScene::Load(void)
 	monsterData_.Load();
 	itemData_.Load();
 	trainerData_.Load();
+	palaceData_.Load();		// Palace.csv / GrandPalace.csv
 	eventData_.Load();
 	shopData_.Load();
 
@@ -451,10 +488,38 @@ void GameScene::Update(void)
 	// バトルが終わっていたら、結果を受け取って処理する
 	CheckBattleResult();
 
+	// 手持ち・ボックスにいるモンスターを図鑑に「つかまえた」として記録する（もらった・進化した も含む）
+	dex_.SyncCaught(monsterParty_, &monsterBox_);
+
+	// ロザリオの数をフラグ rosario に、8個そろったら grand_palace_open を立てる（Event.csv の条件用）
+	palaceData_.SyncRosarioFlags(flags_);
+
+#ifdef _DEBUG
+	// デバッグ：F1 でロザリオを全部もらう（大宮殿のテスト用）
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_F1))
+	{
+		for (const auto& p : palaceData_.GetPalaces())
+		{
+			flags_.On(PalaceData::RosarioFlag(p.id));
+		}
+	}
+#endif
+
+	// フィールドのBGM（Sound.csv に field_<ステージID> があればそれ、なければ field）
+	{
+		SoundManager& sound = SoundManager::GetInstance();
+		const std::string stageKey = "field_" + std::to_string(StageManager::GetInstance()->GetCurrentStageId());
+		sound.PlayBgm(sound.HasSound(stageKey) ? stageKey : "field");
+	}
+
 	// 「回復した」メッセージの表示時間
 	if (healMessageTimer_ > 0)
 	{
 		healMessageTimer_--;
+	}
+	if (stageNameTimer_ > 0)
+	{
+		stageNameTimer_--;
 	}
 
 	// 全滅演出中は操作を受け付けない
@@ -479,6 +544,8 @@ void GameScene::Update(void)
 		pause->Setup(&monsterData_, &monsterParty_, &itemData_, &inventory_,
 			[this]() { return SaveGame(); });
 		pause->SetBox(&monsterBox_);		// メニューの「ボックス」で開けるように
+		pause->SetDex(&dex_);				// メニューの「ずかん」で開けるように
+		pause->SetPlayerInfo(money_, palaceData_.SyncRosarioFlags(flags_), palaceData_.GetRequiredRosarios());
 		SceneManager::GetInstance()->PushScene(pause);
 	}
 
@@ -514,6 +581,19 @@ void GameScene::Update(void)
 		lastStageId_ = StageManager::GetInstance()->GetCurrentStageId();
 		RebuildTrainerBlocks();
 
+		// 地名を出す（StageList.csv の9列目）。同じ名前のマップどうしの移動では出さない
+		// 地名が空のマップ（家の中など）では何も出さず、前の地名を覚えたままにする
+		// （家から外に出たときに、町の名前がもう一度出ないように）
+		const std::string name = StageManager::GetInstance()->GetStageName(lastStageId_);
+		if (!name.empty() && name != stageName_)
+		{
+			stageNameTimer_ = STAGE_NAME_FRAMES;
+		}
+		if (!name.empty())
+		{
+			stageName_ = name;
+		}
+
 		// 新しいマップに来たので、AUTO イベントと TOUCH の判定をやり直す
 		autoFired_.clear();
 		lastEventTileX_ = -1;
@@ -539,6 +619,12 @@ void GameScene::Update(void)
 	// 戦えるモンスターがいない／バトル結果の処理待ちのときは判定しない
 	if (battle_ == nullptr && monsterParty_.HasAlive())
 	{
+		// 隣のトレーナーに話しかけたら勝負（宮殿の主など、視線0のトレーナーはこれでだけ始まる）
+		if (CheckTrainerTalk())
+		{
+			return;
+		}
+
 		// トレーナーに見つかったら勝負（野生のエンカウントより優先）
 		if (CheckTrainerSight())
 		{
@@ -584,6 +670,9 @@ void GameScene::Draw(void)
 
 	// 回復したメッセージ
 	DrawHealMessage();
+
+	// 地名
+	DrawStageName();
 
 	// 全滅演出（暗転とメッセージ）
 	DrawDefeat();
@@ -654,6 +743,7 @@ void GameScene::StartBattle(int monsterId, int level)
 	battle_->Setup(&monsterData_, &monsterParty_, monsterId, level);
 	battle_->SetItems(&itemData_, &inventory_);		// バッグを使えるようにする
 	battle_->SetBox(&monsterBox_);					// 手持ちが満員のときの捕獲先（ボックス）
+	battle_->SetDex(&dex_);							// 図鑑に記録する
 	battle_->SetPlayerImages({
 	"Data/Image/Player/1.png",
 	"Data/Image/Player/2.png",
@@ -668,6 +758,8 @@ void GameScene::StartStory(const std::string& scriptPath)
 {
 	auto novel = std::make_shared<NovelScene>();
 	novel->Setup(scriptPath, &monsterData_, &monsterParty_, &itemData_, &inventory_, &flags_);
+	novel->SetOnHeal([this]() { RememberHealPoint(); });	// 台本の @heal で回復したら、ここを復活地点にする
+	novel->SetDex(&dex_);
 	SceneManager::GetInstance()->PushScene(novel);
 }
 
@@ -716,9 +808,25 @@ void GameScene::CheckBattleResult(void)
 	{
 		defeatedTrainers_.insert(trainerId);
 		money_ += prize;
+		SyncTrainerFlags();		// Event.csv の条件「trainer_<ID>_won」で使えるように
 
-		// クリア対象のトレーナーに勝ったら、ゲームクリアへ
-		if (trainerId == CLEAR_TRAINER_ID)
+		// パレスの主に勝ったら、ロザリオを手に入れる
+		const PalaceInfo* palace = palaceData_.FindByMaster(trainerId);
+		if (palace != nullptr)
+		{
+			flags_.On(PalaceData::RosarioFlag(palace->id));
+			palaceData_.SyncRosarioFlags(flags_);
+			SoundManager::GetInstance().PlaySe("item");
+			if (!palace->winScript.empty())
+			{
+				StartStory(palace->winScript);		// 「ロザリオを てにいれた！」などの演出
+			}
+		}
+
+		// 統率者（グランドマスター）に勝ったら、ゲームクリアへ
+		// ※GrandPalace.csv が無いときは CLEAR_TRAINER_ID に勝ったらクリア
+		const int clearId = (palaceData_.GetGrandMasterId() > 0) ? palaceData_.GetGrandMasterId() : CLEAR_TRAINER_ID;
+		if (trainerId == clearId)
 		{
 			SceneManager::GetInstance()->PushScene(std::make_shared<GameClearScene>());
 		}
@@ -727,6 +835,15 @@ void GameScene::CheckBattleResult(void)
 	// 勝ち・逃げた・捕まえた は手持ちやバッグがバトル側で更新済みなので、ここでは何もしない
 	if (result == BattleScene::Result::LOSE)
 	{
+		// 大宮殿で負けたら、守護者の四柱の勝ちを取り消す（最初から挑戦し直し）
+		if (trainerId >= 0 && palaceData_.IsGrandPalaceTrainer(trainerId))
+		{
+			for (int id : palaceData_.GetGrandPalaceTrainerIds())
+			{
+				defeatedTrainers_.erase(id);
+				flags_.Off("trainer_" + std::to_string(id) + "_won");
+			}
+		}
 		StartDefeat();
 	}
 }
@@ -810,7 +927,7 @@ void GameScene::DrawDefeat(void) const
 
 	const int black = GetColor(0, 0, 0);
 	DrawFormatString(x1 + 20, y1 + 25, black, "てもちの モンスターが みんな たおれてしまった…");
-	DrawFormatString(x1 + 20, y1 + 55, black, "はじまりの まちに もどされ、モンスターは かいふくした！");
+	DrawFormatString(x1 + 20, y1 + 55, black, "さいごに やすんだ ばしょに もどされ、モンスターは かいふくした！");
 
 	// 点滅する「次へ」の合図
 	if ((defeatTimer_ / 30) % 2 == 0)
@@ -821,14 +938,63 @@ void GameScene::DrawDefeat(void) const
 
 void GameScene::RecoverFromDefeat(void)
 {
-	// 手持ちを全回復して、最初の街に戻す
-	// ※回復所を作ったら「最後に寄った回復所」に戻すように差し替える
+	// 手持ちを全回復して、最後に回復した場所（まだなければ最初の街）に戻す
 	HealParty();
-	StageManager::GetInstance()->ChangeStage(0);
-	player_->Init();		// 開始位置に戻す
+	if (healStageId_ >= 0)
+	{
+		StageManager::GetInstance()->ChangeStage(healStageId_);
+		player_->SetWorldPos(healPosX_, healPosY_);
+	}
+	else
+	{
+		StageManager::GetInstance()->ChangeStage(0);
+		player_->Init();		// 開始位置に戻す
+	}
+	lastStageId_ = -1;		// 通行不可マスやイベントの判定をやり直す
+	autoFired_.clear();
 
 	// 暗転中はUpdateが止まっているので、カメラもここで合わせておく
 	Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
+}
+
+void GameScene::DrawStageName(void) const
+{
+	if (stageNameTimer_ <= 0 || stageName_.empty())
+	{
+		return;
+	}
+	const int alpha = std::min(255, stageNameTimer_ * 255 / 30);
+	const int w = GetDrawStringWidth(stageName_.c_str(), static_cast<int>(stageName_.size()));
+	const int x1 = 24;
+	const int y1 = 24;
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha * 220 / 255);
+	DrawBox(x1, y1, x1 + w + 48, y1 + 44, 0xFFFFFF, true);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
+	DrawBox(x1, y1, x1 + w + 48, y1 + 44, 0x333333, false);
+	DrawString(x1 + 24, y1 + 14, stageName_.c_str(), 0x000000);
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+}
+
+void GameScene::RememberHealPoint(void)
+{
+	healStageId_ = StageManager::GetInstance()->GetCurrentStageId();
+	healPosX_ = static_cast<float>(player_->GetWorldPosX());
+	healPosY_ = static_cast<float>(player_->GetWorldPosY());
+}
+
+void GameScene::SyncTrainerFlags(void)
+{
+	for (int id : defeatedTrainers_)
+	{
+		flags_.On("trainer_" + std::to_string(id) + "_won");
+
+		// 宮殿の主に勝っていれば、ロザリオも持っていることにする（ロザリオができる前のセーブ用）
+		const PalaceInfo* palace = palaceData_.FindByMaster(id);
+		if (palace != nullptr)
+		{
+			flags_.On(PalaceData::RosarioFlag(palace->id));
+		}
+	}
 }
 
 void GameScene::HealParty(void)
@@ -878,6 +1044,7 @@ bool GameScene::SaveGame(void)
 	ok = inventory_.Save(SaveSystem::SlotFile(slot, "inventory.csv").c_str()) && ok;
 	ok = flags_.Save(SaveSystem::SlotFile(slot, "flags.csv").c_str()) && ok;	// ゲーム全体のフラグ
 	ok = monsterBox_.Save(SaveSystem::SlotFile(slot, "box.csv")) && ok;			// ボックス
+	ok = dex_.Save(SaveSystem::SlotFile(slot, "dex.csv")) && ok;				// 図鑑
 
 	// ゲームの進行状態（今いるステージとプレイヤーの位置）
 	// いったん別名で書いてから差し替える（書き込み途中で失敗しても元のセーブが壊れない）
@@ -909,6 +1076,9 @@ bool GameScene::SaveGame(void)
 			firstId = false;
 		}
 		ofs << "\n";
+
+		// 4行目：最後に回復した場所（ステージID,X,Y）。全滅したらここに戻る
+		ofs << healStageId_ << "," << static_cast<int>(healPosX_) << "," << static_cast<int>(healPosY_) << "\n";
 
 		ofs.flush();
 		if (!ofs)
@@ -954,10 +1124,11 @@ bool GameScene::LoadGame(int slot)
 	{
 		return false;
 	}
-	std::string header, line2, line3;
+	std::string header, line2, line3, line4;
 	std::getline(ifs, header);
 	std::getline(ifs, line2);
 	std::getline(ifs, line3);
+	std::getline(ifs, line4);		// 古いセーブには無い（そのときは、はじまりの位置に戻る）
 	if (header.compare(0, 4, "GAME") != 0)
 	{
 		return false;
@@ -986,6 +1157,7 @@ bool GameScene::LoadGame(int slot)
 	ok = monsterParty_.Load(SaveSystem::SlotFile(slot, "party.csv"), monsterData_) && ok;
 	ok = inventory_.Load(SaveSystem::SlotFile(slot, "inventory.csv"), itemData_) && ok;	// ★要確認：Inventory.h の Load の引数
 	ok = flags_.Load(SaveSystem::SlotFile(slot, "flags.csv").c_str()) && ok;
+	ok = dex_.Load(SaveSystem::SlotFile(slot, "dex.csv")) && ok;	// 無いときは空の図鑑（古いセーブ）
 
 	// ボックス（box.csv が無い古いセーブは、空のボックスとして始める）
 	{
@@ -1011,6 +1183,20 @@ bool GameScene::LoadGame(int slot)
 	player_->SetWorldPos(static_cast<float>(posX), static_cast<float>(posY));
 	money_ = money;
 	defeatedTrainers_ = defeated;
+	SyncTrainerFlags();		// 古いセーブでも、倒したトレーナーのフラグを立てておく
+	{
+		int hs = -1, hx = 0, hy = 0;
+		if (sscanf_s(line4.c_str(), "%d,%d,%d", &hs, &hx, &hy) == 3)
+		{
+			healStageId_ = hs;
+			healPosX_ = static_cast<float>(hx);
+			healPosY_ = static_cast<float>(hy);
+		}
+		else
+		{
+			healStageId_ = -1;
+		}
+	}
 	playFrames_ = info.playSeconds * 60;
 	currentSlot_ = slot;					// このあとのセーブは、このスロットに上書きする
 
@@ -1035,6 +1221,7 @@ void GameScene::StartTrainerBattle(const TrainerSpawn& spawn)
 	battle_ = std::make_shared<BattleScene>();
 	battle_->SetupTrainer(&monsterData_, &monsterParty_, trainer);
 	battle_->SetItems(&itemData_, &inventory_);
+	battle_->SetDex(&dex_);
 	battle_->SetPlayerImages({
 		"Data/Image/Player/1.png",
 		"Data/Image/Player/2.png",
@@ -1097,6 +1284,48 @@ bool GameScene::CheckTrainerSight(void)
 			{
 				break;
 			}
+		}
+	}
+	return false;
+}
+
+bool GameScene::CheckTrainerTalk(void)
+{
+	const InputManager* input = InputManager::GetInstance();
+	const bool actionKey = input->IsTrgDown(KEY_INPUT_RETURN)
+		|| input->IsTrgDown(KEY_INPUT_SPACE)
+		|| input->IsTrgDown(KEY_INPUT_Z);
+	if (!actionKey)
+	{
+		return false;
+	}
+
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0)
+	{
+		return false;
+	}
+	const int px = static_cast<int>(player_->GetWorldPosX()) / csx;
+	const int py = static_cast<int>(player_->GetWorldPosY()) / csy;
+	const int stageId = sm->GetCurrentStageId();
+
+	for (const TrainerSpawn& s : trainerData_.GetSpawns())
+	{
+		if (s.stageId != stageId || defeatedTrainers_.count(s.trainerId) > 0)
+		{
+			continue;
+		}
+		int ox = s.tileX;
+		int oy = s.tileY;
+		GetTrainerTile(s, ox, oy);
+
+		// 上下左右のとなり（イベントの ACTION と同じ判定）
+		if (std::abs(px - ox) + std::abs(py - oy) == 1)
+		{
+			StartTrainerBattle(s);
+			return true;
 		}
 	}
 	return false;
@@ -1369,6 +1598,8 @@ bool GameScene::CheckHealSpot(void)
 	}
 
 	HealParty();
+	RememberHealPoint();
+	SoundManager::GetInstance().PlaySe("heal");
 	healMessageTimer_ = HEAL_MESSAGE_FRAMES;
 	return true;
 }
@@ -1448,6 +1679,8 @@ void GameScene::GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY
 
 void GameScene::StartTrainerEvent(const TrainerSpawn& spawn, int tileX, int tileY, int gap)
 {
+	SoundManager::GetInstance().PlaySe("alert");	// 見つかった！
+
 	eventSpawn_ = spawn;
 	eventStartX_ = tileX;
 	eventStartY_ = tileY;

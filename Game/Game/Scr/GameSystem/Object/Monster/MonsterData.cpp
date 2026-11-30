@@ -1,4 +1,5 @@
 #include "MonsterData.h"
+#include <algorithm>
 #include <cassert>
 #include <fstream>
 #include <sstream>
@@ -48,6 +49,18 @@ namespace
 			{ "DEF_DOWN",  MoveEffect::DEF_DOWN },
 			{ "HEAL",      MoveEffect::HEAL },
 			{ "RECOIL",    MoveEffect::RECOIL },
+			{ "SLEEP",     MoveEffect::SLEEP },
+			{ "BURN",      MoveEffect::BURN },
+			{ "DREAM",     MoveEffect::DREAM },
+			{ "COLD",      MoveEffect::COLD },
+			{ "ATK_DOWN",  MoveEffect::ATK_DOWN },
+			{ "DEF_UP",    MoveEffect::DEF_UP },
+			{ "SPD_UP",    MoveEffect::SPD_UP },
+			{ "SPD_DOWN",  MoveEffect::SPD_DOWN },
+			{ "SPATK_UP",  MoveEffect::SPATK_UP },
+			{ "SPATK_DOWN", MoveEffect::SPATK_DOWN },
+			{ "SPDEF_UP",  MoveEffect::SPDEF_UP },
+			{ "SPDEF_DOWN", MoveEffect::SPDEF_DOWN },
 		};
 		return table;
 	}
@@ -261,6 +274,12 @@ bool MonsterData::LoadMoves(const std::string& path)
 				return false;	// 列が足りない
 			}
 
+			// 技名が空の行は「あとで作る予定の枠」として飛ばす
+			if (r[1].empty())
+			{
+				continue;
+			}
+
 			MoveData m{};
 			m.id = ToInt(r[0]);
 			m.name = r[1];
@@ -281,6 +300,18 @@ bool MonsterData::LoadMoves(const std::string& path)
 			m.description = r[10];
 			m.animId = (r.size() > 11) ? ToInt(r[11]) : 0;	// 技エフェクトのID（省略可）
 			m.enemyAnimId = (r.size() > 12) ? ToInt(r[12]) : 0;	// 相手が使うときのエフェクトID（省略可）
+
+			// 分類（省略可）。空なら、威力があれば物理・なければ変化
+			const std::string cat = (r.size() > 13) ? r[13] : "";
+			if (cat == "SPECIAL")		{ m.category = MoveCategory::SPECIAL; }
+			else if (cat == "STATUS")	{ m.category = MoveCategory::STATUS; }
+			else if (cat == "PHYSICAL")	{ m.category = MoveCategory::PHYSICAL; }
+			else if (cat.empty())		{ m.category = (m.power > 0) ? MoveCategory::PHYSICAL : MoveCategory::STATUS; }
+			else						{ return false;	/* 分類の綴り間違い */ }
+			if (m.power <= 0)
+			{
+				m.category = MoveCategory::STATUS;	// 威力0は必ず変化技
+			}
 
 			moves_[m.id] = m;
 		}
@@ -312,6 +343,13 @@ bool MonsterData::LoadMonsters(const std::string& path)
 				return false;
 			}
 
+			// 名前や成長率・HPが空の行は「まだ作っていないモンスター」として飛ばす
+			// （以前はここで読み込みが止まり、それ以降のモンスターが全部読めなかった）
+			if (r[1].empty() || r[8].empty() || r[4].empty())
+			{
+				continue;
+			}
+
 			MonsterMasterData m{};
 			m.id = ToInt(r[0]);
 			m.name = r[1];
@@ -325,6 +363,9 @@ bool MonsterData::LoadMonsters(const std::string& path)
 			m.baseAttack = ToInt(r[5]);
 			m.baseDefense = ToInt(r[6]);
 			m.baseSpeed = ToInt(r[7]);
+			// 特攻・特防（16・17列目。省略したら攻撃・防御と同じ）
+			m.baseSpAttack = (r.size() > 16 && !r[16].empty()) ? ToInt(r[16]) : m.baseAttack;
+			m.baseSpDefense = (r.size() > 17 && !r[17].empty()) ? ToInt(r[17]) : m.baseDefense;
 			m.baseExp = ToInt(r[9]);
 			m.catchRate = ToInt(r[10]);
 			m.iconPath = r[11];
@@ -357,6 +398,7 @@ bool MonsterData::LoadLearnset(const std::string& path)
 		pair.second.learnset.clear();
 	}
 
+	bool ok = true;
 	try
 	{
 		for (const auto& r : rows)
@@ -369,7 +411,8 @@ bool MonsterData::LoadLearnset(const std::string& path)
 			auto it = monsters_.find(ToInt(r[0]));
 			if (it == monsters_.end() || GetMove(ToInt(r[2])) == nullptr)
 			{
-				return false;	// 存在しないモンスターか技を指している
+				ok = false;		// 存在しないモンスターか技を指している（この行だけ飛ばす）
+				continue;
 			}
 
 			LearnEntry e{};
@@ -382,7 +425,7 @@ bool MonsterData::LoadLearnset(const std::string& path)
 	{
 		return false;
 	}
-	return true;
+	return ok;
 }
 
 // 進化：#図鑑番号,進化先図鑑番号,必要レベル,必要アイテムID
@@ -399,6 +442,7 @@ bool MonsterData::LoadEvolution(const std::string& path)
 		pair.second.evolutions.clear();
 	}
 
+	bool ok = true;
 	try
 	{
 		for (const auto& r : rows)
@@ -411,7 +455,8 @@ bool MonsterData::LoadEvolution(const std::string& path)
 			auto it = monsters_.find(ToInt(r[0]));
 			if (it == monsters_.end() || GetMonster(ToInt(r[1])) == nullptr)
 			{
-				return false;
+				ok = false;		// 存在しないモンスターを指している（この行だけ飛ばす）
+				continue;
 			}
 
 			Evolution e{};
@@ -425,7 +470,7 @@ bool MonsterData::LoadEvolution(const std::string& path)
 	{
 		return false;
 	}
-	return true;
+	return ok;
 }
 
 // 技エフェクト：#アニメID,画像パス,1コマ幅,1コマ高さ,コマ数,横のコマ数,1コマのフレーム数,拡大率(%),繰り返し,合成(NORMAL/ADD),位置(TARGET/USER/CENTER)
@@ -502,6 +547,18 @@ const MoveData* MonsterData::GetMove(int id) const
 {
 	auto it = moves_.find(id);
 	return (it != moves_.end()) ? &it->second : nullptr;
+}
+
+std::vector<int> MonsterData::GetMonsterIds(void) const
+{
+	std::vector<int> ids;
+	ids.reserve(monsters_.size());
+	for (const auto& pair : monsters_)
+	{
+		ids.push_back(pair.first);
+	}
+	std::sort(ids.begin(), ids.end());
+	return ids;
 }
 
 const MonsterMasterData* MonsterData::GetMonster(int id) const

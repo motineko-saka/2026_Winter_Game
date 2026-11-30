@@ -137,6 +137,11 @@ bool StageManager::LoadStageList(const std::string& listFilename)
 			info.chipSizeY = std::stoi(strSplit[5]);
 			info.chipNumX = std::stoi(strSplit[6]);
 			info.chipNumY = std::stoi(strSplit[7]);
+			info.name = (strSplit.size() >= 9) ? strSplit[8] : "";
+			if (!info.name.empty() && info.name.back() == '\r')
+			{
+				info.name.pop_back();
+			}
 
 			stageListMap[info.id] = info;
 		}

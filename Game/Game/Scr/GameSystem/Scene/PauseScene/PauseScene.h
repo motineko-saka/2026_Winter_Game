@@ -11,6 +11,7 @@ class MonsterParty;
 class ItemData;
 class Inventory;
 class MonsterBox;
+class MonsterDex;
 
 // ESCで開くメニュー画面
 //   てもち／もちもの／マップ／セーブ／オプション／タイトルへ もどる
@@ -47,6 +48,17 @@ public:
 	//   渡さない（nullptr）と、「ボックス」を選んでも開けない
 	void SetBox(MonsterBox* box) { box_ = box; }
 
+	// メニューの「ずかん」で開く図鑑（PushScene の前に呼ぶ。渡さないと開けない）
+	void SetDex(const MonsterDex* dex) { dex_ = dex; }
+
+	// メニューに出すプレイヤーの情報（おかね・ロザリオの数）
+	void SetPlayerInfo(int money, int rosario, int rosarioMax)
+	{
+		money_ = money;
+		rosario_ = rosario;
+		rosarioMax_ = rosarioMax;
+	}
+
 private:
 
 	// 今どの画面か
@@ -57,6 +69,8 @@ private:
 		PARTY_ACTION,	// てもち：つよさを みる／いれかえる
 		PARTY_DETAIL,	// てもち：つよさ画面
 		PARTY_SWAP,		// てもち：入れ替え先を選ぶ
+		PARTY_HOLD,		// てもち：もちもの（もたせる／とる）
+		PARTY_HOLD_SELECT,	// てもち：もたせる道具を選ぶ
 		BAG,			// もちもの一覧
 		BAG_TARGET,		// もちもの：使う相手を選ぶ
 		OPTION,			// オプション
@@ -72,6 +86,9 @@ private:
 	void UpdatePartyAction(void);
 	void UpdatePartyDetail(void);
 	void UpdatePartySwap(void);
+	void UpdatePartyHold(void);
+	void UpdatePartyHoldSelect(void);
+	void RefreshHoldList(void);			// もたせられる道具（分類 HOLD）の一覧を作り直す
 	void UpdateBag(void);
 	void UpdateBagTarget(void);
 	void UpdateOption(void);
@@ -87,8 +104,11 @@ private:
 	void DrawScreen(Mode mode);
 	void DrawWindow(int x1, int y1, int x2, int y2);
 	void DrawMenu(void);
+	void DrawPlayerCard(void);			// メニュー左のプレイヤー情報（おかね・ロザリオ）
 	void DrawPartyList(int cursor, int markIndex, const char* title);
 	void DrawPartyAction(void);
+	void DrawPartyHold(void);
+	void DrawPartyHoldSelect(void);
 	void DrawPartyDetail(void);
 	void DrawBag(void);
 	void DrawOption(void);
@@ -112,6 +132,10 @@ private:
 	MonsterParty* party_ = nullptr;
 	const ItemData* items_ = nullptr;
 	MonsterBox* box_ = nullptr;			// ボックス（外部から渡される）
+	const MonsterDex* dex_ = nullptr;	// 図鑑（外部から渡される）
+	int money_ = -1;					// おかね（-1なら表示しない）
+	int rosario_ = 0;					// 持っているロザリオの数
+	int rosarioMax_ = 0;				// ロザリオの数（パレスの数）
 	Inventory* inventory_ = nullptr;
 	std::function<bool(void)> saveFunc_;
 
@@ -125,6 +149,10 @@ private:
 	int bagCursor_ = 0;
 	int targetCursor_ = 0;				// アイテムを使う相手
 	int confirmCursor_ = 1;				// 0:はい 1:いいえ
+	int optionCursor_ = 0;				// オプション：0=BGM 1=効果音
+	int holdCursor_ = 0;				// もちもの：0=もたせる 1=とる 2=もどる
+	int holdSelectCursor_ = 0;			// もたせる道具の一覧
+	std::vector<int> holdList_;			// もたせられる道具のID
 	int usingItemId_ = 0;
 
 	std::vector<int> bagList_;			// もちものに表示するアイテムID

@@ -1,4 +1,5 @@
 #include "NovelScene.h"
+#include "../../../AppSystem/Sound/SoundManager.h"
 #include <cstdlib>
 #include "../SceneManager.h"
 #include "../BattleScene/BattleScene.h"
@@ -36,6 +37,8 @@ void NovelScene::Init(void)
 
 	// キーボード操作のみ（マウスは使わない）
 	novel_.cfg.useMouse = false;
+	novel_.cfg.bgmVolume = SoundManager::GetInstance().GetBgmVolume();	// オプションの音量に合わせる
+	novel_.cfg.seVolume = SoundManager::GetInstance().GetSeVolume();
 
 	// 画面サイズに合わせる
 	novel_.cfg.charaDir = "Data/Image/Character";
@@ -142,6 +145,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		const int count = (args.size() > 1) ? std::atoi(args[1].c_str()) : 1;
 		if (count >= 0)
 		{
+			SoundManager::GetInstance().PlaySe("item");
 			return inventory_->Add(itemId, count);
 		}
 		return inventory_->Remove(itemId, -count);
@@ -173,6 +177,11 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 	if (name == "heal")
 	{
 		party_->HealAll(*data_);
+		SoundManager::GetInstance().PlaySe("heal");
+		if (onHeal_)
+		{
+			onHeal_();
+		}
 		return true;
 	}
 
@@ -186,6 +195,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		battle_ = std::make_shared<BattleScene>();
 		battle_->Setup(data_, party_, std::atoi(args[0].c_str()), std::atoi(args[1].c_str()));
 		battle_->SetItems(items_, inventory_);
+		battle_->SetDex(dex_);
 		battle_->SetPlayerImages({
 		"Data/Image/Player/1.png",
 		"Data/Image/Player/2.png",

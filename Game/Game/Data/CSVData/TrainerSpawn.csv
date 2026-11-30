@@ -1,3 +1,15 @@
 # stageId,tileX,tileY,trainerId,dir(UP/DOWN/LEFT/RIGHT),sight(tiles)
-# sample only. use one spawn per trainerId. replace with real positions,,,,,
-1,31,18,1,LEFT,1
+# 1マップに何人でも置ける。trainerIdごとに1か所
+# 視線を 0 にすると、見つかって勝負にはならず「話しかけたときだけ」勝負になる（宮殿の主など）
+# どのトレーナーも、となりで決定キーを押せば勝負できる
+1,24,16,1,DOWN,3
+1,14,20,2,UP,3
+2,13,7,3,DOWN,2
+2,24,11,4,UP,3
+4,3,7,5,RIGHT,8
+4,10,2,6,DOWN,0
+5,11,21,101,LEFT,1
+5,11,16,102,LEFT,1
+5,11,11,103,LEFT,1
+5,11,6,104,LEFT,1
+5,10,2,105,DOWN,2

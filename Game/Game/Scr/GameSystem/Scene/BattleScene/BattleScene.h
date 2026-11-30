@@ -13,7 +13,9 @@
 
 class MonsterParty;
 class MonsterBox;
+class MonsterDex;
 class ItemData;
+struct ItemMasterData;
 class Inventory;
 struct TrainerMasterData;
 
@@ -64,6 +66,9 @@ public:
 	// 手持ちが満員のときに、捕まえたモンスターを送るボックス（PushScene の前に呼ぶ）
 	//   渡さない（nullptr）と、手持ちが満員のときは捕まえられない
 	void SetBox(MonsterBox* box) { box_ = box; }
+
+	// 図鑑（相手を見たら「見つけた」、捕まえたら「つかまえた」にする。PushScene の前に呼ぶ。省略可）
+	void SetDex(MonsterDex* dex) { dex_ = dex; }
 
 	// トレーナー戦の準備（PushScene の前に呼ぶ。Setup の代わりに使う）
 	//   ・相手の手持ちが順番に出てくる／ボールは使えない／逃げられない
@@ -118,7 +123,11 @@ private:
 		const MonsterMasterData* master = nullptr;
 		int atkRank = 0;		// -6〜+6
 		int defRank = 0;		// -6〜+6
+		int spdRank = 0;		// -6〜+6（素早さ）
+		int spAtkRank = 0;		// -6〜+6（特攻）
+		int spDefRank = 0;		// -6〜+6（特防）
 		int sleepTurns = 0;		// 睡眠の残りターン（戦闘中のみ）
+		int dreamTurns = 0;		// ゆめの残りターン（戦闘中のみ）
 		float dispHp = 0.0f;	// HPバーの表示用（なめらかに減らす）
 		int image = -1;			// 表示する画像ハンドル（敵＝正面、味方＝背面）
 	};
@@ -229,13 +238,24 @@ private:
 	void BeginTurn(ActionType type, int arg);
 	int ChooseEnemyMove(void);				// -1ならわるあがき
 	int GetPriority(int side, int slot) const;
-	void ExecMove(int atk, int slot);
+	void ExecMove(int atk, int slot);		// 行動前の状態異常チェック → ExecMoveBody
+	void ExecMoveBody(int atk, int slot);	// 技を出す（PP消費・命中・ダメージ・追加効果）
+	int EffectiveSpeed(int side) const;		// 素早さ（ランク補正・まひ込み）
+	int ScoreEnemyMove(int slot) const;		// トレーナーAI用：技の良さを点数にする
 	bool CanCatch(std::string& reason) const;	// 今ボールを投げられるか（だめなら理由が入る）
 	void TryCatch(int itemId, double ballRate, const std::string& ballName);	// ボールを投げて捕獲判定をする
 	void UseItem(int itemId, int partyIndex);	// アイテムを使う（ターンの中で実行される）
-	void RefreshBagList(void);				// バッグに出す（戦闘中に使える）アイテムの一覧を作り直す
+	void RefreshBagList(void);				// バッグに出す（戦闘中に使える）アイテムの一覧を作り直す（bagForCatch_ に合わせる）
 	void ApplyEffect(int atk, const MoveData& move, int dealt);
 	void ChangeRank(int side, bool isAttack, int delta);
+	enum class RankStat { ATTACK, DEFENSE, SPEED, SP_ATTACK, SP_DEFENSE };
+	float HeldStatMul(int side, RankStat stat) const;	// 持ち物による能力の倍率（なければ1.0）
+	const ItemMasterData* HeldItemOf(const MonsterInstance* mon) const;	// 持たせている道具（なければnullptr）
+	void EndOfTurnHeld(int side);			// ターンの終わりの持ち物の効果（回復）
+	void TryHeldCure(int side);				// 状態異常になったとき、持ち物で治す
+	void ChangeStatRank(int side, RankStat stat, int delta);
+	// 状態異常にする（すでに何かなっている・タイプで防げるときは失敗。showFail=失敗メッセージを出すか）
+	bool InflictAilment(int side, StatusAilment ailment, bool showFail);
 	void EndOfTurnDamage(int side);
 	void OnFaint(int side);
 	bool CreateEnemy(void);					// 相手のモンスターを作る（野生なら1匹、トレーナーなら手持ち全部）
@@ -354,6 +374,7 @@ private:
 	int wildLevel_ = 1;
 
 	// 戦闘の状態
+	MonsterDex* dex_ = nullptr;		// 図鑑（なくてもよい）
 	MonsterInstance enemy_{};
 	std::array<Combatant, 2> side_{};
 	int activeIndex_ = 0;			// 場に出ている手持ちの番号
@@ -365,6 +386,7 @@ private:
 	Inventory* inventory_ = nullptr;	// 所持アイテム（外部から渡される）
 	MonsterBox* box_ = nullptr;			// 捕まえたモンスターの送り先（手持ちが満員のとき。外部から渡される）
 	std::vector<int> bagList_;			// バッグに表示するアイテムID（戦闘中に使えるものだけ）
+	bool bagForCatch_ = false;			// true＝「捕獲」から開いた（ボールだけ） / false＝「アイテム」から開いた（ボール以外）
 	int usingItemId_ = 0;				// 使おうとしているアイテム（対象選択中）
 	int itemTarget_ = 0;				// アイテムを使う手持ちの番号
 

@@ -1,4 +1,5 @@
 ﻿#include "TitleScene.h"
+#include "../../../AppSystem/Sound/SoundManager.h"
 #include "../SceneManager.h"
 #include "../GameEndScene/GameEndScene.h"
 #include "../GameScene/GameScene.h"
@@ -30,6 +31,7 @@ void TitleScene::LoadEnd(void)
 
 void TitleScene::Update(void)
 {
+	SoundManager::GetInstance().PlayBgm("title");
 	// ポーズ画面を積む
 	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE))
 	{

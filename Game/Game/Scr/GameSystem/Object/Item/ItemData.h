@@ -11,6 +11,7 @@ enum class ItemCategory
 	BATTLE,     // 戦闘中に能力を上げるもの
 	EVOLUTION,  // 進化アイテム
 	KEY,        // 大事なもの
+	HOLD,       // モンスターに持たせる道具
 };
 
 // アイテムの効果（Item.csv の「効果」列に書く名前と対応）
@@ -23,6 +24,12 @@ enum class ItemCategory
 //     ATK_UP       … 攻撃ランクの上昇段階（戦闘中のみ）
 //     DEF_UP       … 防御ランクの上昇段階（戦闘中のみ）
 //     EVOLVE       … 使わない（どのモンスターが進化するかは MonsterEvolution.csv の必要アイテムIDで決まる）
+//   ---- 持たせる道具（分類 HOLD。てもちメニューの「もちもの」で持たせる） ----
+//     HOLD_ATK / HOLD_DEF / HOLD_SPATK / HOLD_SPDEF / HOLD_SPD
+//                  … その能力が 効果値% 上がる（10なら1.1倍）
+//     HOLD_HEAL    … ターンの終わりに最大HPの 効果値% 回復する
+//     HOLD_CURE    … 状態異常になったら1回だけ治す（治す状態異常は「状態異常」列。空欄ならすべて）。使うとなくなる
+//     HOLD_EXP     … もらえる経験値が 効果値% 増える（50なら1.5倍）
 enum class ItemEffect
 {
 	NONE,
@@ -34,6 +41,14 @@ enum class ItemEffect
 	ATK_UP,        // 攻撃ランク上昇（戦闘中）
 	DEF_UP,        // 防御ランク上昇（戦闘中）
 	EVOLVE,        // 進化
+	HOLD_ATK,      // 持ち物：攻撃アップ
+	HOLD_DEF,      // 持ち物：防御アップ
+	HOLD_SPATK,    // 持ち物：特攻アップ
+	HOLD_SPDEF,    // 持ち物：特防アップ
+	HOLD_SPD,      // 持ち物：素早さアップ
+	HOLD_HEAL,     // 持ち物：ターンの終わりに回復
+	HOLD_CURE,     // 持ち物：状態異常を1回治す
+	HOLD_EXP,      // 持ち物：経験値アップ
 };
 
 // ---------- マスターデータ（変わらない定義） ----------

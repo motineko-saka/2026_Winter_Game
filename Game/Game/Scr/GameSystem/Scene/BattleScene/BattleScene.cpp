@@ -1,4 +1,5 @@
 ﻿#include "BattleScene.h"
+#include "../../../AppSystem/Sound/SoundManager.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -10,6 +11,7 @@
 #include "../../Object/Monster/MonsterParty.h"	
 #include "../../Object/Monster/MonsterGrowth.h"
 #include "../../Object/Monster/Monsterbox.h"
+#include "../../Object/Monster/MonsterDex.h"
 #include "../../Object/Item/ItemData.h"
 #include "../../Object/Item/Inventory.h"
 #include "../../Object/Item/ItemUse.h"
@@ -18,24 +20,34 @@
 namespace
 {
 	// ---------- 入力の共通化（キー割り当てをここで一元管理） ----------
+	// 押されたら効果音も鳴らす（Sound.csv の decide / cancel / cursor）
+	bool WithSe(bool pressed, const char* se)
+	{
+		if (pressed)
+		{
+			SoundManager::GetInstance().PlaySe(se);
+		}
+		return pressed;
+	}
+
 	bool IsConfirm(InputManager* in)	// 決定：Enter / Space
 	{
-		return in->IsTrgDown(KEY_INPUT_RETURN) || in->IsTrgDown(KEY_INPUT_SPACE);
+		return WithSe(in->IsTrgDown(KEY_INPUT_RETURN) || in->IsTrgDown(KEY_INPUT_SPACE), "decide");
 	}
 
 	bool IsCancel(InputManager* in)		// 戻る・キャンセル：BackSpace / Esc
 	{
-		return in->IsTrgDown(KEY_INPUT_BACK) || in->IsTrgDown(KEY_INPUT_ESCAPE);
+		return WithSe(in->IsTrgDown(KEY_INPUT_BACK) || in->IsTrgDown(KEY_INPUT_ESCAPE), "cancel");
 	}
 
 	bool IsUp(InputManager* in)			// 上：↑ / W
 	{
-		return in->IsTrgDown(KEY_INPUT_UP) || in->IsTrgDown(KEY_INPUT_W);
+		return WithSe(in->IsTrgDown(KEY_INPUT_UP) || in->IsTrgDown(KEY_INPUT_W), "cursor");
 	}
 
 	bool IsDown(InputManager* in)		// 下：↓ / S
 	{
-		return in->IsTrgDown(KEY_INPUT_DOWN) || in->IsTrgDown(KEY_INPUT_S);
+		return WithSe(in->IsTrgDown(KEY_INPUT_DOWN) || in->IsTrgDown(KEY_INPUT_S), "cursor");
 	}
 
 	// スプライトシートを1コマずつに分割して読み込む（keyごとにキャッシュ）。画像なし・読み込み失敗ならnullptr
@@ -69,6 +81,27 @@ namespace
 
 	const int RANK_MAX = 6;
 
+	// バトルのコマンド（並び順）
+	enum Command
+	{
+		CMD_FIGHT,		// たたかう
+		CMD_MONSTER,	// モンスター（いれかえ）
+		CMD_ITEM,		// アイテム
+		CMD_CATCH,		// ほかく（ボールを投げる）
+		CMD_RUN,		// にげる
+		COMMAND_COUNT,
+	};
+
+	// ---------- 状態異常の調整値（ここを変えればバランスを変えられる） ----------
+	const int PARALYSIS_STOP_PERCENT = 25;		// まひ：しびれて動けない確率(%)
+	const float PARALYSIS_SPEED_MUL = 0.5f;		// まひ：素早さの倍率
+	const int COLD_SNEEZE_PERCENT = 20;			// かぜ：くしゃみで動けない確率(%)
+	const float COLD_DEFENSE_MUL = 0.75f;		// かぜ：防御の倍率
+	const int DREAM_SELF_HIT_PERCENT = 33;		// ゆめ：ゆめうつつで自分を攻撃する確率(%)
+	const int DREAM_SELF_HIT_POWER = 40;		// ゆめ：自分を攻撃するときの威力
+	const int DREAM_MIN_TURNS = 2;				// ゆめ：続くターン数（最小）
+	const int DREAM_MAX_TURNS = 4;				// ゆめ：続くターン数（最大）
+
 	// ランク補正の倍率（+1で1.5倍、-1で約0.67倍…）
 	float RankMul(int rank)
 	{
@@ -84,6 +117,7 @@ namespace
 		case StatusAilment::BURN:	return "やけど";
 		case StatusAilment::DREAM:	return "ゆめ";
 		case StatusAilment::COLD:	return "かぜ";
+		case StatusAilment::PARALYSIS:	return "まひ";
 		default:					return "";
 		}
 	}
@@ -160,6 +194,10 @@ void BattleScene::SetPlayerSprite(const std::string& path, int frames, int colum
 
 void BattleScene::Init(void)
 {
+	// 野生とトレーナーで BGM を変える（Sound.csv の battle_wild / battle_trainer）
+	// ※PushScene では Init だけが呼ばれる（Load / LoadEnd は呼ばれない）ので、ここで鳴らす
+	SoundManager::GetInstance().PlayBgm(trainer_ != nullptr ? "battle_trainer" : "battle_wild");
+
 	sendOut_ = {};
 	catch_ = {};
 	hidden_ = { false, false };
@@ -613,8 +651,8 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 		Push([this]()
 			{
 				runAttempts_++;
-				const int ps = MonsterParty::CalcSpeed(*side_[PLAYER].master, side_[PLAYER].mon->level);
-				const int es = MonsterParty::CalcSpeed(*side_[ENEMY].master, side_[ENEMY].mon->level);
+				const int ps = EffectiveSpeed(PLAYER);
+				const int es = EffectiveSpeed(ENEMY);
 				const int f = ps * 128 / std::max(1, es) + 30 * runAttempts_;
 				if (f >= 256 || Rand(0, 255) < f)
 				{
@@ -641,8 +679,8 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 		}
 		else
 		{
-			const int ps = MonsterParty::CalcSpeed(*side_[PLAYER].master, side_[PLAYER].mon->level);
-			const int es = MonsterParty::CalcSpeed(*side_[ENEMY].master, side_[ENEMY].mon->level);
+			const int ps = EffectiveSpeed(PLAYER);
+			const int es = EffectiveSpeed(ENEMY);
 			playerFirst = (ps != es) ? (ps > es) : (Rand(0, 1) == 0);
 		}
 
@@ -661,6 +699,8 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 	// ターン終了時の状態異常ダメージ
 	Push([this]() { EndOfTurnDamage(PLAYER); });
 	Push([this]() { EndOfTurnDamage(ENEMY); });
+	Push([this]() { EndOfTurnHeld(PLAYER); });
+	Push([this]() { EndOfTurnHeld(ENEMY); });
 
 	StartMessages();
 }
@@ -679,7 +719,166 @@ int BattleScene::ChooseEnemyMove(void)
 	{
 		return -1;	// わるあがき
 	}
-	return usable[Rand(0, static_cast<int>(usable.size()) - 1)];
+
+	// 野生はランダム。トレーナーは点数の高い技ほど選ばれやすい（たまに外すので読み切られない）
+	if (trainer_ == nullptr)
+	{
+		return usable[Rand(0, static_cast<int>(usable.size()) - 1)];
+	}
+
+	int total = 0;
+	std::vector<int> weights;
+	for (int slot : usable)
+	{
+		const int w = std::max(1, ScoreEnemyMove(slot));
+		weights.push_back(w * w);	// 2乗して、良い技との差をはっきりさせる
+		total += w * w;
+	}
+	int r = Rand(0, std::max(0, total - 1));
+	for (size_t i = 0; i < usable.size(); i++)
+	{
+		if (r < weights[i])
+		{
+			return usable[i];
+		}
+		r -= weights[i];
+	}
+	return usable.back();
+}
+
+// トレーナーAI：技の良さを点数にする（大きいほど良い）
+int BattleScene::ScoreEnemyMove(int slot) const
+{
+	const Combatant& me = side_[ENEMY];
+	const Combatant& foe = side_[PLAYER];
+	const MoveData* move = data_->GetMove(me.mon->moves[slot].moveId);
+	if (move == nullptr || foe.master == nullptr)
+	{
+		return 1;
+	}
+
+	if (move->power > 0)
+	{
+		const float eff = data_->GetTypeEffectiveness(move->type, foe.master->type1, foe.master->type2);
+		if (eff <= 0.0f)
+		{
+			return 1;	// 効かない技はほぼ使わない
+		}
+		float score = move->power * eff * (move->accuracy > 0 ? move->accuracy / 100.0f : 1.0f);
+		if (move->type == me.master->type1 || move->type == me.master->type2)
+		{
+			score *= 1.5f;
+		}
+		return static_cast<int>(score / 10.0f) + 1;
+	}
+
+	// 変化技：意味のあるときだけ点数をつける
+	switch (move->effect)
+	{
+	case MoveEffect::POISON: case MoveEffect::PARALYSIS: case MoveEffect::SLEEP:
+	case MoveEffect::BURN: case MoveEffect::DREAM: case MoveEffect::COLD:
+		return (foe.mon->ailment == StatusAilment::NONE) ? 8 : 1;
+	case MoveEffect::HEAL:
+	{
+		const int maxHp = MonsterParty::CalcMaxHp(*me.master, me.mon->level);
+		return (me.mon->currentHp * 2 < maxHp) ? 10 : 1;
+	}
+	case MoveEffect::ATK_UP:	return (me.atkRank < 2) ? 6 : 1;
+	case MoveEffect::DEF_UP:	return (me.defRank < 2) ? 5 : 1;
+	case MoveEffect::SPD_UP:	return (me.spdRank < 2) ? 5 : 1;
+	case MoveEffect::ATK_DOWN:	return (foe.atkRank > -2) ? 5 : 1;
+	case MoveEffect::DEF_DOWN:	return (foe.defRank > -2) ? 5 : 1;
+	case MoveEffect::SPD_DOWN:	return (foe.spdRank > -2) ? 4 : 1;
+	case MoveEffect::SPATK_UP:	return (me.spAtkRank < 2) ? 6 : 1;
+	case MoveEffect::SPDEF_UP:	return (me.spDefRank < 2) ? 5 : 1;
+	case MoveEffect::SPATK_DOWN:	return (foe.spAtkRank > -2) ? 5 : 1;
+	case MoveEffect::SPDEF_DOWN:	return (foe.spDefRank > -2) ? 5 : 1;
+	default:					return 2;
+	}
+}
+
+// 持たせている道具（なければnullptr）
+const ItemMasterData* BattleScene::HeldItemOf(const MonsterInstance* mon) const
+{
+	if (mon == nullptr || mon->heldItemId <= 0 || items_ == nullptr)
+	{
+		return nullptr;
+	}
+	return items_->GetItem(mon->heldItemId);
+}
+
+// 持ち物による能力の倍率（例：効果値10 → 1.1倍）
+float BattleScene::HeldStatMul(int side, RankStat stat) const
+{
+	const ItemMasterData* item = HeldItemOf(side_[side].mon);
+	if (item == nullptr)
+	{
+		return 1.0f;
+	}
+	ItemEffect want = ItemEffect::NONE;
+	switch (stat)
+	{
+	case RankStat::ATTACK:		want = ItemEffect::HOLD_ATK; break;
+	case RankStat::DEFENSE:		want = ItemEffect::HOLD_DEF; break;
+	case RankStat::SPEED:		want = ItemEffect::HOLD_SPD; break;
+	case RankStat::SP_ATTACK:	want = ItemEffect::HOLD_SPATK; break;
+	case RankStat::SP_DEFENSE:	want = ItemEffect::HOLD_SPDEF; break;
+	}
+	return (item->effect == want) ? 1.0f + item->effectValue / 100.0f : 1.0f;
+}
+
+// ターンの終わり：持ち物で回復する（HOLD_HEAL）
+void BattleScene::EndOfTurnHeld(int side)
+{
+	if (result_ != Result::NONE)
+	{
+		return;
+	}
+	Combatant& c = side_[side];
+	const ItemMasterData* item = HeldItemOf(c.mon);
+	if (item == nullptr || item->effect != ItemEffect::HOLD_HEAL || c.mon->currentHp <= 0)
+	{
+		return;
+	}
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, c.mon->level);
+	if (c.mon->currentHp >= maxHp)
+	{
+		return;
+	}
+	const int heal = std::max(1, maxHp * item->effectValue / 100);
+	c.mon->currentHp = std::min(maxHp, c.mon->currentHp + heal);
+	Say(Name(side) + "は " + item->name + "で すこし かいふくした！");
+}
+
+// 状態異常になったとき：持ち物で治す（HOLD_CURE。1回使うとなくなる）
+void BattleScene::TryHeldCure(int side)
+{
+	Combatant& c = side_[side];
+	const ItemMasterData* item = HeldItemOf(c.mon);
+	if (item == nullptr || item->effect != ItemEffect::HOLD_CURE || c.mon->ailment == StatusAilment::NONE)
+	{
+		return;
+	}
+	if (item->cureTarget != StatusAilment::NONE && item->cureTarget != c.mon->ailment)
+	{
+		return;
+	}
+	const std::string itemName = item->name;
+	c.mon->ailment = StatusAilment::NONE;
+	c.mon->heldItemId = 0;	// 使ったのでなくなる
+	PushSay(Name(side) + "は " + itemName + "で じょうたいが もとに もどった！");
+}
+
+// 素早さ（ランク補正・まひ込み）
+int BattleScene::EffectiveSpeed(int side) const
+{
+	const Combatant& c = side_[side];
+	float spd = MonsterParty::CalcSpeed(*c.master, c.mon->level) * RankMul(c.spdRank) * HeldStatMul(side, RankStat::SPEED);
+	if (c.mon->ailment == StatusAilment::PARALYSIS)
+	{
+		spd *= PARALYSIS_SPEED_MUL;
+	}
+	return std::max(1, static_cast<int>(spd));
 }
 
 int BattleScene::GetPriority(int side, int slot) const
@@ -777,7 +976,13 @@ void BattleScene::RefreshBagList(void)
 	for (const auto& pair : inventory_->GetAll())
 	{
 		const ItemMasterData* item = items_->GetItem(pair.first);
-		if (item != nullptr && item->usableInBattle && pair.second > 0)
+		if (item == nullptr || !item->usableInBattle || pair.second <= 0)
+		{
+			continue;
+		}
+		// 「捕獲」ではボールだけ、「アイテム」ではボール以外を出す
+		const bool isBall = (item->effect == ItemEffect::CATCH);
+		if (isBall == bagForCatch_)
 		{
 			bagList_.push_back(pair.first);
 		}
@@ -799,7 +1004,7 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 	const double hp = std::max(1, e.mon->currentHp);
 
 	double statusRate = 1.0;
-	if (e.mon->ailment == StatusAilment::SLEEP)
+	if (e.mon->ailment == StatusAilment::SLEEP || e.mon->ailment == StatusAilment::DREAM)
 	{
 		statusRate = 2.0;
 	}
@@ -855,7 +1060,14 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 			side_[PLAYER].mon = party_->Get(activeIndex_);
 		}
 		result_ = Result::CAUGHT;
-		PushSay("やった！ " + name + "を つかまえた！");
+		if (dex_ != nullptr)
+		{
+			dex_->MarkCaught(enemy_.monsterId);
+		}
+		{
+			const std::string text = "やった！ " + name + "を つかまえた！";
+			Push([this, text]() { SoundManager::GetInstance().PlaySe("catch"); Say(text); });
+		}
 		if (sentToBox)
 		{
 			PushSay(name + "は " + boxName + "に てんそうされた！");
@@ -885,9 +1097,10 @@ void BattleScene::ExecMove(int atk, int slot)
 		return;
 	}
 
-	// 睡眠：残りターンの間は動けない（起きたターンも動けない）
-	if (a.mon->ailment == StatusAilment::SLEEP)
+	switch (a.mon->ailment)
 	{
+	case StatusAilment::SLEEP:
+		// 睡眠：残りターンの間は動けない（起きたターンも動けない）
 		if (a.sleepTurns <= 0)
 		{
 			a.sleepTurns = Rand(1, 3);
@@ -902,6 +1115,75 @@ void BattleScene::ExecMove(int atk, int slot)
 			a.mon->ailment = StatusAilment::NONE;
 			Say(Name(atk) + "は めをさました！");
 		}
+		return;
+
+	case StatusAilment::PARALYSIS:
+		if (Rand(1, 100) <= PARALYSIS_STOP_PERCENT)
+		{
+			Say(Name(atk) + "は からだが しびれて うごけない！");
+			return;
+		}
+		break;
+
+	case StatusAilment::COLD:
+		if (Rand(1, 100) <= COLD_SNEEZE_PERCENT)
+		{
+			Say(Name(atk) + "は くしゃみが とまらない！");
+			return;
+		}
+		break;
+
+	case StatusAilment::DREAM:
+	{
+		// ゆめ：数ターンで覚める。覚めていない間は、ときどき自分を攻撃してしまう
+		if (a.dreamTurns <= 0)
+		{
+			a.dreamTurns = Rand(DREAM_MIN_TURNS, DREAM_MAX_TURNS);
+		}
+		a.dreamTurns--;
+		if (a.dreamTurns <= 0)
+		{
+			a.mon->ailment = StatusAilment::NONE;
+			Say(Name(atk) + "は ゆめから さめた！");
+			Push([this, atk, slot]() { ExecMoveBody(atk, slot); });
+			return;
+		}
+		Say(Name(atk) + "は ゆめを みている…");
+		if (Rand(1, 100) <= DREAM_SELF_HIT_PERCENT)
+		{
+			// タイプなし・威力固定で、自分の攻撃と防御から計算する
+			const int level = a.mon->level;
+			const float attack = MonsterParty::CalcAttack(*a.master, level) * RankMul(a.atkRank);
+			const float defense = MonsterParty::CalcDefense(*a.master, level) * RankMul(a.defRank);
+			const float dmgF = (2.0f * level / 5.0f + 2.0f) * DREAM_SELF_HIT_POWER * attack / std::max(1.0f, defense) / 50.0f + 2.0f;
+			const int dmg = std::min(std::max(1, static_cast<int>(dmgF)), a.mon->currentHp);
+			a.mon->currentHp -= dmg;
+			PushSay("ゆめうつつで じぶんを こうげきした！");
+			if (a.mon->currentHp <= 0)
+			{
+				PushFaint(atk);
+			}
+			return;
+		}
+		Push([this, atk, slot]() { ExecMoveBody(atk, slot); });
+		return;
+	}
+
+	default:
+		break;
+	}
+
+	ExecMoveBody(atk, slot);
+}
+
+void BattleScene::ExecMoveBody(int atk, int slot)
+{
+	const int def = 1 - atk;
+	Combatant& a = side_[atk];
+	Combatant& d = side_[def];
+
+	if (result_ != Result::NONE || a.mon->currentHp <= 0 || d.mon->currentHp <= 0)
+	{
 		return;
 	}
 
@@ -925,7 +1207,9 @@ void BattleScene::ExecMove(int atk, int slot)
 
 	// 命中判定（自分に使う変化技と、命中率0の技は必中）
 	const bool selfMove = (move->power <= 0)
-		&& (move->effect == MoveEffect::ATK_UP || move->effect == MoveEffect::HEAL);
+		&& (move->effect == MoveEffect::ATK_UP || move->effect == MoveEffect::DEF_UP
+			|| move->effect == MoveEffect::SPD_UP || move->effect == MoveEffect::SPATK_UP
+			|| move->effect == MoveEffect::SPDEF_UP || move->effect == MoveEffect::HEAL);
 	if (!selfMove && move->accuracy > 0 && Rand(1, 100) > move->accuracy)
 	{
 		PushSay(Name(atk) + "の こうげきは はずれた！");
@@ -949,12 +1233,22 @@ void BattleScene::ExecMove(int atk, int slot)
 		const bool crit = (Rand(1, 24) == 1);
 		const int level = a.mon->level;
 
-		float attack = MonsterParty::CalcAttack(*a.master, level) * RankMul(a.atkRank);
-		if (a.mon->ailment == StatusAilment::BURN)
+		// 物理技は「攻撃・防御」、特殊技は「特攻・特防」で計算する
+		const bool special = (move->category == MoveCategory::SPECIAL);
+		float attack = special
+			? MonsterParty::CalcSpAttack(*a.master, level) * RankMul(a.spAtkRank) * HeldStatMul(atk, RankStat::SP_ATTACK)
+			: MonsterParty::CalcAttack(*a.master, level) * RankMul(a.atkRank) * HeldStatMul(atk, RankStat::ATTACK);
+		if (!special && a.mon->ailment == StatusAilment::BURN)
 		{
-			attack *= 0.5f;	// やけどで攻撃半減
+			attack *= 0.5f;	// やけどで攻撃半減（物理技だけ）
 		}
-		const float defense = MonsterParty::CalcDefense(*d.master, d.mon->level) * RankMul(d.defRank);
+		float defense = special
+			? MonsterParty::CalcSpDefense(*d.master, d.mon->level) * RankMul(d.spDefRank) * HeldStatMul(def, RankStat::SP_DEFENSE)
+			: MonsterParty::CalcDefense(*d.master, d.mon->level) * RankMul(d.defRank) * HeldStatMul(def, RankStat::DEFENSE);
+		if (d.mon->ailment == StatusAilment::COLD)
+		{
+			defense *= COLD_DEFENSE_MUL;	// かぜで防御が下がる
+		}
 
 		float dmg = (2.0f * level / 5.0f + 2.0f) * move->power * attack / std::max(1.0f, defense) / 50.0f + 2.0f;
 
@@ -969,6 +1263,8 @@ void BattleScene::ExecMove(int atk, int slot)
 			dmg *= 1.5f;
 		}
 		dmg *= Rand(85, 100) / 100.0f;
+
+		SoundManager::GetInstance().PlaySe(eff > 1.0f ? "hit_super" : (eff < 1.0f ? "hit_weak" : "hit"));
 
 		dealt = std::max(1, static_cast<int>(dmg));
 		dealt = std::min(dealt, d.mon->currentHp);
@@ -1052,24 +1348,71 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 	switch (move.effect)
 	{
 	case MoveEffect::POISON:
-		if (d.mon->currentHp <= 0)
-		{
-			return;
-		}
-		if (d.mon->ailment != StatusAilment::NONE)
-		{
-			if (isStatusMove)
-			{
-				PushSay("しかし うまく きまらなかった！");
-			}
-			return;
-		}
-		d.mon->ailment = StatusAilment::POISON;
-		PushSay(Name(def) + "は どくを あびた！");
+		InflictAilment(def, StatusAilment::POISON, isStatusMove);
 		break;
 
 	case MoveEffect::PARALYSIS:
-		// StatusAilment に麻痺がまだ無いので、今は何も起きない
+		InflictAilment(def, StatusAilment::PARALYSIS, isStatusMove);
+		break;
+
+	case MoveEffect::SLEEP:
+		InflictAilment(def, StatusAilment::SLEEP, isStatusMove);
+		break;
+
+	case MoveEffect::BURN:
+		InflictAilment(def, StatusAilment::BURN, isStatusMove);
+		break;
+
+	case MoveEffect::DREAM:
+		InflictAilment(def, StatusAilment::DREAM, isStatusMove);
+		break;
+
+	case MoveEffect::COLD:
+		InflictAilment(def, StatusAilment::COLD, isStatusMove);
+		break;
+
+	case MoveEffect::ATK_DOWN:
+		if (d.mon->currentHp > 0)
+		{
+			ChangeStatRank(def, RankStat::ATTACK, -value);
+		}
+		break;
+
+	case MoveEffect::DEF_UP:
+		ChangeStatRank(atk, RankStat::DEFENSE, value);
+		break;
+
+	case MoveEffect::SPD_UP:
+		ChangeStatRank(atk, RankStat::SPEED, value);
+		break;
+
+	case MoveEffect::SPD_DOWN:
+		if (d.mon->currentHp > 0)
+		{
+			ChangeStatRank(def, RankStat::SPEED, -value);
+		}
+		break;
+
+	case MoveEffect::SPATK_UP:
+		ChangeStatRank(atk, RankStat::SP_ATTACK, value);
+		break;
+
+	case MoveEffect::SPDEF_UP:
+		ChangeStatRank(atk, RankStat::SP_DEFENSE, value);
+		break;
+
+	case MoveEffect::SPATK_DOWN:
+		if (d.mon->currentHp > 0)
+		{
+			ChangeStatRank(def, RankStat::SP_ATTACK, -value);
+		}
+		break;
+
+	case MoveEffect::SPDEF_DOWN:
+		if (d.mon->currentHp > 0)
+		{
+			ChangeStatRank(def, RankStat::SP_DEFENSE, -value);
+		}
 		break;
 
 	case MoveEffect::ATK_UP:
@@ -1107,19 +1450,68 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 
 void BattleScene::ChangeRank(int side, bool isAttack, int delta)
 {
+	ChangeStatRank(side, isAttack ? RankStat::ATTACK : RankStat::DEFENSE, delta);
+}
+
+void BattleScene::ChangeStatRank(int side, RankStat stat, int delta)
+{
 	Combatant& c = side_[side];
-	int& rank = isAttack ? c.atkRank : c.defRank;
+	int* rankPtr = &c.atkRank;
+	std::string statName = "こうげき";
+	if (stat == RankStat::DEFENSE) { rankPtr = &c.defRank; statName = "ぼうぎょ"; }
+	if (stat == RankStat::SPEED) { rankPtr = &c.spdRank; statName = "すばやさ"; }
+	if (stat == RankStat::SP_ATTACK) { rankPtr = &c.spAtkRank; statName = "とくこう"; }
+	if (stat == RankStat::SP_DEFENSE) { rankPtr = &c.spDefRank; statName = "とくぼう"; }
+
+	int& rank = *rankPtr;
 	const int before = rank;
 	rank = std::max(-RANK_MAX, std::min(rank + delta, RANK_MAX));
 
-	const std::string stat = isAttack ? "こうげき" : "ぼうぎょ";
 	if (rank == before)
 	{
-		PushSay(Name(side) + "の " + stat + "は もう " + (delta > 0 ? "あがらない！" : "さがらない！"));
+		PushSay(Name(side) + "の " + statName + "は もう " + (delta > 0 ? "あがらない！" : "さがらない！"));
 		return;
 	}
-	PushSay(Name(side) + "の " + stat + "が "
+	PushSay(Name(side) + "の " + statName + "が "
 		+ (std::abs(delta) >= 2 ? "ぐーんと " : "") + (delta > 0 ? "あがった！" : "さがった！"));
+}
+
+bool BattleScene::InflictAilment(int side, StatusAilment ailment, bool showFail)
+{
+	Combatant& c = side_[side];
+	if (c.mon->currentHp <= 0)
+	{
+		return false;
+	}
+
+	// すでに状態異常、またはタイプで防げる（炎はやけど・毒はどく・氷はかぜにならない）
+	auto hasType = [&c](ElementType t) { return c.master->type1 == t || c.master->type2 == t; };
+	const bool immune =
+		(ailment == StatusAilment::BURN && hasType(ElementType::FIRE)) ||
+		(ailment == StatusAilment::POISON && hasType(ElementType::POISON)) ||
+		(ailment == StatusAilment::COLD && hasType(ElementType::ICE));
+	if (c.mon->ailment != StatusAilment::NONE || immune)
+	{
+		if (showFail)
+		{
+			PushSay("しかし うまく きまらなかった！");
+		}
+		return false;
+	}
+
+	c.mon->ailment = ailment;
+	switch (ailment)
+	{
+	case StatusAilment::POISON:		PushSay(Name(side) + "は どくを あびた！"); break;
+	case StatusAilment::PARALYSIS:	PushSay(Name(side) + "は まひして わざが でにくくなった！"); break;
+	case StatusAilment::SLEEP:		c.sleepTurns = 0; PushSay(Name(side) + "は ねむってしまった！"); break;
+	case StatusAilment::BURN:		PushSay(Name(side) + "は やけどを おった！"); break;
+	case StatusAilment::DREAM:		c.dreamTurns = 0; PushSay(Name(side) + "は ゆめの なかへ さそわれた！"); break;
+	case StatusAilment::COLD:		PushSay(Name(side) + "は かぜを ひいてしまった！"); break;
+	default: break;
+	}
+	TryHeldCure(side);		// 持ち物で すぐ治ることがある
+	return true;
 }
 
 void BattleScene::EndOfTurnDamage(int side)
@@ -1164,6 +1556,7 @@ void BattleScene::EndOfTurnDamage(int side)
 void BattleScene::OnFaint(int side)
 {
 	Say(Name(side) + "は たおれた！");
+	SoundManager::GetInstance().PlaySe("faint");
 
 	if (side == ENEMY)
 	{
@@ -1181,6 +1574,7 @@ void BattleScene::OnFaint(int side)
 		if (result_ == Result::NONE)
 		{
 			result_ = Result::WIN;
+			SoundManager::GetInstance().PlayBgm("victory");
 		}
 		Push([this, exp]() { GainPartyExp(exp); });
 		if (trainer_ != nullptr)
@@ -1225,6 +1619,13 @@ void BattleScene::GainMonsterExp(int partyIndex, int amount)
 		return;
 	}
 
+	// 持ち物で経験値アップ（HOLD_EXP）
+	const ItemMasterData* held = HeldItemOf(p);
+	if (held != nullptr && held->effect == ItemEffect::HOLD_EXP)
+	{
+		amount = amount * (100 + held->effectValue) / 100;
+	}
+
 	const GrowthResult r = MonsterGrowth::GainExp(*data_, *p, amount);
 	if (r.gainedExp <= 0)
 	{
@@ -1234,7 +1635,10 @@ void BattleScene::GainMonsterExp(int partyIndex, int amount)
 
 	if (r.newLevel > r.oldLevel)
 	{
-		PushSay(p->nickname + "は レベル" + std::to_string(r.newLevel) + "に あがった！");
+		{
+			const std::string text = p->nickname + "は レベル" + std::to_string(r.newLevel) + "に あがった！";
+			Push([this, text]() { SoundManager::GetInstance().PlaySe("levelup"); Say(text); });
+		}
 		CheckEvolution(*p, r.newLevel);	// 実際の進化はバトル終了後（ENDでEnterを押したあと）
 	}
 	for (int moveId : r.learnedMoves)
@@ -1489,6 +1893,12 @@ void BattleScene::SetCombatant(int side, MonsterInstance* mon)
 	c.mon = mon;
 	c.master = data_->GetMonster(mon->monsterId);
 	c.dispHp = static_cast<float>(mon->currentHp);
+
+	// 相手が出てきたら図鑑に「見つけた」と記録する
+	if (side == ENEMY && dex_ != nullptr)
+	{
+		dex_->MarkSeen(mon->monsterId);
+	}
 
 	// 敵は正面、味方は背面の画像を使う
 	if (c.master != nullptr)
@@ -1847,7 +2257,7 @@ bool BattleScene::HasUsableMove(void) const
 void BattleScene::UpdateCommand(void)
 {
 	auto* input = InputManager::GetInstance();
-	MoveCursor(4);
+	MoveCursor(COMMAND_COUNT);
 
 	if (!IsConfirm(input))
 	{
@@ -1856,7 +2266,7 @@ void BattleScene::UpdateCommand(void)
 
 	switch (cursor_)
 	{
-	case 0:	// たたかう
+	case CMD_FIGHT:	// たたかう
 		if (HasUsableMove())
 		{
 			phase_ = Phase::MOVE_SELECT;
@@ -1867,16 +2277,35 @@ void BattleScene::UpdateCommand(void)
 			BeginTurn(ActionType::MOVE, -1);	// わるあがき
 		}
 		break;
-	case 1:	// いれかえ
+	case CMD_MONSTER:	// モンスター（いれかえ）
 		phase_ = Phase::PARTY_SELECT;
 		cursor_ = activeIndex_;
 		break;
-	case 2:	// バッグ
+	case CMD_ITEM:	// アイテム（ボール以外）
+		bagForCatch_ = false;
 		RefreshBagList();
 		phase_ = Phase::BAG;
 		cursor_ = 0;
 		break;
-	case 3:	// にげる
+	case CMD_CATCH:	// 捕獲（ボールを選んで投げる）
+	{
+		std::string reason;
+		bagForCatch_ = true;
+		RefreshBagList();
+		if (!CanCatch(reason) || bagList_.empty())
+		{
+			// 投げられないときはターンを使わず、理由だけ出す
+			steps_.clear();
+			insertIdx_ = 0;
+			PushSay(reason.empty() ? "ボールを もっていない！" : reason);
+			StartMessages();
+			break;
+		}
+		phase_ = Phase::BAG;
+		cursor_ = 0;
+		break;
+	}
+	case CMD_RUN:	// にげる
 		if (trainer_ != nullptr)
 		{
 			// トレーナー戦では逃げられない（ターンは使わない）
@@ -2008,7 +2437,7 @@ void BattleScene::UpdateBag(void)
 	if (IsCancel(input))
 	{
 		phase_ = Phase::COMMAND;
-		cursor_ = 2;
+		cursor_ = bagForCatch_ ? CMD_CATCH : CMD_ITEM;
 		return;
 	}
 	if (!IsConfirm(input) || bagList_.empty())
@@ -2299,15 +2728,17 @@ void BattleScene::DrawMessageBox(const std::string& text) const
 
 void BattleScene::DrawCommandMenu(void) const
 {
-	static const char* const items[4] = { "たたかう", "いれかえ", "バッグ", "にげる" };
+	static const char* const items[COMMAND_COUNT] = { "たたかう", "モンスター", "アイテム", "ほかく", "にげる" };
 
 	DrawBox(SX(400), SY(360), screenW_, screenH_, GetColor(255, 255, 255), TRUE);
 	DrawBox(SX(404), SY(364), screenW_ - SX(4), screenH_ - SY(4), GetColor(60, 60, 60), FALSE);
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < COMMAND_COUNT; i++)
 	{
-		DrawFormatString(SX(450), SY(372 + i * 26), GetColor(0, 0, 0), "%s", items[i]);
+		// トレーナー戦では「ほかく」「にげる」を灰色にする（選ぶと理由が出る）
+		const bool disabled = (trainer_ != nullptr) && (i == CMD_CATCH || i == CMD_RUN);
+		DrawFormatString(SX(450), SY(368 + i * 22), disabled ? GetColor(160, 160, 160) : GetColor(0, 0, 0), "%s", items[i]);
 	}
-	DrawString(SX(425), SY(372 + cursor_ * 26), ">", GetColor(0, 0, 0));
+	DrawString(SX(425), SY(368 + cursor_ * 22), ">", GetColor(0, 0, 0));
 }
 
 void BattleScene::DrawMoveMenu(void) const

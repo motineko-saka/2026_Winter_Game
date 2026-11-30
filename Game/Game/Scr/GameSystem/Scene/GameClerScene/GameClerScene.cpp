@@ -1,4 +1,5 @@
 #include "GameClerScene.h"
+#include "../../../AppSystem/Sound/SoundManager.h"
 #include <cstring>
 #include <memory>
 #include <DxLib.h>
@@ -43,6 +44,7 @@ void GameClearScene::LoadEnd(void)
 
 void GameClearScene::Update(void)
 {
+	SoundManager::GetInstance().PlayBgm("clear");
 	timer_++;
 
 	// •¶š‚ªo‚«‚Á‚Ä‚©‚çAEnter‚ÅŸ‚Ö

@@ -16,6 +16,7 @@ namespace
 			{ "BATTLE",    ItemCategory::BATTLE },
 			{ "EVOLUTION", ItemCategory::EVOLUTION },
 			{ "KEY",       ItemCategory::KEY },
+			{ "HOLD",      ItemCategory::HOLD },
 		};
 		return table;
 	}
@@ -34,6 +35,14 @@ namespace
 			{ "ATK_UP",      ItemEffect::ATK_UP },
 			{ "DEF_UP",      ItemEffect::DEF_UP },
 			{ "EVOLVE",      ItemEffect::EVOLVE },
+			{ "HOLD_ATK",    ItemEffect::HOLD_ATK },
+			{ "HOLD_DEF",    ItemEffect::HOLD_DEF },
+			{ "HOLD_SPATK",  ItemEffect::HOLD_SPATK },
+			{ "HOLD_SPDEF",  ItemEffect::HOLD_SPDEF },
+			{ "HOLD_SPD",    ItemEffect::HOLD_SPD },
+			{ "HOLD_HEAL",   ItemEffect::HOLD_HEAL },
+			{ "HOLD_CURE",   ItemEffect::HOLD_CURE },
+			{ "HOLD_EXP",    ItemEffect::HOLD_EXP },
 		};
 		return table;
 	}
@@ -50,6 +59,7 @@ namespace
 			{ "BURN",   StatusAilment::BURN },
 			{ "DREAM",  StatusAilment::DREAM },
 			{ "COLD",   StatusAilment::COLD },
+			{ "PARALYSIS", StatusAilment::PARALYSIS },
 		};
 		return table;
 	}

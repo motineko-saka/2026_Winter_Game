@@ -57,6 +57,8 @@ public:
 	static int CalcAttack(const MonsterMasterData& master, int level);
 	static int CalcDefense(const MonsterMasterData& master, int level);
 	static int CalcSpeed(const MonsterMasterData& master, int level);
+	static int CalcSpAttack(const MonsterMasterData& master, int level);
+	static int CalcSpDefense(const MonsterMasterData& master, int level);
 
 	// 個体の最大HP（マスターが見つからなければ0）
 	static int GetMaxHp(const MonsterData& data, const MonsterInstance& monster);

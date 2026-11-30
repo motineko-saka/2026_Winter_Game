@@ -1,0 +1,29 @@
+#キー,ファイル,音量(%),ループ(1=する 0=しない)
+#  ・キーはコードから呼ぶ名前。ファイルを差し替えるだけで音が変わります（ファイルが無ければ無音で進みます）
+#  ・フィールドは field_<ステージID> があればそれ、なければ field が鳴ります
+#  ・いま入っている音は仮素材（プログラムで作った音）です
+#
+# ---------- BGM ----------
+title,Data/Sound/BGM/title.ogg,100,1
+field,Data/Sound/BGM/field.ogg,100,1
+field_3,Data/Sound/BGM/field_3.ogg,100,1
+field_4,Data/Sound/BGM/field_4.ogg,100,1
+battle_wild,Data/Sound/BGM/battle_wild.ogg,100,1
+battle_trainer,Data/Sound/BGM/battle_trainer.ogg,100,1
+victory,Data/Sound/BGM/victory.ogg,100,1
+clear,Data/Sound/BGM/clear.ogg,100,1
+#
+# ---------- 効果音 ----------
+cursor,Data/Sound/SE/cursor.wav,60,0
+decide,Data/Sound/SE/decide.wav,70,0
+cancel,Data/Sound/SE/cancel.wav,70,0
+hit,Data/Sound/SE/hit.wav,100,0
+hit_super,Data/Sound/SE/hit_super.wav,100,0
+hit_weak,Data/Sound/SE/hit_weak.wav,100,0
+faint,Data/Sound/SE/faint.wav,90,0
+levelup,Data/Sound/SE/levelup.wav,90,0
+catch,Data/Sound/SE/catch.wav,90,0
+heal,Data/Sound/SE/heal.wav,90,0
+item,Data/Sound/SE/item.wav,90,0
+buy,Data/Sound/SE/buy.wav,90,0
+alert,Data/Sound/SE/alert.wav,90,0

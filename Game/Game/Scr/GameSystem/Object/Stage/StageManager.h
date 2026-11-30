@@ -45,6 +45,7 @@ struct StageInfo {
 	int chipSizeY;
 	int chipNumX;
 	int chipNumY;
+	std::string name;	// 地名（StageList.csv の9列目。入ったときに画面に出す。空なら出さない）
 };
 
 class StageManager
@@ -120,6 +121,13 @@ public:
 
 	// 現在のステージID
 	int GetCurrentStageId(void) const { return currentStageId; }
+
+	// 地名（StageList.csv の9列目。なければ空）
+	std::string GetStageName(int stageId) const
+	{
+		auto it = stageListMap.find(stageId);
+		return (it != stageListMap.end()) ? it->second.name : std::string();
+	}
 
 	// マップチップの大きさ（ピクセル）
 	int GetChipSizeX(void) const { return currentChipSizeX; }

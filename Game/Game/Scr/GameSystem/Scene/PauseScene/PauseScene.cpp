@@ -1,4 +1,5 @@
 #include "PauseScene.h"
+#include "../../../AppSystem/Sound/SoundManager.h"
 
 #include <algorithm>
 #include <memory>
@@ -15,6 +16,7 @@
 #include "../SceneManager.h"
 #include "../MapScene/MapScene.h"
 #include "../BoxScene/BoxScene.h"
+#include "../DexScene/DexScene.h"
 #include "../TitleScene/TitleScene.h"
 
 namespace
@@ -24,6 +26,7 @@ namespace
 	{
 		MENU_PARTY,
 		MENU_BAG,
+		MENU_DEX,
 		MENU_BOX,
 		MENU_MAP,
 		MENU_SAVE,
@@ -34,12 +37,16 @@ namespace
 
 	const char* const MENU_LABELS[MENU_COUNT] =
 	{
-		"てもち", "もちもの", "ボックス", "マップ", "セーブ", "オプション", "タイトルへ もどる",
+		"モンスター", "もちもの", "ずかん", "ボックス", "マップ", "セーブ", "オプション", "タイトルへ もどる",
 	};
 
 	// てもちを選んだあとの項目
-	const int ACTION_COUNT = 3;
-	const char* const ACTION_LABELS[ACTION_COUNT] = { "つよさを みる", "いれかえる", "もどる" };
+	const int ACTION_COUNT = 4;
+	const char* const ACTION_LABELS[ACTION_COUNT] = { "つよさを みる", "もちもの", "ならびかえ", "もどる" };
+
+	// てもちの「もちもの」の項目
+	const int HOLD_COUNT = 3;
+	const char* const HOLD_LABELS[HOLD_COUNT] = { "もたせる", "とる", "もどる" };
 
 	const int BAG_VISIBLE = 8;		// もちもの一覧に一度に出す行数
 
@@ -56,14 +63,24 @@ namespace
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
 
+	// 押されたら効果音も鳴らす（Sound.csv の decide / cancel / cursor）
+	bool WithSe(bool pressed, const char* se)
+	{
+		if (pressed)
+		{
+			SoundManager::GetInstance().PlaySe(se);
+		}
+		return pressed;
+	}
+
 	bool IsDecide(void)
 	{
-		return Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE);
+		return WithSe(Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE), "decide");
 	}
 
 	bool IsCancel(void)
 	{
-		return Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK);
+		return WithSe(Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK), "cancel");
 	}
 
 	const char* TypeName(ElementType t)
@@ -90,6 +107,7 @@ namespace
 		case StatusAilment::BURN:	return "やけど";
 		case StatusAilment::DREAM:	return "ゆめ";
 		case StatusAilment::COLD:	return "かぜ";
+		case StatusAilment::PARALYSIS:	return "まひ";
 		default:					return "";
 		}
 	}
@@ -166,6 +184,8 @@ void PauseScene::Update(void)
 	case Mode::PARTY_ACTION:	UpdatePartyAction();	break;
 	case Mode::PARTY_DETAIL:	UpdatePartyDetail();	break;
 	case Mode::PARTY_SWAP:		UpdatePartySwap();		break;
+	case Mode::PARTY_HOLD:		UpdatePartyHold();		break;
+	case Mode::PARTY_HOLD_SELECT:	UpdatePartyHoldSelect();	break;
 	case Mode::BAG:				UpdateBag();			break;
 	case Mode::BAG_TARGET:		UpdateBagTarget();		break;
 	case Mode::OPTION:			UpdateOption();			break;
@@ -258,6 +278,20 @@ void PauseScene::UpdateMenu(void)
 		}
 		break;
 
+	case MENU_DEX:
+		// 図鑑画面を重ねて開く（閉じるとこのメニューに戻る）
+		if (data_ == nullptr || dex_ == nullptr)
+		{
+			ShowMessage({ "ずかんは いま つかえません" }, Mode::MENU);
+		}
+		else
+		{
+			auto dexScene = std::make_shared<DexScene>();
+			dexScene->Setup(data_, dex_);
+			SceneManager::GetInstance()->PushScene(dexScene);
+		}
+		break;
+
 	case MENU_MAP:
 		SceneManager::GetInstance()->PushScene(std::make_shared<MapScene>());
 		break;
@@ -322,7 +356,19 @@ void PauseScene::UpdatePartyAction(void)
 		mode_ = Mode::PARTY_DETAIL;
 		break;
 
-	case 1:		// いれかえる
+	case 1:		// もちもの（道具を もたせる／とる）
+		if (items_ == nullptr || inventory_ == nullptr)
+		{
+			ShowMessage({ "いまは もちものを さわれません" }, Mode::PARTY_ACTION);
+		}
+		else
+		{
+			holdCursor_ = 0;
+			mode_ = Mode::PARTY_HOLD;
+		}
+		break;
+
+	case 2:		// ならびかえ
 		if (party_->GetCount() < 2)
 		{
 			ShowMessage({ "いれかえる あいてが いません" }, Mode::PARTY_ACTION);
@@ -402,7 +448,11 @@ void PauseScene::UpdateBag(void)
 		return;
 	}
 
-	if (!IsFieldUsable(*item))
+	if (item->category == ItemCategory::HOLD)
+	{
+		ShowMessage({ "モンスターに もたせる どうぐです", "「モンスター」→「もちもの」で もたせてね" }, Mode::BAG);
+	}
+	else if (!IsFieldUsable(*item))
 	{
 		ShowMessage({ "それは ここでは つかえない！" }, Mode::BAG);
 	}
@@ -436,9 +486,35 @@ void PauseScene::UpdateBagTarget(void)
 
 void PauseScene::UpdateOption(void)
 {
-	// ※設定項目はまだない。決まったらここに追加する
+	// ↑↓で項目、←→で音量（10ずつ）。Enter／ESCで保存してもどる
+	MoveCursor(optionCursor_, 2);
+
+	int delta = 0;
+	if (Trg(KEY_INPUT_LEFT))
+	{
+		delta = -10;
+	}
+	else if (Trg(KEY_INPUT_RIGHT))
+	{
+		delta = 10;
+	}
+	if (delta != 0)
+	{
+		SoundManager& sound = SoundManager::GetInstance();
+		if (optionCursor_ == 0)
+		{
+			sound.SetBgmVolume(sound.GetBgmVolume() + delta);
+		}
+		else
+		{
+			sound.SetSeVolume(sound.GetSeVolume() + delta);
+		}
+		sound.PlaySe("cursor");		// SEの音量を確かめられるように
+	}
+
 	if (IsCancel() || IsDecide())
 	{
+		SoundManager::GetInstance().SaveConfig();
 		mode_ = Mode::MENU;
 	}
 }
@@ -491,10 +567,12 @@ void PauseScene::MoveCursor(int& cursor, int count)
 	if (Trg(KEY_INPUT_UP))
 	{
 		cursor = (cursor + count - 1) % count;
+		SoundManager::GetInstance().PlaySe("cursor");
 	}
 	else if (Trg(KEY_INPUT_DOWN))
 	{
 		cursor = (cursor + 1) % count;
+		SoundManager::GetInstance().PlaySe("cursor");
 	}
 }
 
@@ -503,6 +581,179 @@ void PauseScene::ShowMessage(const std::vector<std::string>& lines, Mode returnM
 	msg_ = lines;
 	returnMode_ = returnMode;
 	mode_ = Mode::MESSAGE;
+}
+
+// ---------- てもちの「もちもの」 ----------
+
+void PauseScene::UpdatePartyHold(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::PARTY_ACTION;
+		return;
+	}
+	MoveCursor(holdCursor_, HOLD_COUNT);
+	if (!IsDecide())
+	{
+		return;
+	}
+
+	MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr)
+	{
+		mode_ = Mode::PARTY;
+		return;
+	}
+
+	switch (holdCursor_)
+	{
+	case 0:		// もたせる
+		RefreshHoldList();
+		if (holdList_.empty())
+		{
+			ShowMessage({ "もたせられる どうぐを もっていません" }, Mode::PARTY_HOLD);
+		}
+		else
+		{
+			holdSelectCursor_ = 0;
+			mode_ = Mode::PARTY_HOLD_SELECT;
+		}
+		break;
+
+	case 1:		// とる（バッグに もどす）
+	{
+		const ItemMasterData* held = (mon->heldItemId > 0) ? items_->GetItem(mon->heldItemId) : nullptr;
+		if (held == nullptr)
+		{
+			mon->heldItemId = 0;
+			ShowMessage({ mon->nickname + "は なにも もっていません" }, Mode::PARTY_HOLD);
+		}
+		else
+		{
+			inventory_->Add(held->id, 1);
+			mon->heldItemId = 0;
+			ShowMessage({ mon->nickname + "から " + held->name + "を あずかった" }, Mode::PARTY_HOLD);
+		}
+		break;
+	}
+
+	default:	// もどる
+		mode_ = Mode::PARTY_ACTION;
+		break;
+	}
+}
+
+void PauseScene::UpdatePartyHoldSelect(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::PARTY_HOLD;
+		return;
+	}
+	MoveCursor(holdSelectCursor_, static_cast<int>(holdList_.size()));
+	if (!IsDecide() || holdList_.empty())
+	{
+		return;
+	}
+
+	MonsterInstance* mon = party_->Get(partyCursor_);
+	const ItemMasterData* item = items_->GetItem(holdList_[holdSelectCursor_]);
+	if (mon == nullptr || item == nullptr || !inventory_->Remove(item->id, 1))
+	{
+		mode_ = Mode::PARTY_HOLD;
+		return;
+	}
+
+	std::vector<std::string> lines;
+	// すでに持っていたら、それはバッグに もどす（入れかえ）
+	if (mon->heldItemId > 0)
+	{
+		const ItemMasterData* old = items_->GetItem(mon->heldItemId);
+		if (old != nullptr)
+		{
+			inventory_->Add(old->id, 1);
+			lines.push_back(old->name + "を バッグに もどして");
+		}
+	}
+	mon->heldItemId = item->id;
+	lines.push_back(mon->nickname + "に " + item->name + "を もたせた！");
+	ShowMessage(lines, Mode::PARTY_HOLD);
+}
+
+void PauseScene::RefreshHoldList(void)
+{
+	holdList_.clear();
+	if (items_ == nullptr || inventory_ == nullptr)
+	{
+		return;
+	}
+	for (const auto& pair : inventory_->GetAll())
+	{
+		const ItemMasterData* item = items_->GetItem(pair.first);
+		if (item != nullptr && item->category == ItemCategory::HOLD && pair.second > 0)
+		{
+			holdList_.push_back(pair.first);
+		}
+	}
+}
+
+void PauseScene::DrawPartyHold(void)
+{
+	const int x1 = SX(400);
+	const int y1 = SY(260);
+	DrawWindow(x1, y1, SX(620), y1 + SY(60 + HOLD_COUNT * 36));
+
+	// いま持っているもの
+	const MonsterInstance* mon = party_->Get(partyCursor_);
+	const ItemMasterData* held = (mon != nullptr && mon->heldItemId > 0 && items_ != nullptr) ? items_->GetItem(mon->heldItemId) : nullptr;
+	DrawFormatString(x1 + SX(14), y1 + SY(12), GRAY, "もちもの： %s", held != nullptr ? held->name.c_str() : "なし");
+
+	for (int i = 0; i < HOLD_COUNT; i++)
+	{
+		const int y = y1 + SY(46 + i * 36);
+		if (i == holdCursor_)
+		{
+			DrawFormatString(x1 + SX(12), y, ORANGE, ">");
+		}
+		DrawFormatString(x1 + SX(34), y, BLACK, "%s", HOLD_LABELS[i]);
+	}
+}
+
+void PauseScene::DrawPartyHoldSelect(void)
+{
+	DrawWindow(SX(20), SY(20), SX(620), SY(460));
+	DrawFormatString(SX(36), SY(30), BLACK, "なにを もたせますか？");
+
+	const int total = static_cast<int>(holdList_.size());
+	int top = holdSelectCursor_ - BAG_VISIBLE / 2;
+	top = std::max(0, std::min(top, total - BAG_VISIBLE));
+	for (int row = 0; row < BAG_VISIBLE && top + row < total; row++)
+	{
+		const int index = top + row;
+		const ItemMasterData* item = items_->GetItem(holdList_[index]);
+		if (item == nullptr)
+		{
+			continue;
+		}
+		const int y = SY(70 + row * 36);
+		if (index == holdSelectCursor_)
+		{
+			DrawFormatString(SX(40), y, ORANGE, ">");
+		}
+		DrawFormatString(SX(64), y, BLACK, "%s", item->name.c_str());
+		DrawFormatString(SX(520), y, BLACK, "x%d", inventory_->GetCount(item->id));
+	}
+
+	// 説明
+	if (!holdList_.empty())
+	{
+		const ItemMasterData* sel = items_->GetItem(holdList_[holdSelectCursor_]);
+		if (sel != nullptr)
+		{
+			DrawFormatString(SX(40), SY(380), BLACK, "%s", sel->description.c_str());
+		}
+	}
+	DrawFormatString(SX(40), SY(430), GRAY, "Enter：もたせる　ESC：もどる");
 }
 
 void PauseScene::RefreshBagList(void)
@@ -562,10 +813,10 @@ void PauseScene::DrawScreen(Mode mode)
 		DrawMenu();
 		break;
 	case Mode::PARTY:
-		DrawPartyList(partyCursor_, -1, "てもち");
+		DrawPartyList(partyCursor_, -1, "モンスター");
 		break;
 	case Mode::PARTY_ACTION:
-		DrawPartyList(partyCursor_, -1, "てもち");
+		DrawPartyList(partyCursor_, -1, "モンスター");
 		DrawPartyAction();
 		break;
 	case Mode::PARTY_DETAIL:
@@ -573,6 +824,13 @@ void PauseScene::DrawScreen(Mode mode)
 		break;
 	case Mode::PARTY_SWAP:
 		DrawPartyList(partyCursor_, swapFrom_, "だれと いれかえますか？");
+		break;
+	case Mode::PARTY_HOLD:
+		DrawPartyList(partyCursor_, -1, "モンスター");
+		DrawPartyHold();
+		break;
+	case Mode::PARTY_HOLD_SELECT:
+		DrawPartyHoldSelect();
 		break;
 	case Mode::BAG:
 		DrawBag();
@@ -614,6 +872,34 @@ void PauseScene::DrawMenu(void)
 			DrawFormatString(x1 + SX(12), y, ORANGE, ">");
 		}
 		DrawFormatString(x1 + SX(34), y, BLACK, "%s", MENU_LABELS[i]);
+	}
+
+	DrawPlayerCard();
+}
+
+void PauseScene::DrawPlayerCard(void)
+{
+	if (money_ < 0)
+	{
+		return;
+	}
+	const int x1 = SX(20);
+	const int y1 = SY(20);
+	DrawWindow(x1, y1, SX(400), SY(130));
+	DrawFormatString(x1 + SX(16), y1 + SY(12), BLACK, "プレイヤー");
+	DrawFormatString(x1 + SX(200), y1 + SY(12), BLACK, "おかね： %d円", money_);
+
+	// ロザリオ（持っている数だけ光る）
+	DrawFormatString(x1 + SX(16), y1 + SY(44), BLACK, "ロザリオ： %d / %d", rosario_, rosarioMax_);
+	for (int i = 0; i < rosarioMax_; i++)
+	{
+		const int cx = x1 + SX(30 + i * 42);
+		const int cy = y1 + SY(84);
+		const bool got = (i < rosario_);
+		// 十字の形
+		const unsigned int color = got ? 0xCC2244 : 0xCCCCCC;
+		DrawBox(cx - SX(3), cy - SY(12), cx + SX(3), cy + SY(14), color, true);
+		DrawBox(cx - SX(10), cy - SY(5), cx + SX(10), cy + SY(1), color, true);
 	}
 }
 
@@ -752,9 +1038,17 @@ void PauseScene::DrawPartyDetail(void)
 	DrawFormatString(tx, SY(124), (ailment[0] != '\0') ? RED : BLACK, "じょうたい： %s", (ailment[0] != '\0') ? ailment : "げんき");
 	DrawFormatString(tx, SY(150), BLACK, "けいけんち： %d", mon->exp);
 
-	DrawFormatString(tx, SY(184), BLACK, "こうげき： %d", MonsterParty::CalcAttack(*master, mon->level));
-	DrawFormatString(tx, SY(208), BLACK, "ぼうぎょ： %d", MonsterParty::CalcDefense(*master, mon->level));
-	DrawFormatString(tx, SY(232), BLACK, "すばやさ： %d", MonsterParty::CalcSpeed(*master, mon->level));
+	// 能力（左：物理　右：特殊）
+	const int tx2 = tx + SX(150);
+	DrawFormatString(tx, SY(178), BLACK, "こうげき： %d", MonsterParty::CalcAttack(*master, mon->level));
+	DrawFormatString(tx2, SY(178), BLACK, "とくこう： %d", MonsterParty::CalcSpAttack(*master, mon->level));
+	DrawFormatString(tx, SY(200), BLACK, "ぼうぎょ： %d", MonsterParty::CalcDefense(*master, mon->level));
+	DrawFormatString(tx2, SY(200), BLACK, "とくぼう： %d", MonsterParty::CalcSpDefense(*master, mon->level));
+	DrawFormatString(tx, SY(222), BLACK, "すばやさ： %d", MonsterParty::CalcSpeed(*master, mon->level));
+	{
+		const ItemMasterData* held = (items_ != nullptr && mon->heldItemId > 0) ? items_->GetItem(mon->heldItemId) : nullptr;
+		DrawFormatString(tx2, SY(222), BLACK, "もちもの： %s", held != nullptr ? held->name.c_str() : "なし");
+	}
 
 	// 下：わざ
 	DrawFormatString(SX(40), SY(270), BLACK, "わざ");
@@ -844,8 +1138,29 @@ void PauseScene::DrawOption(void)
 {
 	DrawWindow(SX(120), SY(140), SX(520), SY(340));
 	DrawFormatString(SX(150), SY(160), BLACK, "オプション");
-	DrawFormatString(SX(150), SY(220), GRAY, "せっていこうもくは まだ ありません");
-	DrawFormatString(SX(150), SY(300), GRAY, "Enter／ESC：もどる");
+
+	const SoundManager& sound = SoundManager::GetInstance();
+	const char* labels[2] = { "BGM の おおきさ", "こうかおんの おおきさ" };
+	const int values[2] = { sound.GetBgmVolume(), sound.GetSeVolume() };
+	for (int i = 0; i < 2; i++)
+	{
+		const int y = SY(205 + i * 40);
+		if (i == optionCursor_)
+		{
+			DrawFormatString(SX(130), y, ORANGE, ">");
+		}
+		DrawFormatString(SX(150), y, BLACK, "%s", labels[i]);
+
+		// 10段階のメーター
+		for (int k = 0; k < 10; k++)
+		{
+			const int bx = SX(340 + k * 16);
+			const bool on = (k < values[i] / 10);
+			DrawBox(bx, y + SY(2), bx + SX(12), y + SY(16), on ? BLUE : GRAY, true);
+		}
+		DrawFormatString(SX(510) - GetDrawFormatStringWidth("%d", values[i]), y, BLACK, "%d", values[i]);
+	}
+	DrawFormatString(SX(150), SY(300), GRAY, "←→：おおきさ　Enter／ESC：もどる");
 }
 
 void PauseScene::DrawConfirmTitle(void)

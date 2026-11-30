@@ -1,3 +1,4 @@
+#include "../Sound/SoundManager.h"
 #include "Application.h"
 
 #include <DxLib.h>
@@ -32,7 +33,7 @@ Application::~Application(void)
 void Application::Init(void)
 {
 	// アプリケーションの初期設定
-	SetWindowText("2DBase");
+	SetWindowText("まりもん～まりあ様と不思議なモンスター～");
 
 	// ウィンドウ関連
 	SetGraphMode(SCREEN_SIZE_X, SCREEN_SIZE_Y, 32);	// サイズ変更
@@ -61,6 +62,9 @@ void Application::Init(void)
 
 	// Camera2D のシングルトンを生成
 	Camera2D::CreateInstance();
+
+	// サウンド（Data/CSVData/Sound.csv と Data/Save/config.csv を読む）
+	SoundManager::GetInstance().Load();
 
 	// シーン管理初期化
 	SceneManager::CreateInstance();
@@ -113,6 +117,9 @@ void Application::Release(void)
 
 	// フレームレート解放
 	delete fps_;
+
+	// サウンド解放（DxLib_End より前に）
+	SoundManager::GetInstance().Release();
 
 	// DxLib終了
 	if (DxLib_End() == -1)

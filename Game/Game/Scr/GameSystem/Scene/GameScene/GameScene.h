@@ -12,6 +12,8 @@
 #include "../../Object/Item/ItemData.h"
 #include "../../Object/Item/Inventory.h"
 #include "../../Object/Monster/Monsterbox.h"
+#include "../../Object/Monster/MonsterDex.h"
+#include "../../Object/Palace/PalaceData.h"
 #include "../../Object/Shop/ShopData.h"
 #include "../../Object/NPC/TrainerData.h"
 #include "../../Flag/GameFlags.h"
@@ -57,6 +59,7 @@ private:
 	void FinishTrainerEvent(void);							// 演出が終わったので、トレーナー戦を始める
 	void GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY) const;	// トレーナーが今立っているマス
 	void StartTrainerBattle(const TrainerSpawn& spawn);		// トレーナー戦を始める
+	bool CheckTrainerTalk(void);			// 隣のトレーナーに話しかけたら勝負（視線0のトレーナーはこれでしか始まらない）
 	bool CheckTrainerSight(void);							// プレイヤーがトレーナーに見つかったか（見つかったら戦闘開始）
 	void RebuildTrainerBlocks(void);						// トレーナーと、画像つきイベントが立っているマスを通行不可にする
 	void DrawTrainers(void);								// マップ上のトレーナーを描く
@@ -85,6 +88,9 @@ private:
 	void DrawDefeat(void) const;				// 全滅演出の描画
 	void RecoverFromDefeat(void);				// 全回復して開始位置に戻す
 	void HealParty(void);						// 手持ちを全回復する
+	void DrawStageName(void) const;				// マップに入ったときの地名表示
+	void RememberHealPoint(void);				// 今いる場所を「最後に回復した場所」にする（全滅したらここに戻る）
+	void SyncTrainerFlags(void);				// 倒したトレーナーを、フラグ trainer_<ID>_won にも反映する（Event.csv の条件で使える）
 
 private:
 
@@ -114,6 +120,8 @@ private:
 	ItemData itemData_;			// アイテムのマスターデータ
 	Inventory inventory_;		// 所持アイテム（バッグ）
 	MonsterBox monsterBox_;		// ボックス（預けているモンスター。セーブ対象）
+	MonsterDex dex_;			// 図鑑（見つけた／つかまえた。セーブ対象）
+	PalaceData palaceData_;		// パレス・大宮殿の定義（ロザリオは flags_ に入る）
 	ShopData shopData_;			// ショップの品ぞろえ
 
 	// 進行中のバトル（終了後に結果を読むため、PopSceneされても持っておく）
@@ -150,6 +158,15 @@ private:
 
 	// 所持金（トレーナーに勝つと増える）
 	int money_ = 0;
+
+	// 地名表示（マップに入ったとき）
+	std::string stageName_;
+	int stageNameTimer_ = 0;
+
+	// 最後に回復した場所（全滅したらここに戻る）。stage が -1 なら、はじまりの位置
+	int healStageId_ = -1;
+	float healPosX_ = 0.0f;
+	float healPosY_ = 0.0f;
 
 	// ゲーム全体のフラグ（台本の $名前、Event.csv の条件、セーブ対象）
 	GameFlags flags_;
