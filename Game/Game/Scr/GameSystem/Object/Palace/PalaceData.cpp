@@ -1,5 +1,6 @@
 ﻿#include "PalaceData.h"
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include "../../Flag/GameFlags.h"
@@ -8,6 +9,38 @@ namespace
 {
 	const char* const PALACE_CSV = "Data/CSVData/Palace.csv";
 	const char* const GRAND_CSV = "Data/CSVData/GrandPalace.csv";
+	const char* const QUIZ_CSV = "Data/CSVData/PalaceQuiz.csv";
+
+	// 文字列を | で わける（選択肢）
+	//   Shift-JIS の2バイト文字は 2バイト目が | と同じ値のことがある（例：「ポ」= 0x83 0x7C）ので、
+	//   2バイト文字は まとめて 読みとばす
+	std::vector<std::string> SplitBar(const std::string& s)
+	{
+		std::vector<std::string> out;
+		std::string cur;
+		for (size_t i = 0; i < s.size(); i++)
+		{
+			const unsigned char ch = static_cast<unsigned char>(s[i]);
+			const bool lead = (ch >= 0x81 && ch <= 0x9F) || (ch >= 0xE0 && ch <= 0xFC);
+			if (lead && i + 1 < s.size())
+			{
+				cur += s[i];
+				cur += s[i + 1];
+				i++;
+			}
+			else if (ch == '|')
+			{
+				out.push_back(cur);
+				cur.clear();
+			}
+			else
+			{
+				cur += s[i];
+			}
+		}
+		out.push_back(cur);
+		return out;
+	}
 
 	// 1行ずつ読み、# で始まる行と空行を飛ばしてカンマで分ける
 	std::vector<std::vector<std::string>> ReadRows(const char* path)
@@ -62,6 +95,36 @@ void PalaceData::Load(void)
 {
 	palaces_.clear();
 	grand_.clear();
+	quizzes_.clear();
+
+	// 問題ID,パレスID,フラグ,話す人,前置き,問題,選択肢(|区切り),正解の番号,正解のセリフ,まちがいのセリフ,おしおき(図鑑番号:レベル),まちがい後のセリフ,ヒント
+	for (const auto& r : ReadRows(QUIZ_CSV))
+	{
+		PalaceQuizInfo q;
+		q.id = ToInt(r, 0);
+		q.palaceId = ToInt(r, 1);
+		q.flag = Str(r, 2);
+		q.speaker = Str(r, 3);
+		q.intro = Str(r, 4);
+		q.question = Str(r, 5);
+		q.choices = SplitBar(Str(r, 6));
+		q.answer = ToInt(r, 7);
+		q.correctText = Str(r, 8);
+		q.wrongText = Str(r, 9);
+		const std::string penalty = Str(r, 10);
+		const size_t colon = penalty.find(':');
+		if (colon != std::string::npos)
+		{
+			q.penaltyMonsterId = std::atoi(penalty.substr(0, colon).c_str());
+			q.penaltyLevel = std::atoi(penalty.substr(colon + 1).c_str());
+		}
+		q.retryText = Str(r, 11);
+		q.hint = Str(r, 12);
+		if (q.id > 0)
+		{
+			quizzes_.push_back(q);
+		}
+	}
 
 	// パレスID,名前,町,主のトレーナーID,ロザリオの名前,勝ったあとの台本
 	for (const auto& r : ReadRows(PALACE_CSV))
@@ -94,6 +157,64 @@ void PalaceData::Load(void)
 	}
 	std::sort(grand_.begin(), grand_.end(),
 		[](const GrandPalaceInfo& a, const GrandPalaceInfo& b) { return a.order < b.order; });
+}
+
+const PalaceQuizInfo* PalaceData::FindQuiz(int quizId) const
+{
+	for (const auto& q : quizzes_)
+	{
+		if (q.id == quizId)
+		{
+			return &q;
+		}
+	}
+	return nullptr;
+}
+
+std::string PalaceData::BuildQuizScript(const PalaceQuizInfo& q)
+{
+	// ノベルの 台本と おなじ 書き方の 文字列を 組み立てる
+	//   #話す人 → 前置き → 問題 → @choice → 正解（フラグを立てる）／まちがい（おしおきバトル）
+	std::string s;
+	auto line = [&s](const std::string& text) { s += text + "\n"; };
+	auto say = [&](const std::string& text)
+		{
+			if (!text.empty())
+			{
+				line("#" + q.speaker);
+				line(text);
+			}
+		};
+
+	say(q.intro);
+	say(q.question);
+
+	std::string choice = "@choice";
+	for (size_t i = 0; i < q.choices.size(); i++)
+	{
+		const bool ok = (static_cast<int>(i) + 1 == q.answer);
+		choice += " \"" + q.choices[i] + "\" " + (ok ? "ok" : "ng");
+	}
+	line(choice);
+
+	line("*ok");
+	say(q.correctText);
+	if (!q.flag.empty())
+	{
+		line("@on " + q.flag);
+	}
+	line("@jump fin");
+
+	line("*ng");
+	say(q.wrongText);
+	if (q.penaltyMonsterId > 0 && q.penaltyLevel > 0)
+	{
+		line("@battle " + std::to_string(q.penaltyMonsterId) + " " + std::to_string(q.penaltyLevel));
+	}
+	say(q.retryText);
+
+	line("*fin");
+	return s;
 }
 
 const PalaceInfo* PalaceData::FindByMaster(int trainerId) const

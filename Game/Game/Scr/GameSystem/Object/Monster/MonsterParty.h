@@ -52,13 +52,30 @@ public:
 	// 1匹を全回復（HP・状態異常・PP）
 	static void Heal(const MonsterData& data, MonsterInstance& monster);
 
-	// 能力値の計算（個体値・努力値なしの簡易式）
-	static int CalcMaxHp(const MonsterMasterData& master, int level);
-	static int CalcAttack(const MonsterMasterData& master, int level);
-	static int CalcDefense(const MonsterMasterData& master, int level);
-	static int CalcSpeed(const MonsterMasterData& master, int level);
-	static int CalcSpAttack(const MonsterMasterData& master, int level);
-	static int CalcSpDefense(const MonsterMasterData& master, int level);
+	// ---------- 個体値・努力値 ----------
+	static const int IV_MAX = 31;			// 個体値の 上限（0～31）
+	static const int EV_MAX = 252;			// 努力値の 上限（1つの 能力）
+	static const int EV_TOTAL_MAX = 510;	// 努力値の 上限（6つの 合計）
+
+	// 能力値の計算（ポケモンと おなじ 式。性格は なし）
+	//   HP     ＝ (種族値×2 ＋ 個体値 ＋ 努力値÷4) × レベル ÷ 100 ＋ レベル ＋ 10
+	//   それ以外 ＝ (種族値×2 ＋ 個体値 ＋ 努力値÷4) × レベル ÷ 100 ＋ 5
+	static int CalcStat(const MonsterMasterData& master, const MonsterInstance& monster, int stat);
+	static int CalcMaxHp(const MonsterMasterData& master, const MonsterInstance& monster) { return CalcStat(master, monster, STAT_HP); }
+	static int CalcAttack(const MonsterMasterData& master, const MonsterInstance& monster) { return CalcStat(master, monster, STAT_ATK); }
+	static int CalcDefense(const MonsterMasterData& master, const MonsterInstance& monster) { return CalcStat(master, monster, STAT_DEF); }
+	static int CalcSpeed(const MonsterMasterData& master, const MonsterInstance& monster) { return CalcStat(master, monster, STAT_SPD); }
+	static int CalcSpAttack(const MonsterMasterData& master, const MonsterInstance& monster) { return CalcStat(master, monster, STAT_SPATK); }
+	static int CalcSpDefense(const MonsterMasterData& master, const MonsterInstance& monster) { return CalcStat(master, monster, STAT_SPDEF); }
+
+	// 個体値を ランダムに きめる（0～31。モンスターが 生まれたとき）
+	static void RollIvs(MonsterInstance& monster);
+
+	// 努力値を 足す（1つ 252・合計 510 まで）。最大HPが 上がったぶん、いまの HP も 上がる。実際に 足した 合計を 返す
+	static int AddEvs(const MonsterData& data, MonsterInstance& monster, const std::array<int, STAT_COUNT>& gain);
+
+	// 努力値の 合計
+	static int GetEvTotal(const MonsterInstance& monster);
 
 	// 個体の最大HP（マスターが見つからなければ0）
 	static int GetMaxHp(const MonsterData& data, const MonsterInstance& monster);

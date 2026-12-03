@@ -163,6 +163,10 @@ namespace Novel {
 
 		void SetCommandHandler(CommandHandler h) { handler_ = std::move(h); }
 
+		// Treat keys that are held right now as "already pressed" on the next update
+		// (call after another scene closed with Enter, so that press does not advance the text).
+		void ResetInput() { inputPrimed_ = false; }
+
 		// Variables.
 		//   "name"  : local to this script (cleared every time a script is loaded)
 		//   "$name" : global flag shared by the whole game (see SetGlobalFlags). Kept between scripts.
@@ -558,7 +562,8 @@ namespace Novel {
 			const bool kU = CheckHitKey(KEY_INPUT_UP) != 0 || CheckHitKey(KEY_INPUT_W) != 0;
 			const bool kD = CheckHitKey(KEY_INPUT_DOWN) != 0 || CheckHitKey(KEY_INPUT_S) != 0;
 			const bool kB = CheckHitKey(KEY_INPUT_BACK) != 0;
-			const bool kLe = CheckHitKey(KEY_INPUT_LEFT) != 0, kRi = CheckHitKey(KEY_INPUT_RIGHT) != 0;
+			// A / D also work as left / right (WASD = arrow keys in every scene)
+			const bool kLe = CheckHitKey(KEY_INPUT_LEFT) != 0 || kA, kRi = CheckHitKey(KEY_INPUT_RIGHT) != 0 || CheckHitKey(KEY_INPUT_D) != 0;
 
 			// First call: treat keys that are already held (e.g. the Enter that opened this scene)
 			// as "already pressed", so they do not count as a new press.
@@ -569,7 +574,8 @@ namespace Novel {
 
 			in.ok = kOk && !pOk_;
 			in.cancel = kB && !pB_;
-			in.toggleAuto = kA && !pA_;  in.backlog = kL && !pLog_;
+			// A toggles auto mode, except while a choice is shown (then A = left)
+			in.toggleAuto = kA && !pA_ && state_ != State::Choice;  in.backlog = kL && !pLog_;
 			in.up = kU && !pU_;  in.down = kD && !pD_;
 			in.left = kLe && !pLe_;  in.right = kRi && !pRi_;
 			in.skip = CheckHitKey(KEY_INPUT_LCONTROL) || CheckHitKey(KEY_INPUT_RCONTROL);
@@ -713,6 +719,23 @@ namespace Novel {
 			if (c.handle < 0) return;
 			int gw, gh; GetGraphSize(c.handle, &gw, &gh);
 			const int W = ScreenW(), H = ScreenH();
+			// pos "window": a framed picture above the message box, scaled up without blur
+			// (e.g. the monster inside an orb).  @chara orb ../Monster/nobel/001_flont window
+			if (c.pos == "window") {
+				if (gw <= 0 || gh <= 0) return;
+				const int size = H * 38 / 100;
+				const double sc = (double)size / std::max(gw, gh);
+				const int dw = (int)(gw * sc), dh = (int)(gh * sc);
+				const int cxw = W * 44 / 100, cyw = H * 34 / 100;   // a little left of center (a "right" chara can stand beside it)
+				const int pad = size / 10;
+				DrawBox(cxw - size / 2 - pad, cyw - size / 2 - pad, cxw + size / 2 + pad, cyw + size / 2 + pad, GetColor(250, 250, 245), TRUE);
+				DrawBox(cxw - size / 2 - pad, cyw - size / 2 - pad, cxw + size / 2 + pad, cyw + size / 2 + pad, GetColor(60, 60, 60), FALSE);
+				const int prevMode = GetDrawMode();
+				SetDrawMode(DX_DRAWMODE_NEAREST);
+				DrawExtendGraph(cxw - dw / 2, cyw - dh / 2, cxw - dw / 2 + dw, cyw - dh / 2 + dh, c.handle, TRUE);
+				SetDrawMode(prevMode);
+				return;
+			}
 			int cx = W / 2;
 			if (c.pos == "left") cx = W * 22 / 100; else if (c.pos == "right") cx = W * 78 / 100;
 			else if (c.pos != "center" && !c.pos.empty()) cx = std::atoi(c.pos.c_str());

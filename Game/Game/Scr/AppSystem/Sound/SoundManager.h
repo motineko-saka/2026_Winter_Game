@@ -12,6 +12,7 @@
 //
 // 音量（BGM / SE それぞれ 0〜100）はポーズメニューの「オプション」で変えられ、
 // Data/Save/config.csv に保存される。
+// 同じ config.csv に、ゲームの設定（文字の はやさ・技の エフェクト）も いっしょに保存する。
 class SoundManager
 {
 public:
@@ -37,6 +38,16 @@ public:
 	void SetSeVolume(int volume);
 	bool SaveConfig(void) const;	// Data/Save/config.csv に保存する
 
+	// ---------- ゲームの設定（オプション画面。config.csv に保存） ----------
+	// 文字の はやさ：0=おそい 1=ふつう 2=はやい（会話・バトルの メッセージ）
+	static const int TEXT_SPEED_COUNT = 3;
+	int GetTextSpeed(void) const { return textSpeed_; }
+	void SetTextSpeed(int speed);
+	double GetTextCharsPerSec(void) const;		// 1秒に出す文字数
+	// 技の エフェクト：true=みる false=みない（バトルで 技の 演出を とばす）
+	bool IsMoveEffectOn(void) const { return moveEffect_; }
+	void SetMoveEffectOn(bool on) { moveEffect_ = on; }
+
 private:
 
 	SoundManager(void) = default;
@@ -60,5 +71,7 @@ private:
 	std::string bgmKey_;			// 今鳴らしているBGMのキー（鳴らしていなければ空）
 	int bgmVolume_ = 70;
 	int seVolume_ = 80;
+	int textSpeed_ = 1;				// 文字の はやさ（0〜2）
+	bool moveEffect_ = true;		// 技の エフェクトを みるか
 	bool loaded_ = false;
 };

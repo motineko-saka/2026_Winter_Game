@@ -23,6 +23,27 @@ struct PalaceInfo
 	std::string winScript;		// 主に勝ったあとの台本（空ならメッセージだけ）
 };
 
+// 宮殿の マナー問題（Data/CSVData/PalaceQuiz.csv の1行）
+//   Event.csv の 台本欄に「@quiz:問題ID」と書くと、その人に 話しかけたときに 出題される
+//   正解すると flag が立つ（Event.csv の 条件に「!flag」と書いておけば、正解後は その人が いなくなる）
+struct PalaceQuizInfo
+{
+	int id = 0;							// 問題ID
+	int palaceId = 0;					// どの宮殿の問題か（Palace.csv のパレスID）
+	std::string flag;					// 正解したときに立てるフラグ
+	std::string speaker;				// 話す人の名前
+	std::string intro;					// 問題の前の ひとこと（空なら なし）
+	std::string question;				// 問題文
+	std::vector<std::string> choices;	// 選択肢（CSV では | で区切る）
+	int answer = 0;						// 正解の番号（1から）
+	std::string correctText;			// 正解のときの セリフ
+	std::string wrongText;				// まちがえたときの セリフ
+	int penaltyMonsterId = 0;			// まちがえたときの おしおきバトル（0なら なし）
+	int penaltyLevel = 0;
+	std::string retryText;				// まちがえた あとの セリフ（空なら なし）
+	std::string hint;					// ヒント（メモ。ゲームでは使わない）
+};
+
 struct GrandPalaceInfo
 {
 	int order = 0;				// 戦う順番
@@ -40,6 +61,12 @@ public:
 
 	const std::vector<PalaceInfo>& GetPalaces(void) const { return palaces_; }
 	const std::vector<GrandPalaceInfo>& GetGrandPalace(void) const { return grand_; }
+	const std::vector<PalaceQuizInfo>& GetQuizzes(void) const { return quizzes_; }
+
+	const PalaceQuizInfo* FindQuiz(int quizId) const;		// 問題IDから（なければ nullptr）
+
+	// 問題1つぶんの 台本（ノベルの 文字列）を作る
+	static std::string BuildQuizScript(const PalaceQuizInfo& quiz);
 
 	const PalaceInfo* FindByMaster(int trainerId) const;	// パレスの主なら、そのパレス
 	bool IsGrandPalaceTrainer(int trainerId) const;			// 大宮殿のトレーナーか
@@ -59,4 +86,5 @@ private:
 
 	std::vector<PalaceInfo> palaces_;
 	std::vector<GrandPalaceInfo> grand_;
+	std::vector<PalaceQuizInfo> quizzes_;
 };

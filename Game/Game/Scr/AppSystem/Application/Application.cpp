@@ -7,6 +7,7 @@
 #include "../InputManager/InputManager.h"
 #include "../Camera/Camera2D.h"
 #include "../../GameSystem/Scene/SceneManager.h"
+#include "../../GameSystem/Tools/DataChecker.h"
 
 Application* Application::instance_ = nullptr;
 
@@ -65,6 +66,9 @@ void Application::Init(void)
 
 	// サウンド（Data/CSVData/Sound.csv と Data/Save/config.csv を読む）
 	SoundManager::GetInstance().Load();
+
+	// データチェック（Debug ビルドだけ。CSV や 台本の まちがいを DataCheck.txt に 書き出す）
+	DataChecker::RunAtStartup();
 
 	// シーン管理初期化
 	SceneManager::CreateInstance();

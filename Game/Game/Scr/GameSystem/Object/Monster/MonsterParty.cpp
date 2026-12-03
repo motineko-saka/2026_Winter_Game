@@ -3,15 +3,32 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <random>
 #include <sstream>
 #include <stdexcept>
 
 namespace
 {
-	// 種族値とレベルから能力値の元になる値を出す
-	int BaseStat(int base, int level)
+	// 種族値（StatIndex の 順に とりだす）
+	int BaseOf(const MonsterMasterData& master, int stat)
 	{
-		return base * 2 * level / 100;
+		switch (stat)
+		{
+		case STAT_HP:		return master.baseHp;
+		case STAT_ATK:		return master.baseAttack;
+		case STAT_DEF:		return master.baseDefense;
+		case STAT_SPATK:	return master.baseSpAttack;
+		case STAT_SPDEF:	return master.baseSpDefense;
+		case STAT_SPD:		return master.baseSpeed;
+		default:			return 0;
+		}
+	}
+
+	// 個体値を きめる ための 乱数
+	std::mt19937& Rng(void)
+	{
+		static std::mt19937 rng{ std::random_device{}() };
+		return rng;
 	}
 
 	int ClampLevel(int level)
@@ -34,10 +51,11 @@ namespace
 	//  1行目：MONSTER_PARTY,バージョン
 	//  2行目：手持ちの数
 	//  3行目以降（1匹1行）：
-	//    図鑑番号,レベル,経験値,現在HP,状態異常,技ID1,PP1,技ID2,PP2,技ID3,PP3,技ID4,PP4,[H持ち物ID,]ニックネーム
+	//    図鑑番号,レベル,経験値,現在HP,状態異常,技ID1,PP1,技ID2,PP2,技ID3,PP3,技ID4,PP4,[H持ち物ID,]I個体値,E努力値,ニックネーム
 	//  ニックネームは最後なので、カンマが含まれていても読める。
 	//  持ち物は「H21」のように H を付けて書く（持っていなければ書かない）。
-	//  H が無い古いセーブもそのまま読める。
+	//  個体値・努力値は「I31/20/5/0/12/7」「E0/4/0/0/0/12」のように 6つを / で つなぐ（HP,攻撃,防御,特攻,特防,素早さ の順）。
+	//  H や I・E が無い古いセーブもそのまま読める（個体値が 無ければ、読み込んだときに ランダムで きめる）。
 	const char* const SAVE_MAGIC = "MONSTER_PARTY";
 	const int SAVE_VERSION = 1;
 	const int NUM_FIELDS = 13;	// ニックネームより前の数値の数
@@ -85,6 +103,33 @@ namespace
 		return name;
 	}
 
+	// 「a/b/c/d/e/f」を 6つの 数に する（0～maxValue に 収める）。書式が ちがえば false
+	bool ParseSix(const std::string& text, std::array<int, STAT_COUNT>& out, int maxValue)
+	{
+		std::array<int, STAT_COUNT> values{};
+		size_t start = 0;
+		for (int i = 0; i < STAT_COUNT; i++)
+		{
+			size_t slash = text.find('/', start);
+			if (slash == std::string::npos)
+			{
+				if (i != STAT_COUNT - 1)
+				{
+					return false;
+				}
+				slash = text.size();
+			}
+			if (!ToIntStrict(text.substr(start, slash - start), values[i]))
+			{
+				return false;
+			}
+			values[i] = std::max(0, std::min(values[i], maxValue));
+			start = slash + 1;
+		}
+		out = values;
+		return true;
+	}
+
 	// 1行を MonsterInstance に変換する。構造的におかしければ false。
 	// HPとPPは、マスターデータの調整で上限が変わっても読めるように範囲内へ丸める。
 	bool ParseMonsterLine(const std::string& line, const MonsterData& data, MonsterInstance& out)
@@ -106,17 +151,36 @@ namespace
 		}
 		std::string nickname = line.substr(start);
 
-		// 持ち物（"H21,ニックネーム" の形のときだけ）
+		// 持ち物・個体値・努力値（"H21," "I1/2/3/4/5/6," "E…," の形のときだけ。どれも 省略できる）
 		int heldItemId = 0;
-		if (nickname.size() >= 3 && nickname[0] == 'H')
+		std::array<int, STAT_COUNT> iv{};
+		std::array<int, STAT_COUNT> ev{};
+		bool hasIv = false;
+		for (int guard = 0; guard < 3; guard++)
 		{
 			const size_t comma = nickname.find(',');
+			if (comma == std::string::npos || comma < 2)
+			{
+				break;
+			}
+			const std::string token = nickname.substr(0, comma);
 			int value = 0;
-			if (comma != std::string::npos && ToIntStrict(nickname.substr(1, comma - 1), value) && value > 0)
+			if (token[0] == 'H' && ToIntStrict(token.substr(1), value) && value > 0)
 			{
 				heldItemId = value;
-				nickname = nickname.substr(comma + 1);
 			}
+			else if (token[0] == 'I' && ParseSix(token.substr(1), iv, MonsterParty::IV_MAX))
+			{
+				hasIv = true;
+			}
+			else if (token[0] == 'E' && ParseSix(token.substr(1), ev, MonsterParty::EV_MAX))
+			{
+			}
+			else
+			{
+				break;	// ここからは ニックネーム
+			}
+			nickname = nickname.substr(comma + 1);
 		}
 
 		const MonsterMasterData* master = data.GetMonster(nums[0]);
@@ -139,8 +203,17 @@ namespace
 		out.level = level;
 		out.exp = nums[2];
 		out.nickname = nickname.empty() ? master->name : nickname;
+		out.ev = ev;
+		if (hasIv)
+		{
+			out.iv = iv;
+		}
+		else
+		{
+			MonsterParty::RollIvs(out);	// 個体値が なかった 古いセーブ
+		}
 
-		const int maxHp = MonsterParty::CalcMaxHp(*master, level);
+		const int maxHp = MonsterParty::CalcMaxHp(*master, out);
 		out.currentHp = std::max(0, std::min(nums[3], maxHp));
 		out.ailment = static_cast<StatusAilment>(nums[4]);
 		out.heldItemId = heldItemId;
@@ -288,7 +361,8 @@ bool MonsterParty::Create(const MonsterData& data, int monsterId, int level, Mon
 	out.nickname = master->name;	// 初期のニックネームは種族名
 	out.level = level;
 	out.exp = MonsterGrowth::GetExpForLevel(master->growthRate, level);	// そのレベルの最低経験値
-	out.currentHp = CalcMaxHp(*master, level);
+	RollIvs(out);								// 個体値は 生まれたときに きまる
+	out.currentHp = CalcMaxHp(*master, out);
 	out.ailment = StatusAilment::NONE;
 
 	// 習得レベル順に並べ、今のレベルまでに覚える技を集める
@@ -334,7 +408,7 @@ void MonsterParty::Heal(const MonsterData& data, MonsterInstance& monster)
 		return;
 	}
 
-	monster.currentHp = CalcMaxHp(*master, monster.level);
+	monster.currentHp = CalcMaxHp(*master, monster);
 	monster.ailment = StatusAilment::NONE;
 
 	for (auto& slot : monster.moves)
@@ -351,46 +425,78 @@ void MonsterParty::Heal(const MonsterData& data, MonsterInstance& monster)
 	}
 }
 
-int MonsterParty::CalcMaxHp(const MonsterMasterData& master, int level)
+// クラスの 中で 値を きめた 定数の 定義（std::min などに 参照で わたすため）
+const int MonsterParty::IV_MAX;
+const int MonsterParty::EV_MAX;
+const int MonsterParty::EV_TOTAL_MAX;
+
+int MonsterParty::CalcStat(const MonsterMasterData& master, const MonsterInstance& monster, int stat)
 {
-	level = ClampLevel(level);
-	return BaseStat(master.baseHp, level) + level + 10;
+	if (stat < 0 || stat >= STAT_COUNT)
+	{
+		return 0;
+	}
+	const int level = ClampLevel(monster.level);
+	const int iv = std::max(0, std::min(monster.iv[stat], IV_MAX));
+	const int ev = std::max(0, std::min(monster.ev[stat], EV_MAX));
+	const int core = (BaseOf(master, stat) * 2 + iv + ev / 4) * level / 100;
+	return (stat == STAT_HP) ? core + level + 10 : core + 5;
 }
 
-int MonsterParty::CalcAttack(const MonsterMasterData& master, int level)
+void MonsterParty::RollIvs(MonsterInstance& monster)
 {
-	level = ClampLevel(level);
-	return BaseStat(master.baseAttack, level) + 5;
+	std::uniform_int_distribution<int> dist(0, IV_MAX);
+	for (int& v : monster.iv)
+	{
+		v = dist(Rng());
+	}
 }
 
-int MonsterParty::CalcDefense(const MonsterMasterData& master, int level)
+int MonsterParty::GetEvTotal(const MonsterInstance& monster)
 {
-	level = ClampLevel(level);
-	return BaseStat(master.baseDefense, level) + 5;
+	int total = 0;
+	for (int v : monster.ev)
+	{
+		total += v;
+	}
+	return total;
 }
 
-int MonsterParty::CalcSpeed(const MonsterMasterData& master, int level)
+int MonsterParty::AddEvs(const MonsterData& data, MonsterInstance& monster, const std::array<int, STAT_COUNT>& gain)
 {
-	level = ClampLevel(level);
-	return BaseStat(master.baseSpeed, level) + 5;
-}
+	const MonsterMasterData* master = data.GetMonster(monster.monsterId);
+	if (master == nullptr)
+	{
+		return 0;
+	}
+	const int oldMaxHp = CalcMaxHp(*master, monster);
 
-int MonsterParty::CalcSpAttack(const MonsterMasterData& master, int level)
-{
-	level = ClampLevel(level);
-	return BaseStat(master.baseSpAttack, level) + 5;
-}
+	int total = GetEvTotal(monster);
+	int added = 0;
+	for (int i = 0; i < STAT_COUNT; i++)
+	{
+		const int add = std::min(std::max(0, gain[i]), std::min(EV_MAX - monster.ev[i], EV_TOTAL_MAX - total));
+		if (add > 0)
+		{
+			monster.ev[i] += add;
+			total += add;
+			added += add;
+		}
+	}
 
-int MonsterParty::CalcSpDefense(const MonsterMasterData& master, int level)
-{
-	level = ClampLevel(level);
-	return BaseStat(master.baseSpDefense, level) + 5;
+	// 最大HPが 上がったら、いまの HP も おなじだけ 上げる（ひんしの ときは そのまま）
+	const int newMaxHp = CalcMaxHp(*master, monster);
+	if (monster.currentHp > 0 && newMaxHp != oldMaxHp)
+	{
+		monster.currentHp = std::max(1, std::min(newMaxHp, monster.currentHp + (newMaxHp - oldMaxHp)));
+	}
+	return added;
 }
 
 int MonsterParty::GetMaxHp(const MonsterData& data, const MonsterInstance& monster)
 {
 	const MonsterMasterData* master = data.GetMonster(monster.monsterId);
-	return (master != nullptr) ? CalcMaxHp(*master, monster.level) : 0;
+	return (master != nullptr) ? CalcMaxHp(*master, monster) : 0;
 }
 
 bool MonsterParty::Save(const std::string& path) const
@@ -491,6 +597,17 @@ std::string MonsterParty::ToSaveLine(const MonsterInstance& monster)
 	if (monster.heldItemId > 0)
 	{
 		oss << ",H" << monster.heldItemId;	// 持ち物
+	}
+	// 個体値・努力値
+	oss << ",I";
+	for (int i = 0; i < STAT_COUNT; i++)
+	{
+		oss << (i > 0 ? "/" : "") << monster.iv[i];
+	}
+	oss << ",E";
+	for (int i = 0; i < STAT_COUNT; i++)
+	{
+		oss << (i > 0 ? "/" : "") << monster.ev[i];
 	}
 	oss << "," << SanitizeName(monster.nickname);
 	return oss.str();

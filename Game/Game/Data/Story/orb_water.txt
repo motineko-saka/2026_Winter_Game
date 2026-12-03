@@ -1,0 +1,36 @@
+// はかせの つくえの オーブ（みずタイプの ウィリュウ）。えらぶと、つぎに はかせとの お試しバトル（lab_battle.txt）が はじまる
+@if $got_starter
+#ナレーション
+はかせの だいじな モンスターが はいった オーブだ。
+@jump fin
+@endif
+@chara orb ../Monster/nobel/007_flont window
+#ナレーション
+みずタイプの モンスター「ウィリュウ」が はいっている。
+@chara hakase hakase right
+#はかせ
+ウィリュウは バランスの いい モンスターだ。\nぶつりわざも とくしゅわざも つかいこなす。
+#はかせ
+ウィリュウに するかね？
+@choice "ウィリュウに きめる！" yes "やめておく" no
+*yes
+@give 7 5
+@set $starter = 3
+@on got_starter
+@on picked_water
+#ナレーション
+まりあは ウィリュウを パートナーに した！
+@hide orb
+@hide hakase
+#ナレーション
+ウィリュウに ニックネームを つけますか？
+@choice "つける" nick "つけない" fin
+*nick
+@nickname
+@jump fin
+*no
+#はかせ
+ゆっくり えらんでいいぞ。
+*fin
+@hide orb
+@hide hakase

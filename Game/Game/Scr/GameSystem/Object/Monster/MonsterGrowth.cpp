@@ -136,7 +136,7 @@ GrowthResult MonsterGrowth::GainExp(const MonsterData& data, MonsterInstance& mo
 	result.gainedExp = std::max(0, newExp - monster.exp);
 	monster.exp = std::max(monster.exp, newExp);
 
-	const int oldMaxHp = MonsterParty::CalcMaxHp(*master, monster.level);
+	const int oldMaxHp = MonsterParty::CalcMaxHp(*master, monster);
 
 	// 必要経験値を超えている間、レベルを上げる（一気に複数上がることもある）
 	while (monster.level < maxLevel
@@ -173,7 +173,7 @@ GrowthResult MonsterGrowth::GainExp(const MonsterData& data, MonsterInstance& mo
 	result.newLevel = monster.level;
 	if (result.newLevel > result.oldLevel)
 	{
-		ApplyMaxHpChange(monster, oldMaxHp, MonsterParty::CalcMaxHp(*master, monster.level));
+		ApplyMaxHpChange(monster, oldMaxHp, MonsterParty::CalcMaxHp(*master, monster));
 	}
 	return result;
 }
@@ -224,7 +224,7 @@ bool MonsterGrowth::Evolve(const MonsterData& data, MonsterInstance& monster, in
 		return false;
 	}
 
-	const int oldMaxHp = MonsterParty::CalcMaxHp(*from, monster.level);
+	const int oldMaxHp = MonsterParty::CalcMaxHp(*from, monster);
 
 	// ニックネームを付けていなければ、新しい種族名にする
 	if (monster.nickname == from->name)
@@ -241,6 +241,6 @@ bool MonsterGrowth::Evolve(const MonsterData& data, MonsterInstance& monster, in
 		: lo;
 	monster.exp = std::max(lo, std::min(monster.exp, hi));
 
-	ApplyMaxHpChange(monster, oldMaxHp, MonsterParty::CalcMaxHp(*to, monster.level));
+	ApplyMaxHpChange(monster, oldMaxHp, MonsterParty::CalcMaxHp(*to, monster));
 	return true;
 }

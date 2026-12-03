@@ -123,19 +123,81 @@ void InputManager::Clear(void)
 	keyInfos_.clear();
 }
 
+// WASD と矢印キー、スペースとエンターは、どのシーンでも同じキーとして扱う
+// （例：IsTrgDown(KEY_INPUT_UP) は W を押しても true になる）
+const int* InputManager::GetSameKeys(int key, int& count)
+{
+	static const int UP_KEYS[] = { KEY_INPUT_UP, KEY_INPUT_W };
+	static const int DOWN_KEYS[] = { KEY_INPUT_DOWN, KEY_INPUT_S };
+	static const int LEFT_KEYS[] = { KEY_INPUT_LEFT, KEY_INPUT_A };
+	static const int RIGHT_KEYS[] = { KEY_INPUT_RIGHT, KEY_INPUT_D };
+	static const int DECIDE_KEYS[] = { KEY_INPUT_RETURN, KEY_INPUT_SPACE };
+
+	count = 2;
+	switch (key)
+	{
+	case KEY_INPUT_UP:		case KEY_INPUT_W:		return UP_KEYS;
+	case KEY_INPUT_DOWN:	case KEY_INPUT_S:		return DOWN_KEYS;
+	case KEY_INPUT_LEFT:	case KEY_INPUT_A:		return LEFT_KEYS;
+	case KEY_INPUT_RIGHT:	case KEY_INPUT_D:		return RIGHT_KEYS;
+	case KEY_INPUT_RETURN:	case KEY_INPUT_SPACE:	return DECIDE_KEYS;
+	default:
+		count = 0;
+		return nullptr;
+	}
+}
+
+bool InputManager::IsAnyNew(int key) const
+{
+	int count = 0;
+	const int* keys = GetSameKeys(key, count);
+	if (keys == nullptr)
+	{
+		return Find(key).keyNew;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		if (Find(keys[i]).keyNew)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool InputManager::IsAnyOld(int key) const
+{
+	int count = 0;
+	const int* keys = GetSameKeys(key, count);
+	if (keys == nullptr)
+	{
+		return Find(key).keyOld;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		if (Find(keys[i]).keyOld)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool InputManager::IsNew(int key) const
 {
-	return Find(key).keyNew;
+	return IsAnyNew(key);
 }
 
 bool InputManager::IsTrgDown(int key) const
 {
-	return Find(key).keyTrgDown;
+	// 組のどれも押されていなかった状態から、どれかが押されたときだけ true
+	// （W と ↑ を同時に押しても2回分にはならない）
+	return IsAnyNew(key) && !IsAnyOld(key);
 }
 
 bool InputManager::IsTrgUp(int key) const
 {
-	return Find(key).keyTrgUp;
+	return !IsAnyNew(key) && IsAnyOld(key);
 }
 
 Vector2 InputManager::GetMousePos(void) const

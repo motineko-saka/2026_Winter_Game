@@ -1,0 +1,36 @@
+// はかせの つくえの オーブ（ほのおタイプの ルファウ）。えらぶと、つぎに はかせとの お試しバトル（lab_battle.txt）が はじまる
+@if $got_starter
+#ナレーション
+はかせの だいじな モンスターが はいった オーブだ。
+@jump fin
+@endif
+@chara orb ../Monster/nobel/004_flont window
+#ナレーション
+ほのおタイプの モンスター「ルファウ」が はいっている。
+@chara hakase hakase right
+#はかせ
+ルファウは からだが じょうぶで ちからもち。\nほのおを まとった ぶつりわざが とくいだ。
+#はかせ
+ルファウに するかね？
+@choice "ルファウに きめる！" yes "やめておく" no
+*yes
+@give 4 5
+@set $starter = 2
+@on got_starter
+@on picked_fire
+#ナレーション
+まりあは ルファウを パートナーに した！
+@hide orb
+@hide hakase
+#ナレーション
+ルファウに ニックネームを つけますか？
+@choice "つける" nick "つけない" fin
+*nick
+@nickname
+@jump fin
+*no
+#はかせ
+ゆっくり えらんでいいぞ。
+*fin
+@hide orb
+@hide hakase

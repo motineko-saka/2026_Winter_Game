@@ -71,15 +71,10 @@ private:
 	void RunEvent(const EventSpawn& e);						// イベントの台本を始める
 	void DrawEvents(void);									// 画像つきイベントを描く
 
-	// ---------- 回復スポット（話しかけると手持ちが全回復する） ----------
-	bool CheckHealSpot(void);					// 決定キーで話しかけたら全回復する（回復したらtrue）
-	void DrawHealSpot(void);					// 回復スポットのアニメーションを描く
-	void DrawHealMessage(void) const;			// 「回復した」メッセージを描く
-
 	bool SaveGame(void);						// セーブする（成功したらtrue）。保存先は currentSlot_（なければ空きスロット）
 	bool LoadGame(int slot);					// 指定スロットのセーブデータを読み込む（成功したらtrue）
 	void StartBattle(int monsterId, int level);	// バトルシーンを積む
-	void StartStory(const std::string& scriptPath);	// ストーリー（ノベルパート）を再生する
+	void StartStory(const std::string& scriptPath, const std::string& scriptText = "");	// scriptText が空でなければ そちらを再生	// ストーリー（ノベルパート）を再生する
 	void OpenShop(int shopId);					// ショップ画面を開く（Event.csv の台本欄「@shop:ID」）
 	void OpenBox(void);							// ボックス画面を開く（Event.csv の台本欄「@box」）
 	void CheckBattleResult(void);				// バトル終了後の結果を受け取って処理する
@@ -176,10 +171,17 @@ private:
 	std::set<int> autoFired_;			// このマップ訪問中に、もう動いた AUTO イベントのID
 	int lastEventTileX_ = -1;			// 前回調べたときのプレイヤーのマス（TOUCH の判定用）
 	int lastEventTileY_ = -1;
+	float prevFramePosX_ = 0.0f;		// 前のフレームのプレイヤー位置（@stepback 用）
+	float prevFramePosY_ = 0.0f;
+	float stepBackPosX_ = 0.0f;			// 今のマスに入る直前にいた位置（@stepback で戻す先）
+	float stepBackPosY_ = 0.0f;
+	bool hasStepBack_ = false;
 
-	// 回復スポット
-	std::array<int, 20> healSpotFrames_{};		// アニメーションのコマ（5列x4行=20コマ）。読み込めなければ -1
-	int healMessageTimer_ = 0;					// 「回復した」メッセージの残りフレーム数
+	// 台本から呼ばれる、フィールド側のコマンド（@stepback）。処理したら true
+	bool OnStoryCommand(const std::string& name, const std::vector<std::string>& args);
+
+	// 「はじめから」の開始位置（自分の家の2階）に置く
+	void PlaceAtNewGameStart(void);
 
 	// 全滅演出
 	DefeatPhase defeatPhase_ = DefeatPhase::NONE;

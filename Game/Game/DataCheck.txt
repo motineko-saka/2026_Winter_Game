@@ -1,0 +1,26 @@
+データチェックの けっか
+エラー 0件 ／ 注意 10件
+  エラー … このままだと 動かない・読み込まれない
+  注意   … 動くけれど たぶん まちがい（わざとなら そのままで よい）
+
+[注意]   Data/CSVData/MonsterMaster.csv 122行目：フラスパー：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
+[注意]   Data/CSVData/MonsterMaster.csv 123行目：ズッチ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
+[注意]   Data/CSVData/MonsterMaster.csv 152行目：まなみ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
+[注意]   Data/CSVData/Palace.csv 6行目：すなの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 7行目：グランドシティの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 8行目：うみべの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 9行目：しょくの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 10行目：ぶしの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 11行目：まいの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 12行目：（未定）の宮殿：主の トレーナーが まだ 決まっていません
+
+---- メモ（数には 入れていません） ----
+Data/Story/Story.txt は どこからも 使われていません
+Data/Story/house_locked.txt は どこからも 使われていません
+Data/Story/item_route1.txt は どこからも 使われていません
+Data/Story/item_route2.txt は どこからも 使われていません
+Data/Story/palace1_q1.txt は どこからも 使われていません
+Data/Story/palace1_q2.txt は どこからも 使われていません
+Data/Story/palace1_q3.txt は どこからも 使われていません
+Data/Story/prologue.txt は どこからも 使われていません
+Data/Story/stone.txt は どこからも 使われていません

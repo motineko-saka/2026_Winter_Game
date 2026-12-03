@@ -1,4 +1,6 @@
 #include "MonsterData.h"
+#include <cstdlib>
+#include <algorithm>
 #include <algorithm>
 #include <cassert>
 #include <fstream>
@@ -255,6 +257,40 @@ float MonsterData::GetTypeEffectiveness(ElementType atk, ElementType def1, Eleme
 	return rate;
 }
 
+// 倒したときに もらえる 努力値（MonsterMaster.csv の 19列目）
+//   書き方：「能力:数」を | で つなぐ。例）SPATK:2|SPD:1
+//   能力：HP ATK DEF SPATK SPDEF SPD。空なら 何も もらえない。まちがった つづりは 無視する（データチェックで 見つかる）
+static void ParseEvYield(const std::string& text, std::array<int, STAT_COUNT>& out)
+{
+	out.fill(0);
+	static const char* const KEYS[STAT_COUNT] = { "HP", "ATK", "DEF", "SPATK", "SPDEF", "SPD" };
+	size_t start = 0;
+	while (start < text.size())
+	{
+		size_t bar = text.find('|', start);
+		if (bar == std::string::npos)
+		{
+			bar = text.size();
+		}
+		const std::string entry = text.substr(start, bar - start);
+		start = bar + 1;
+		const size_t colon = entry.find(':');
+		if (colon == std::string::npos)
+		{
+			continue;
+		}
+		const std::string key = entry.substr(0, colon);
+		const int value = std::atoi(entry.substr(colon + 1).c_str());
+		for (int i = 0; i < STAT_COUNT; i++)
+		{
+			if (key == KEYS[i])
+			{
+				out[i] = std::max(0, value);
+			}
+		}
+	}
+}
+
 // 技：#技ID,技名,タイプ,威力,命中率,最大PP,優先度,追加効果,効果の数値,効果の発動確率,説明,アニメID(省略可),相手用アニメID(省略可)
 bool MonsterData::LoadMoves(const std::string& path)
 {
@@ -373,6 +409,7 @@ bool MonsterData::LoadMonsters(const std::string& path)
 			m.backPath = r[13];
 			m.crySoundPath = r[14];
 			m.description = r[15];
+			ParseEvYield((r.size() > 18) ? r[18] : std::string(), m.evYield);	// 倒したときの 努力値（省略可）
 
 			monsters_[m.id] = m;
 		}

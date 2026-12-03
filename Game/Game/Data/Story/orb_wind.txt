@@ -1,0 +1,36 @@
+// はかせの つくえの オーブ（かぜタイプの シルフ）。えらぶと、つぎに はかせとの お試しバトル（lab_battle.txt）が はじまる
+@if $got_starter
+#ナレーション
+はかせの だいじな モンスターが はいった オーブだ。
+@jump fin
+@endif
+@chara orb ../Monster/nobel/001_flont window
+#ナレーション
+かぜタイプの モンスター「シルフ」が はいっている。
+@chara hakase hakase right
+#はかせ
+シルフは とても すばやい モンスターだ。\nかぜの とくしゅわざで あいてを きりさく。
+#はかせ
+シルフに するかね？
+@choice "シルフに きめる！" yes "やめておく" no
+*yes
+@give 1 5
+@set $starter = 1
+@on got_starter
+@on picked_wind
+#ナレーション
+まりあは シルフを パートナーに した！
+@hide orb
+@hide hakase
+#ナレーション
+シルフに ニックネームを つけますか？
+@choice "つける" nick "つけない" fin
+*nick
+@nickname
+@jump fin
+*no
+#はかせ
+ゆっくり えらんでいいぞ。
+*fin
+@hide orb
+@hide hakase

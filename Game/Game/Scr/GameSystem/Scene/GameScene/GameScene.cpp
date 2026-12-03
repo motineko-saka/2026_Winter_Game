@@ -19,6 +19,7 @@
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../Object/Player/Player.h"
 #include "../../../AppSystem/Camera/Camera2D.h"
+#include "../BattleTransition/BattleTransitionScene.h"
 #include "../../Object/Stage/StageManager.h"
 
 namespace
@@ -50,26 +51,6 @@ namespace
 	// プレイヤーは 64x64 の画像を 0.5倍で描いている → 32。プレイヤーの倍率を変えたら、ここも 64×倍率 にする
 	const int TRAINER_DRAW_HEIGHT = 32;
 
-	// ---------- 回復スポット ----------
-	// 画像（5列x4行・1コマ480x480 のアニメーション）。Data/Image/Effect/ に置く
-	const char* HEAL_SPOT_IMAGE = "Data/Image/Effect/obje.png";
-	const int HEAL_SPOT_COLS = 5;
-	const int HEAL_SPOT_ROWS = 4;
-	const int HEAL_SPOT_FRAME_SIZE = 480;		// 1コマの大きさ（ピクセル）
-	const int HEAL_SPOT_FRAME_MS = 60;			// 1コマを出す時間（ミリ秒）
-
-	// 置く場所：最初のマップ（ステージID 0）の、このマス
-	// ※デバッグ表示の Tile=(x,y) を見ながら、通れる場所に合わせて変える
-	const int HEAL_SPOT_STAGE_ID = 1;
-	const int HEAL_SPOT_TILE_X = 8;
-	const int HEAL_SPOT_TILE_Y = 17;
-
-	// 描く大きさ（タイル何枚分の幅か）。画像は余白が広いので、小さめでも十分に見える
-	const double HEAL_SPOT_DRAW_TILES = 2.0;
-
-	// 「回復した」メッセージを出しておくフレーム数
-	const int HEAL_MESSAGE_FRAMES = 120;
-
 	// 地名を出しておくフレーム数（最後の30フレームで消えていく）
 	const int STAGE_NAME_FRAMES = 150;
 
@@ -82,6 +63,16 @@ namespace
 	// true にすると、テスト用に Item.csv の ID 1〜20 を5個ずつ持たせる（デバッグ用）
 	const bool DEBUG_GIVE_ALL_ITEMS = false;
 	const int START_MONEY = 3000;		// はじめの所持金
+
+	// 「はじめから」の開始位置：自分の家の2階（StageList.csv の 15）、ベッドの横
+	const int NEW_GAME_STAGE_ID = 15;
+	const int NEW_GAME_TILE_X = 7;
+	const int NEW_GAME_TILE_Y = 5;
+
+	// 全滅して、まだ一度も回復していないときに戻る場所：自分の家の1階（おかあさんの前）
+	const int HOME_STAGE_ID = 6;
+	const int HOME_TILE_X = 11;
+	const int HOME_TILE_Y = 5;
 	// はじめの持ち物：{ アイテムID, 個数 }
 	const int START_ITEMS[][2] =
 	{
@@ -402,7 +393,6 @@ void GameScene::Init(void)
 	money_ = 0;
 	trainerTileOverride_.clear();
 	trainerEventPhase_ = TrainerEventPhase::NONE;
-	healMessageTimer_ = 0;
 	currentSlot_ = -1;
 	playFrames_ = 0;
 
@@ -433,6 +423,9 @@ void GameScene::Init(void)
 	}
 	money_ = START_MONEY;
 
+	// 「はじめから」は自分の家の2階で目をさますところから（「つづきから」は、このあとセーブ位置で上書きされる）
+	PlaceAtNewGameStart();
+
 	// 図鑑番号7番のモンスターをLv5で手持ちに入れる
 	//MonsterInstance starter;
 	//if (MonsterParty::Create(monsterData_, 7, 5, starter))
@@ -456,11 +449,6 @@ void GameScene::Load(void)
 	palaceData_.Load();		// Palace.csv / GrandPalace.csv
 	eventData_.Load();
 	shopData_.Load();
-
-	// 回復スポットの画像（読み込めなかったときは仮の丸で表示される）
-	healSpotFrames_.fill(-1);
-	LoadDivGraph(HEAL_SPOT_IMAGE, HEAL_SPOT_COLS * HEAL_SPOT_ROWS, HEAL_SPOT_COLS, HEAL_SPOT_ROWS,
-		HEAL_SPOT_FRAME_SIZE, HEAL_SPOT_FRAME_SIZE, healSpotFrames_.data());
 }
 
 void GameScene::LoadEnd(void)
@@ -512,11 +500,6 @@ void GameScene::Update(void)
 		sound.PlayBgm(sound.HasSound(stageKey) ? stageKey : "field");
 	}
 
-	// 「回復した」メッセージの表示時間
-	if (healMessageTimer_ > 0)
-	{
-		healMessageTimer_--;
-	}
 	if (stageNameTimer_ > 0)
 	{
 		stageNameTimer_--;
@@ -546,6 +529,7 @@ void GameScene::Update(void)
 		pause->SetBox(&monsterBox_);		// メニューの「ボックス」で開けるように
 		pause->SetDex(&dex_);				// メニューの「ずかん」で開けるように
 		pause->SetPlayerInfo(money_, palaceData_.SyncRosarioFlags(flags_), palaceData_.GetRequiredRosarios());
+		pause->SetPlayTime(playFrames_ / 60);	// 「トレーナー」画面の プレイじかん
 		SceneManager::GetInstance()->PushScene(pause);
 	}
 
@@ -609,12 +593,6 @@ void GameScene::Update(void)
 		return;
 	}
 
-	// 回復スポットに話しかけたら全回復
-	if (CheckHealSpot())
-	{
-		return;
-	}
-
 	// エンカウント判定(指定チップを踏んだ時に確率で遭遇)
 	// 戦えるモンスターがいない／バトル結果の処理待ちのときは判定しない
 	if (battle_ == nullptr && monsterParty_.HasAlive())
@@ -651,7 +629,6 @@ void GameScene::Draw(void)
 	StageManager::GetInstance()->Draw();
 	DrawTrainers();
 	DrawEvents();
-	DrawHealSpot();
 	player_->Draw();
 
 #ifdef _DEBUG
@@ -667,9 +644,6 @@ void GameScene::Draw(void)
 			sm->IsBlocked(player_->GetWorldPosX(), player_->GetWorldPosY() + 16.0f) ? 1 : 0);
 	}
 #endif
-
-	// 回復したメッセージ
-	DrawHealMessage();
 
 	// 地名
 	DrawStageName();
@@ -723,14 +697,6 @@ void GameScene::Release(void)
 	shopData_.Release();
 	monsterBox_.Release();
 
-	for (int& h : healSpotFrames_)
-	{
-		if (h >= 0)
-		{
-			DeleteGraph(h);
-			h = -1;
-		}
-	}
 
 	inventory_.Release();
 	itemData_.Release();
@@ -751,16 +717,67 @@ void GameScene::StartBattle(int monsterId, int level)
 	"Data/Image/Player/4.png",
 	"Data/Image/Player/5.png",
 		});
-	SceneManager::GetInstance()->PushScene(battle_);
+	BattleTransitionScene::Start(battle_, BattleIntro::WILD);	// 草むらを かきわけて 出てくる 演出
 }
 
-void GameScene::StartStory(const std::string& scriptPath)
+void GameScene::StartStory(const std::string& scriptPath, const std::string& scriptText)
 {
 	auto novel = std::make_shared<NovelScene>();
 	novel->Setup(scriptPath, &monsterData_, &monsterParty_, &itemData_, &inventory_, &flags_);
+	if (!scriptText.empty())
+	{
+		novel->SetScriptText(scriptText);
+	}
 	novel->SetOnHeal([this]() { RememberHealPoint(); });	// 台本の @heal で回復したら、ここを復活地点にする
 	novel->SetDex(&dex_);
+	novel->SetTrainers(&trainerData_);	// 台本の @trainer（はかせとの お試しバトル）
+	novel->SetExtraCommand([this](const std::string& name, const std::vector<std::string>& args)
+		{
+			return OnStoryCommand(name, args);
+		});
 	SceneManager::GetInstance()->PushScene(novel);
+}
+
+// 台本から呼ばれる、フィールド側のコマンド
+bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::string>& args)
+{
+	(void)args;
+
+	// @stepback：入ってきた方向へ1マス押し戻す（モンスターを もらう前に町の外へ出ようとしたときなど）
+	if (name == "stepback")
+	{
+		if (!hasStepBack_)
+		{
+			return false;
+		}
+		player_->SetWorldPos(stepBackPosX_, stepBackPosY_);
+		prevFramePosX_ = stepBackPosX_;
+		prevFramePosY_ = stepBackPosY_;
+
+		// 戻ったマスを「今いるマス」にしておく（もう一度 入ろうとすると、また TOUCH が動く）
+		StageManager* sm = StageManager::GetInstance();
+		if (sm->GetChipSizeX() > 0 && sm->GetChipSizeY() > 0)
+		{
+			lastEventTileX_ = player_->GetWorldPosX() / sm->GetChipSizeX();
+			lastEventTileY_ = player_->GetWorldPosY() / sm->GetChipSizeY();
+		}
+		Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
+		return true;
+	}
+	return false;
+}
+
+void GameScene::PlaceAtNewGameStart(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	sm->ChangeStage(NEW_GAME_STAGE_ID);
+	player_->SetWorldPos(static_cast<float>(NEW_GAME_TILE_X * sm->GetChipSizeX()),
+		static_cast<float>(NEW_GAME_TILE_Y * sm->GetChipSizeY()));
+	prevFramePosX_ = static_cast<float>(player_->GetWorldPosX());
+	prevFramePosY_ = static_cast<float>(player_->GetWorldPosY());
+	hasStepBack_ = false;
+	lastStageId_ = -1;
+	Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
 }
 
 void GameScene::OpenShop(int shopId)
@@ -947,8 +964,11 @@ void GameScene::RecoverFromDefeat(void)
 	}
 	else
 	{
-		StageManager::GetInstance()->ChangeStage(0);
-		player_->Init();		// 開始位置に戻す
+		// まだ一度も回復していなければ、自分の家（おかあさんの前）に戻る
+		StageManager* sm = StageManager::GetInstance();
+		sm->ChangeStage(HOME_STAGE_ID);
+		player_->SetWorldPos(static_cast<float>(HOME_TILE_X * sm->GetChipSizeX()),
+			static_cast<float>(HOME_TILE_Y * sm->GetChipSizeY()));
 	}
 	lastStageId_ = -1;		// 通行不可マスやイベントの判定をやり直す
 	autoFired_.clear();
@@ -1229,7 +1249,7 @@ void GameScene::StartTrainerBattle(const TrainerSpawn& spawn)
 		"Data/Image/Player/4.png",
 		"Data/Image/Player/5.png",
 		});
-	SceneManager::GetInstance()->PushScene(battle_);
+	BattleTransitionScene::Start(battle_, BattleIntro::TRAINER);	// 右上から 四角が 裏返る 演出
 }
 
 bool GameScene::CheckTrainerSight(void)
@@ -1355,11 +1375,6 @@ void GameScene::RebuildTrainerBlocks(void)
 			tiles.push_back(std::make_pair(e.tileX, e.tileY));
 		}
 	}
-	// 回復スポットが立っているマスも通れない
-	if (stageId == HEAL_SPOT_STAGE_ID)
-	{
-		tiles.push_back(std::make_pair(HEAL_SPOT_TILE_X, HEAL_SPOT_TILE_Y));
-	}
 	StageManager::GetInstance()->SetExtraBlockTiles(tiles);
 }
 
@@ -1460,7 +1475,7 @@ void GameScene::RunEvent(const EventSpawn& e)
 	{
 		autoFired_.insert(e.id);
 	}
-	// 台本欄が「@shop:ID」ならショップ、「@box」ならボックスを開く。それ以外は台本（ノベル）を再生する
+	// 台本欄が「@shop:ID」ならショップ、「@box」ならボックス、「@quiz:ID」なら宮殿の マナー問題。それ以外は台本（ノベル）を再生する
 	if (e.script.compare(0, 6, "@shop:") == 0)
 	{
 		OpenShop(std::atoi(e.script.c_str() + 6));
@@ -1468,6 +1483,15 @@ void GameScene::RunEvent(const EventSpawn& e)
 	else if (e.script == "@box")
 	{
 		OpenBox();
+	}
+	else if (e.script.compare(0, 6, "@quiz:") == 0)
+	{
+		// 宮殿の マナー問題（PalaceQuiz.csv）
+		const PalaceQuizInfo* quiz = palaceData_.FindQuiz(std::atoi(e.script.c_str() + 6));
+		if (quiz != nullptr)
+		{
+			StartStory("", PalaceData::BuildQuizScript(*quiz));
+		}
 	}
 	else
 	{
@@ -1491,6 +1515,16 @@ bool GameScene::CheckEvents(void)
 	const int stageId = sm->GetCurrentStageId();
 
 	const bool tileChanged = (px != lastEventTileX_ || py != lastEventTileY_);
+
+	// @stepback 用：別のマスに入った瞬間の「1フレーム前の位置」＝ 前のマスにいた最後の位置
+	if (tileChanged)
+	{
+		stepBackPosX_ = prevFramePosX_;
+		stepBackPosY_ = prevFramePosY_;
+		hasStepBack_ = (lastEventTileX_ >= 0);	// マップに来たばかりのときは戻す先がない
+	}
+	prevFramePosX_ = static_cast<float>(player_->GetWorldPosX());
+	prevFramePosY_ = static_cast<float>(player_->GetWorldPosY());
 	const InputManager* input = InputManager::GetInstance();
 	const bool actionKey = input->IsTrgDown(KEY_INPUT_RETURN)
 		|| input->IsTrgDown(KEY_INPUT_SPACE)
@@ -1560,94 +1594,6 @@ void GameScene::DrawEvents(void)
 		const int y = Camera2D::GetInstance()->WorldToScreenY(e.tileY * csy);
 		DrawTrainerImage(img, x, y, csx, csy, false);
 	}
-}
-
-// ---------------------------------------------------------------------------
-// 回復スポット
-// ---------------------------------------------------------------------------
-
-bool GameScene::CheckHealSpot(void)
-{
-	StageManager* sm = StageManager::GetInstance();
-	if (sm->GetCurrentStageId() != HEAL_SPOT_STAGE_ID)
-	{
-		return false;
-	}
-
-	const InputManager* input = InputManager::GetInstance();
-	const bool actionKey = input->IsTrgDown(KEY_INPUT_RETURN)
-		|| input->IsTrgDown(KEY_INPUT_SPACE);
-	if (!actionKey)
-	{
-		return false;
-	}
-
-	const int csx = sm->GetChipSizeX();
-	const int csy = sm->GetChipSizeY();
-	if (csx <= 0 || csy <= 0)
-	{
-		return false;
-	}
-
-	// 同じマス、または上下左右の隣にいるときだけ（イベントの ACTION と同じ判定）
-	const int px = player_->GetWorldPosX() / csx;
-	const int py = player_->GetWorldPosY() / csy;
-	if (std::abs(px - HEAL_SPOT_TILE_X) + std::abs(py - HEAL_SPOT_TILE_Y) > 1)
-	{
-		return false;
-	}
-
-	HealParty();
-	RememberHealPoint();
-	SoundManager::GetInstance().PlaySe("heal");
-	healMessageTimer_ = HEAL_MESSAGE_FRAMES;
-	return true;
-}
-
-void GameScene::DrawHealSpot(void)
-{
-	StageManager* sm = StageManager::GetInstance();
-	if (sm->GetCurrentStageId() != HEAL_SPOT_STAGE_ID)
-	{
-		return;
-	}
-
-	const int csx = sm->GetChipSizeX();
-	const int csy = sm->GetChipSizeY();
-
-	// マスの中心（画面上の座標）
-	const int cx = Camera2D::GetInstance()->WorldToScreenX(HEAL_SPOT_TILE_X * csx) + csx / 2;
-	const int cy = Camera2D::GetInstance()->WorldToScreenY(HEAL_SPOT_TILE_Y * csy) + csy / 2;
-
-	// 時間でコマを進める（フレームレートに左右されない）
-	const int frameCount = static_cast<int>(healSpotFrames_.size());
-	const int img = healSpotFrames_[(GetNowCount() / HEAL_SPOT_FRAME_MS) % frameCount];
-
-	if (img < 0)
-	{
-		// 画像が読み込めていない。場所がわかるように仮の丸を描く
-		DrawCircle(cx, cy, csx / 2, 0x6633FF, true);
-		return;
-	}
-
-	const int size = static_cast<int>(csx * HEAL_SPOT_DRAW_TILES);
-	DrawExtendGraph(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2, img, true);
-}
-
-void GameScene::DrawHealMessage(void) const
-{
-	if (healMessageTimer_ <= 0)
-	{
-		return;
-	}
-
-	const int x1 = 40;
-	const int x2 = Application::SCREEN_SIZE_X - 40;
-	const int y1 = Application::SCREEN_SIZE_Y - 120;
-	const int y2 = Application::SCREEN_SIZE_Y - 40;
-	DrawBox(x1, y1, x2, y2, GetColor(255, 255, 255), true);
-	DrawBox(x1, y1, x2, y2, GetColor(0, 0, 0), false);
-	DrawFormatString(x1 + 20, y1 + 30, GetColor(0, 0, 0), "てもちの モンスターが ぜんかいふくした！");
 }
 
 const TrainerSprite& GameScene::GetTrainerSprite(const std::string& spec)

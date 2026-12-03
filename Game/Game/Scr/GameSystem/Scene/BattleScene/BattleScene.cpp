@@ -6,6 +6,7 @@
 #include <DxLib.h>
 #include "../SceneManager.h"
 #include "../PauseScene/PauseScene.h"
+#include "../NameInputScene/NameInputScene.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../../AppSystem/Application/Application.h"
 #include "../../Object/Monster/MonsterParty.h"	
@@ -48,6 +49,16 @@ namespace
 	bool IsDown(InputManager* in)		// 下：↓ / S
 	{
 		return WithSe(in->IsTrgDown(KEY_INPUT_DOWN) || in->IsTrgDown(KEY_INPUT_S), "cursor");
+	}
+
+	bool IsLeft(InputManager* in)		// 左：← / A
+	{
+		return WithSe(in->IsTrgDown(KEY_INPUT_LEFT) || in->IsTrgDown(KEY_INPUT_A), "cursor");
+	}
+
+	bool IsRight(InputManager* in)		// 右：→ / D
+	{
+		return WithSe(in->IsTrgDown(KEY_INPUT_RIGHT) || in->IsTrgDown(KEY_INPUT_D), "cursor");
 	}
 
 	// スプライトシートを1コマずつに分割して読み込む（keyごとにキャッシュ）。画像なし・読み込み失敗ならnullptr
@@ -308,6 +319,17 @@ void BattleScene::LoadEnd(void)
 
 void BattleScene::Update(void)
 {
+	// 戦闘に 入る 演出（草を かきわける／四角が 裏返る）の あいだは すすめない
+	if (intro_ != BattleIntro::NONE)
+	{
+		introFrame_++;
+		if (introFrame_ < BattleTransitionScene::RevealFrames(intro_))
+		{
+			return;
+		}
+		intro_ = BattleIntro::NONE;
+	}
+
 	UpdateMoveAnim();
 	UpdateSendOut();
 	UpdateCatch();
@@ -323,6 +345,16 @@ void BattleScene::Update(void)
 	switch (phase_)
 	{
 	case Phase::MESSAGE:
+		// 文字を1文字ずつ出す。出している途中で Enter を押すと、全部いっきに出す
+		if (IsMessageTyping())
+		{
+			UpdateMessageTyping();
+			if (IsConfirm(InputManager::GetInstance()))
+			{
+				msgShown_ = static_cast<float>(msg_.size());
+			}
+			break;
+		}
 		// 技・ボールの演出中はEnterを受け付けない（演出が終わってから次へ進める）
 		if (!moveAnim_.active && !sendOut_.active && !catch_.active && IsConfirm(InputManager::GetInstance()))
 		{
@@ -353,7 +385,22 @@ void BattleScene::Update(void)
 	case Phase::EVOLVE_SELECT:
 		UpdateEvolveSelect();
 		break;
+	case Phase::NICKNAME_ASK:
+		UpdateNicknameAsk();
+		break;
+	case Phase::NICKNAME_WAIT:
+		UpdateNicknameWait();
+		break;
 	case Phase::END:
+		if (IsMessageTyping())
+		{
+			UpdateMessageTyping();
+			if (IsConfirm(InputManager::GetInstance()))
+			{
+				msgShown_ = static_cast<float>(msg_.size());
+			}
+			break;
+		}
 		if (IsConfirm(InputManager::GetInstance()))
 		{
 			// バトルが完全に終わったあとで進化する（進化がなければそのままゲーム画面に戻る）
@@ -416,7 +463,7 @@ void BattleScene::Draw(void)
 	{
 	case Phase::MESSAGE:
 	case Phase::END:
-		DrawMessageBox(msg_);
+		DrawMessageBox(ShownMessage());
 		break;
 	case Phase::COMMAND:
 		DrawMessageBox(side_[PLAYER].mon->nickname + " は どうする？");
@@ -442,6 +489,20 @@ void BattleScene::Draw(void)
 	case Phase::EVOLVING:
 	case Phase::EVOLVE_SELECT:
 		break;	// DrawEvolveで描画済み
+	case Phase::NICKNAME_ASK:
+	case Phase::NICKNAME_WAIT:
+		DrawMessageBox(ShownMessage());
+		if (phase_ == Phase::NICKNAME_ASK)
+		{
+			DrawNicknameAsk();
+		}
+		break;
+	}
+
+	// 戦闘に 入る 演出の 後半（いちばん 上に 描く）
+	if (intro_ != BattleIntro::NONE)
+	{
+		BattleTransitionScene::DrawReveal(intro_, introFrame_);
 	}
 }
 
@@ -518,6 +579,36 @@ void BattleScene::Say(const std::string& text)
 {
 	msg_ = text;
 	said_ = true;
+	msgShown_ = 0.0f;	// 1文字目から出しなおす
+}
+
+void BattleScene::UpdateMessageTyping(void)
+{
+	if (!IsMessageTyping())
+	{
+		return;
+	}
+	// 1フレーム（1/60秒）に すすむ文字数。全角は2バイトなので、バイト数に なおして足す
+	const float chars = static_cast<float>(SoundManager::GetInstance().GetTextCharsPerSec() / 60.0);
+	msgShown_ = std::min(static_cast<float>(msg_.size()), msgShown_ + chars * 2.0f);
+}
+
+std::string BattleScene::ShownMessage(void) const
+{
+	// Shift-JIS の2バイト文字を途中で切らないように、文字の区切りまで数える
+	const size_t limit = static_cast<size_t>(msgShown_);
+	size_t i = 0;
+	while (i < msg_.size())
+	{
+		const unsigned char ch = static_cast<unsigned char>(msg_[i]);
+		const size_t len = ((ch >= 0x81 && ch <= 0x9F) || (ch >= 0xE0 && ch <= 0xFC)) ? 2 : 1;
+		if (i + len > limit)
+		{
+			break;
+		}
+		i += len;
+	}
+	return msg_.substr(0, std::min(i, msg_.size()));
 }
 
 void BattleScene::Push(Step step)
@@ -769,6 +860,23 @@ int BattleScene::ScoreEnemyMove(int slot) const
 		{
 			score *= 1.5f;
 		}
+
+		// 物理技は「自分の攻撃 ÷ 相手の防御」、特殊技は「自分の特攻 ÷ 相手の特防」で強さが変わる
+		// （得意なほうの技を選びやすくする。極端にならないよう 0.5〜2倍に収める）
+		const bool special = (move->category == MoveCategory::SPECIAL);
+		float attack = special
+			? MonsterParty::CalcSpAttack(*me.master, *me.mon) * RankMul(me.spAtkRank)
+			: MonsterParty::CalcAttack(*me.master, *me.mon) * RankMul(me.atkRank);
+		if (!special && me.mon->ailment == StatusAilment::BURN)
+		{
+			attack *= 0.5f;	// やけど中は物理技が弱い
+		}
+		const float defense = special
+			? MonsterParty::CalcSpDefense(*foe.master, *foe.mon) * RankMul(foe.spDefRank)
+			: MonsterParty::CalcDefense(*foe.master, *foe.mon) * RankMul(foe.defRank);
+		const float ratio = attack / std::max(1.0f, defense);
+		score *= std::min(2.0f, std::max(0.5f, ratio));
+
 		return static_cast<int>(score / 10.0f) + 1;
 	}
 
@@ -780,7 +888,7 @@ int BattleScene::ScoreEnemyMove(int slot) const
 		return (foe.mon->ailment == StatusAilment::NONE) ? 8 : 1;
 	case MoveEffect::HEAL:
 	{
-		const int maxHp = MonsterParty::CalcMaxHp(*me.master, me.mon->level);
+		const int maxHp = MonsterParty::CalcMaxHp(*me.master, *me.mon);
 		return (me.mon->currentHp * 2 < maxHp) ? 10 : 1;
 	}
 	case MoveEffect::ATK_UP:	return (me.atkRank < 2) ? 6 : 1;
@@ -840,7 +948,7 @@ void BattleScene::EndOfTurnHeld(int side)
 	{
 		return;
 	}
-	const int maxHp = MonsterParty::CalcMaxHp(*c.master, c.mon->level);
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
 	if (c.mon->currentHp >= maxHp)
 	{
 		return;
@@ -873,7 +981,7 @@ void BattleScene::TryHeldCure(int side)
 int BattleScene::EffectiveSpeed(int side) const
 {
 	const Combatant& c = side_[side];
-	float spd = MonsterParty::CalcSpeed(*c.master, c.mon->level) * RankMul(c.spdRank) * HeldStatMul(side, RankStat::SPEED);
+	float spd = MonsterParty::CalcSpeed(*c.master, *c.mon) * RankMul(c.spdRank) * HeldStatMul(side, RankStat::SPEED);
 	if (c.mon->ailment == StatusAilment::PARALYSIS)
 	{
 		spd *= PARALYSIS_SPEED_MUL;
@@ -1040,25 +1148,6 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 
 	if (caught)
 	{
-		// 手持ちに加える。満員なら、空きのあるボックスへ送る
-		// （両方とも満杯のときは、そもそも投げられない：CanCatch）
-		bool sentToBox = false;
-		std::string boxName;
-		if (party_->IsFull() && box_ != nullptr)
-		{
-			const int boxIndex = box_->FindEmptyBox();
-			if (boxIndex >= 0 && box_->Add(enemy_, boxIndex))
-			{
-				sentToBox = true;
-				boxName = box_->GetBoxName(boxIndex);
-			}
-		}
-		else
-		{
-			party_->Add(enemy_);
-			// 手持ちの配列が再確保されても大丈夫なように、味方側のポインタを取り直す
-			side_[PLAYER].mon = party_->Get(activeIndex_);
-		}
 		result_ = Result::CAUGHT;
 		if (dex_ != nullptr)
 		{
@@ -1068,10 +1157,9 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 			const std::string text = "やった！ " + name + "を つかまえた！";
 			Push([this, text]() { SoundManager::GetInstance().PlaySe("catch"); Say(text); });
 		}
-		if (sentToBox)
-		{
-			PushSay(name + "は " + boxName + "に てんそうされた！");
-		}
+		// ニックネームを つけるか きいてから、手持ち（満員なら ボックス）に 入れる
+		Push([this]() { AskNickname(); });
+		Push([this]() { StoreCaughtMonster(); });
 		return;
 	}
 
@@ -1083,6 +1171,112 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 		"おしい！ もうすこしで つかまえられたのに！",
 	};
 	PushSay(failMsg[shakes]);	// 出てきたあとのメッセージ
+}
+
+// =============================================================
+// つかまえた モンスターの ニックネーム
+// =============================================================
+
+void BattleScene::AskNickname(void)
+{
+	nicknameCursor_ = 0;
+	nicknameDone_ = false;
+	Say(enemy_.nickname + "に ニックネームを つけますか？");
+	phase_ = Phase::NICKNAME_ASK;
+}
+
+void BattleScene::UpdateNicknameAsk(void)
+{
+	auto* input = InputManager::GetInstance();
+	if (IsMessageTyping())
+	{
+		UpdateMessageTyping();
+		if (IsConfirm(input))
+		{
+			msgShown_ = static_cast<float>(msg_.size());
+		}
+		return;
+	}
+
+	if (IsUp(input) || IsDown(input))
+	{
+		nicknameCursor_ = 1 - nicknameCursor_;
+	}
+
+	const bool cancel = IsCancel(input);
+	if (!cancel && !IsConfirm(input))
+	{
+		return;
+	}
+
+	if (!cancel && nicknameCursor_ == 0)
+	{
+		// 入力画面を 重ねて ひらく。とじたら UpdateNicknameWait で つづきへ
+		phase_ = Phase::NICKNAME_WAIT;
+		auto scene = std::make_shared<NameInputScene>();
+		scene->Setup(enemy_.nickname + "の ニックネームは？", enemy_.nickname,
+			[this](bool decided, const std::string& newName)
+			{
+				if (decided)
+				{
+					enemy_.nickname = newName;
+				}
+				nicknameDone_ = true;
+			});
+		SceneManager::GetInstance()->PushScene(scene);
+		return;
+	}
+
+	// いいえ：そのまま つづける
+	phase_ = Phase::MESSAGE;
+	RunNextStep();
+}
+
+void BattleScene::UpdateNicknameWait(void)
+{
+	if (!nicknameDone_)
+	{
+		return;
+	}
+	nicknameDone_ = false;
+	phase_ = Phase::MESSAGE;
+	RunNextStep();
+}
+
+void BattleScene::DrawNicknameAsk(void) const
+{
+	if (IsMessageTyping())
+	{
+		return;
+	}
+	const unsigned int black = GetColor(0, 0, 0);
+	const int x1 = SX(470);
+	const int y1 = SY(270);
+	DrawBox(x1, y1, SX(600), SY(350), GetColor(255, 255, 255), TRUE);
+	DrawBox(x1, y1, SX(600), SY(350), GetColor(60, 60, 60), FALSE);
+	DrawString(x1 + SX(36), y1 + SY(14), "はい", black);
+	DrawString(x1 + SX(36), y1 + SY(44), "いいえ", black);
+	DrawString(x1 + SX(14), y1 + SY(14 + nicknameCursor_ * 30), ">", black);
+}
+
+void BattleScene::StoreCaughtMonster(void)
+{
+	// 手持ちに加える。満員なら、空きのあるボックスへ送る
+	// （両方とも満杯のときは、そもそも投げられない：CanCatch）
+	if (party_->IsFull() && box_ != nullptr)
+	{
+		const int boxIndex = box_->FindEmptyBox();
+		if (boxIndex >= 0 && box_->Add(enemy_, boxIndex))
+		{
+			Say(enemy_.nickname + "は " + box_->GetBoxName(boxIndex) + "に てんそうされた！");
+		}
+	}
+	else
+	{
+		party_->Add(enemy_);
+		// 手持ちの配列が再確保されても大丈夫なように、味方側のポインタを取り直す
+		side_[PLAYER].mon = party_->Get(activeIndex_);
+	}
 }
 
 void BattleScene::ExecMove(int atk, int slot)
@@ -1153,8 +1347,8 @@ void BattleScene::ExecMove(int atk, int slot)
 		{
 			// タイプなし・威力固定で、自分の攻撃と防御から計算する
 			const int level = a.mon->level;
-			const float attack = MonsterParty::CalcAttack(*a.master, level) * RankMul(a.atkRank);
-			const float defense = MonsterParty::CalcDefense(*a.master, level) * RankMul(a.defRank);
+			const float attack = MonsterParty::CalcAttack(*a.master, *a.mon) * RankMul(a.atkRank);
+			const float defense = MonsterParty::CalcDefense(*a.master, *a.mon) * RankMul(a.defRank);
 			const float dmgF = (2.0f * level / 5.0f + 2.0f) * DREAM_SELF_HIT_POWER * attack / std::max(1.0f, defense) / 50.0f + 2.0f;
 			const int dmg = std::min(std::max(1, static_cast<int>(dmgF)), a.mon->currentHp);
 			a.mon->currentHp -= dmg;
@@ -1236,15 +1430,15 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		// 物理技は「攻撃・防御」、特殊技は「特攻・特防」で計算する
 		const bool special = (move->category == MoveCategory::SPECIAL);
 		float attack = special
-			? MonsterParty::CalcSpAttack(*a.master, level) * RankMul(a.spAtkRank) * HeldStatMul(atk, RankStat::SP_ATTACK)
-			: MonsterParty::CalcAttack(*a.master, level) * RankMul(a.atkRank) * HeldStatMul(atk, RankStat::ATTACK);
+			? MonsterParty::CalcSpAttack(*a.master, *a.mon) * RankMul(a.spAtkRank) * HeldStatMul(atk, RankStat::SP_ATTACK)
+			: MonsterParty::CalcAttack(*a.master, *a.mon) * RankMul(a.atkRank) * HeldStatMul(atk, RankStat::ATTACK);
 		if (!special && a.mon->ailment == StatusAilment::BURN)
 		{
 			attack *= 0.5f;	// やけどで攻撃半減（物理技だけ）
 		}
 		float defense = special
-			? MonsterParty::CalcSpDefense(*d.master, d.mon->level) * RankMul(d.spDefRank) * HeldStatMul(def, RankStat::SP_DEFENSE)
-			: MonsterParty::CalcDefense(*d.master, d.mon->level) * RankMul(d.defRank) * HeldStatMul(def, RankStat::DEFENSE);
+			? MonsterParty::CalcSpDefense(*d.master, *d.mon) * RankMul(d.spDefRank) * HeldStatMul(def, RankStat::SP_DEFENSE)
+			: MonsterParty::CalcDefense(*d.master, *d.mon) * RankMul(d.defRank) * HeldStatMul(def, RankStat::DEFENSE);
 		if (d.mon->ailment == StatusAilment::COLD)
 		{
 			defense *= COLD_DEFENSE_MUL;	// かぜで防御が下がる
@@ -1428,7 +1622,7 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 
 	case MoveEffect::HEAL:
 	{
-		const int maxHp = MonsterParty::CalcMaxHp(*a.master, a.mon->level);
+		const int maxHp = MonsterParty::CalcMaxHp(*a.master, *a.mon);
 		const int amount = (move.effectValue > 0) ? move.effectValue : maxHp / 2;
 		const int before = a.mon->currentHp;
 		a.mon->currentHp = std::min(maxHp, a.mon->currentHp + amount);
@@ -1543,7 +1737,7 @@ void BattleScene::EndOfTurnDamage(int side)
 		return;
 	}
 
-	const int maxHp = MonsterParty::CalcMaxHp(*c.master, c.mon->level);
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
 	const int dmg = std::min(std::max(1, maxHp / div), c.mon->currentHp);
 	c.mon->currentHp -= dmg;
 	Say(Name(side) + text);
@@ -1562,11 +1756,12 @@ void BattleScene::OnFaint(int side)
 	{
 		// トレーナー戦では、経験値が増える（第3引数＝トレーナー戦かどうか）
 		const int exp = MonsterGrowth::CalcGainExp(*side_[ENEMY].master, side_[ENEMY].mon->level, trainer_ != nullptr);
+		const std::array<int, STAT_COUNT> evs = side_[ENEMY].master->evYield;	// 倒した モンスターの 努力値
 
 		// トレーナーに次のモンスターがいるなら、経験値のあとに次を出す
 		if (trainer_ != nullptr && result_ == Result::NONE && HasNextEnemy())
 		{
-			Push([this, exp]() { GainPartyExp(exp); });
+			Push([this, exp, evs]() { GainPartyExp(exp, evs); });
 			Push([this]() { SendNextEnemy(); });
 			return;
 		}
@@ -1576,7 +1771,7 @@ void BattleScene::OnFaint(int side)
 			result_ = Result::WIN;
 			SoundManager::GetInstance().PlayBgm("victory");
 		}
-		Push([this, exp]() { GainPartyExp(exp); });
+		Push([this, exp, evs]() { GainPartyExp(exp, evs); });
 		if (trainer_ != nullptr)
 		{
 			Push([this]() { OnTrainerDefeated(); });
@@ -1601,11 +1796,19 @@ void BattleScene::OnFaint(int side)
 
 // 戦闘に出た個体は満額、出ていない個体は2/3。ひんしの個体はもらえない。
 // 1匹ごとにステップを積むので、メッセージは1匹ずつ順に出る。
-void BattleScene::GainPartyExp(int amount)
+void BattleScene::GainPartyExp(int amount, const std::array<int, STAT_COUNT>& evs)
 {
 	for (int i = 0; i < party_->GetCount(); i++)
 	{
 		const bool joined = (i < static_cast<int>(participated_.size())) && participated_[i];
+
+		// 努力値は 戦いに 出て、たおれていない 個体だけ もらえる（メッセージは 出さない）
+		MonsterInstance* m = party_->Get(i);
+		if (joined && m != nullptr && m->currentHp > 0)
+		{
+			MonsterParty::AddEvs(*data_, *m, evs);
+		}
+
 		const int gain = joined ? amount : std::max(1, amount * 2 / 3);
 		Push([this, i, gain]() { GainMonsterExp(i, gain); });
 	}
@@ -1831,8 +2034,8 @@ void BattleScene::ApplyEvolution(MonsterInstance& mon, int toId)
 		return;
 	}
 
-	const int oldMaxHp = MonsterParty::CalcMaxHp(*oldMaster, mon.level);
-	const int newMaxHp = MonsterParty::CalcMaxHp(*newMaster, mon.level);
+	const int oldMaxHp = MonsterParty::CalcMaxHp(*oldMaster, mon);
+	const int newMaxHp = MonsterParty::CalcMaxHp(*newMaster, mon);
 
 	// ニックネームを付けていなければ、新しい種族名に変わる
 	if (mon.nickname == oldMaster->name)
@@ -1932,6 +2135,12 @@ const std::vector<int>* BattleScene::LoadAnimFrames(const MoveAnimData& anim)
 void BattleScene::StartMoveAnim(const MoveData& move, int atk)
 {
 	moveAnim_ = {};
+
+	// オプションで「技の エフェクト：みない」なら、演出を とばす（ダメージや効果は そのまま）
+	if (!SoundManager::GetInstance().IsMoveEffectOn())
+	{
+		return;
+	}
 
 	// 相手が使うときは、相手用のエフェクトがあればそちらを使う（なければ自分用で代用）
 	const int animId = (atk == ENEMY && move.enemyAnimId > 0) ? move.enemyAnimId : move.animId;
@@ -2325,7 +2534,16 @@ void BattleScene::UpdateCommand(void)
 void BattleScene::UpdateMoveSelect(void)
 {
 	auto* input = InputManager::GetInstance();
-	MoveCursor(4);
+
+	// 技は 2列×2行 に並んでいる（0 1 / 2 3）。上下で行、左右で列を移動する
+	if (IsUp(input) || IsDown(input))
+	{
+		cursor_ = (cursor_ + 2) % 4;
+	}
+	if (IsLeft(input) || IsRight(input))
+	{
+		cursor_ = cursor_ ^ 1;
+	}
 
 	if (IsCancel(input))
 	{
@@ -2685,7 +2903,7 @@ void BattleScene::DrawStatusBox(int side, int x, int y) const
 	}
 
 	const unsigned int black = GetColor(0, 0, 0);
-	const int maxHp = MonsterParty::CalcMaxHp(*c.master, c.mon->level);
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
 	const int boxW = SX(240);
 	const int boxH = SY((side == PLAYER) ? 84 : 56);
 	const int barW = SX(220);
@@ -2720,7 +2938,7 @@ void BattleScene::DrawMessageBox(const std::string& text) const
 	DrawFormatString(SX(24), SY(384), GetColor(0, 0, 0), "%s", text.c_str());
 
 	if ((phase_ == Phase::MESSAGE || phase_ == Phase::END)
-		&& !moveAnim_.active && !sendOut_.active && !catch_.active)
+		&& !moveAnim_.active && !sendOut_.active && !catch_.active && !IsMessageTyping())
 	{
 		DrawString(SX(600), SY(450), "▼", GetColor(0, 0, 0));
 	}
@@ -2773,9 +2991,15 @@ void BattleScene::DrawMoveMenu(void) const
 	const MoveData* selMove = (sel.moveId != MonsterParty::MOVE_NONE) ? data_->GetMove(sel.moveId) : nullptr;
 	if (selMove != nullptr)
 	{
-		DrawFormatString(SX(480), SY(372), black, "PP %d / %d", sel.currentPp, selMove->pp);
-		DrawFormatString(SX(480), SY(394), black, "タイプ %s", ElementText(selMove->type));
-		DrawFormatString(SX(480), SY(416), black, "威力 %d 命中 %d", selMove->power, selMove->accuracy);
+		DrawFormatString(SX(480), SY(368), black, "PP %d / %d", sel.currentPp, selMove->pp);
+		DrawFormatString(SX(480), SY(388), black, "タイプ %s", ElementText(selMove->type));
+		DrawFormatString(SX(480), SY(408), black, "威力 %d 命中 %d", selMove->power, selMove->accuracy);
+
+		// 分類（ぶつり／とくしゅ／へんか）
+		const char* catText = "へんか";
+		if (selMove->category == MoveCategory::PHYSICAL)		{ catText = "ぶつり"; }
+		else if (selMove->category == MoveCategory::SPECIAL)	{ catText = "とくしゅ"; }
+		DrawFormatString(SX(480), SY(428), black, "分類 %s", catText);
 
 		// 相手モンスターへの相性（ダメージを与える技のみ）
 		const Combatant& foe = side_[ENEMY];
@@ -2799,7 +3023,7 @@ void BattleScene::DrawMoveMenu(void) const
 				text = "いまひとつ";
 				color = GetColor(50, 90, 200);
 			}
-			DrawFormatString(SX(480), SY(438), color, "%s", text);
+			DrawFormatString(SX(480), SY(448), color, "%s", text);
 		}
 	}
 }

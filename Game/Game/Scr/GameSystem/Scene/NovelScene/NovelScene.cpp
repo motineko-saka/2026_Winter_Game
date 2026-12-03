@@ -3,11 +3,14 @@
 #include <cstdlib>
 #include "../SceneManager.h"
 #include "../BattleScene/BattleScene.h"
+#include "../NameInputScene/NameInputScene.h"
+#include "../BattleTransition/BattleTransitionScene.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../Object/Monster/MonsterData.h"
 #include "../../Object/Monster/MonsterParty.h"
 #include "../../Object/Item/Inventory.h"
 #include "../../Flag/GameFlags.h"
+#include "../../Object/NPC/TrainerData.h"
 
 NovelScene::NovelScene(void)
 {
@@ -31,6 +34,9 @@ void NovelScene::Setup(const std::string& scriptPath, const MonsterData* data, M
 void NovelScene::Init(void)
 {
 	battle_.reset();
+	lastGivenIndex_ = -1;
+	waitingName_ = false;
+	nameDone_ = false;
 
 	// 文字コードは DxLib の設定に合わせる（スクリプトファイルもその文字コードで保存すること）
 	novel_.cfg.utf8 = (GetUseCharCodeFormat() == DX_CHARCODEFORMAT_UTF8);
@@ -39,6 +45,7 @@ void NovelScene::Init(void)
 	novel_.cfg.useMouse = false;
 	novel_.cfg.bgmVolume = SoundManager::GetInstance().GetBgmVolume();	// オプションの音量に合わせる
 	novel_.cfg.seVolume = SoundManager::GetInstance().GetSeVolume();
+	novel_.cfg.charsPerSec = SoundManager::GetInstance().GetTextCharsPerSec();	// オプションの「文字の はやさ」
 
 	// 画面サイズに合わせる
 	novel_.cfg.charaDir = "Data/Image/Character";
@@ -62,7 +69,14 @@ void NovelScene::Init(void)
 		});
 
 	// 読み込めなければ何も表示せず、最初の Update で閉じる（Load が警告を出す）
-	novel_.Load(scriptPath_);
+	if (!scriptText_.empty())
+	{
+		novel_.LoadFromString(scriptText_);	// 文字列の台本（マナー問題など）
+	}
+	else
+	{
+		novel_.Load(scriptPath_);
+	}
 
 	// ゲーム側の状態をスクリプトから見られるようにする（@if party_count >= 2 ... など）
 	if (party_ != nullptr)
@@ -81,6 +95,19 @@ void NovelScene::LoadEnd(void)
 
 void NovelScene::Update(void)
 {
+	// ニックネームの 入力画面から もどってきた：つづきから 再開する
+	if (waitingName_)
+	{
+		if (!nameDone_)
+		{
+			return;
+		}
+		waitingName_ = false;
+		nameDone_ = false;
+		novel_.ResetInput();	// 入力画面を とじた Enter で 文字送り しないように
+		novel_.Wait(0);
+	}
+
 	// バトルから戻ってきた：結果を変数に入れて、ノベルを再開する
 	if (battle_ != nullptr)
 	{
@@ -153,7 +180,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 
 	if (data_ == nullptr || party_ == nullptr)
 	{
-		return false;
+		return extraCommand_ ? extraCommand_(name, args) : false;
 	}
 
 	// @give 図鑑番号 レベル
@@ -170,6 +197,34 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 			return false;	// 存在しない図鑑番号、または手持ちが満員（警告に記録される）
 		}
 		novel_.SetVar("party_count", party_->GetCount());
+		lastGivenIndex_ = party_->GetCount() - 1;	// @nickname で 使う
+		return true;
+	}
+
+	// @nickname （直前の @give で もらった モンスターに 名前を つける）
+	if (name == "nickname")
+	{
+		MonsterInstance* mon = (lastGivenIndex_ >= 0) ? party_->Get(lastGivenIndex_) : nullptr;
+		if (mon == nullptr)
+		{
+			return false;	// @give の あとで 使う（警告に 記録される）
+		}
+		const int index = lastGivenIndex_;
+		auto scene = std::make_shared<NameInputScene>();
+		scene->Setup(mon->nickname + "の ニックネームは？", mon->nickname,
+			[this, index](bool decided, const std::string& newName)
+			{
+				MonsterInstance* m = party_->Get(index);
+				if (decided && m != nullptr)
+				{
+					m->nickname = newName;
+				}
+				nameDone_ = true;
+			});
+		SceneManager::GetInstance()->PushScene(scene);
+		waitingName_ = true;
+		nameDone_ = false;
+		novel_.Wait(1000000000);	// 入力画面が とじるまで 止める（再開は Update 側）
 		return true;
 	}
 
@@ -203,12 +258,47 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		"Data/Image/Player/4.png",
 		"Data/Image/Player/5.png",
 			});
-		SceneManager::GetInstance()->PushScene(battle_);
+		BattleTransitionScene::Start(battle_, BattleIntro::WILD);	// 草むらを かきわけて 出てくる 演出
 
 		// バトルが終わるまでノベルを止める（再開は Update 側）
 		novel_.Wait(1000000000);
 		return true;
 	}
 
+	// @trainer トレーナーID  （はかせとの お試しバトルなど。負けても全滅あつかいにはならない）
+	if (name == "trainer")
+	{
+		if (args.empty() || trainers_ == nullptr || !party_->HasAlive())
+		{
+			return false;
+		}
+		const TrainerMasterData* trainer = trainers_->GetTrainer(std::atoi(args[0].c_str()));
+		if (trainer == nullptr)
+		{
+			return false;	// Trainer.csv にないID（警告に記録される）
+		}
+		battle_ = std::make_shared<BattleScene>();
+		battle_->SetupTrainer(data_, party_, trainer);
+		battle_->SetItems(items_, inventory_);
+		battle_->SetDex(dex_);
+		battle_->SetPlayerImages({
+		"Data/Image/Player/1.png",
+		"Data/Image/Player/2.png",
+		"Data/Image/Player/3.png",
+		"Data/Image/Player/4.png",
+		"Data/Image/Player/5.png",
+			});
+		BattleTransitionScene::Start(battle_, BattleIntro::TRAINER);	// 右上から 四角が 裏返る 演出
+
+		// バトルが終わるまでノベルを止める（再開は Update 側）
+		novel_.Wait(1000000000);
+		return true;
+	}
+
+	// ここで処理しないコマンドは、フィールド側に回す（@stepback など）
+	if (extraCommand_)
+	{
+		return extraCommand_(name, args);
+	}
 	return false;
 }

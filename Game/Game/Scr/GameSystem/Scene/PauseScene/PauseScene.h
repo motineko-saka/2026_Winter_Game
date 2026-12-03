@@ -12,9 +12,10 @@ class ItemData;
 class Inventory;
 class MonsterBox;
 class MonsterDex;
+struct MoveData;
 
 // ESCで開くメニュー画面
-//   てもち／もちもの／マップ／セーブ／オプション／タイトルへ もどる
+//   モンスター／もちもの／ずかん／ボックス／マップ／トレーナー／セーブ／オプション／タイトルへ もどる
 //
 // 使い方（フィールド側）：
 //   auto pause = std::make_shared<PauseScene>();
@@ -59,6 +60,9 @@ public:
 		rosarioMax_ = rosarioMax;
 	}
 
+	// 「トレーナー」画面に出す プレイじかん（秒）
+	void SetPlayTime(int seconds) { playSeconds_ = seconds; }
+
 private:
 
 	// 今どの画面か
@@ -73,6 +77,7 @@ private:
 		PARTY_HOLD_SELECT,	// てもち：もたせる道具を選ぶ
 		BAG,			// もちもの一覧
 		BAG_TARGET,		// もちもの：使う相手を選ぶ
+		TRAINER,		// トレーナー（ずかん・プレイじかん・ロザリオ）
 		OPTION,			// オプション
 		CONFIRM_TITLE,	// タイトルへ戻るか確認
 		MESSAGE,		// メッセージ表示（Enterで元の画面へ）
@@ -91,6 +96,7 @@ private:
 	void RefreshHoldList(void);			// もたせられる道具（分類 HOLD）の一覧を作り直す
 	void UpdateBag(void);
 	void UpdateBagTarget(void);
+	void UpdateTrainer(void);
 	void UpdateOption(void);
 	void UpdateConfirmTitle(void);
 	void UpdateMessage(void);
@@ -110,8 +116,13 @@ private:
 	void DrawPartyHold(void);
 	void DrawPartyHoldSelect(void);
 	void DrawPartyDetail(void);
+	void DrawPartyAbility(void);		// つよさ画面の 2ページめ：能力値と 努力値（グラフ）
 	void DrawBag(void);
+	void DrawTrainer(void);
 	void DrawOption(void);
+	void DrawRosarios(int x, int y, int spacing);		// ロザリオを 持っている数だけ 色をつけて並べる
+	void DrawMoveInfo(const MoveData& move, int x, int y, int width);	// つよさ画面：えらんだ わざの くわしい情報
+	std::vector<std::string> WrapText(const std::string& text, int maxWidth) const;	// 幅に収まるように 行を わける
 	void DrawConfirmTitle(void);
 	void DrawMessage(void);
 	void DrawHpBar(int x, int y, int w, int h, float ratio);
@@ -136,6 +147,7 @@ private:
 	int money_ = -1;					// おかね（-1なら表示しない）
 	int rosario_ = 0;					// 持っているロザリオの数
 	int rosarioMax_ = 0;				// ロザリオの数（パレスの数）
+	int playSeconds_ = 0;				// プレイじかん（秒）
 	Inventory* inventory_ = nullptr;
 	std::function<bool(void)> saveFunc_;
 
@@ -149,7 +161,11 @@ private:
 	int bagCursor_ = 0;
 	int targetCursor_ = 0;				// アイテムを使う相手
 	int confirmCursor_ = 1;				// 0:はい 1:いいえ
-	int optionCursor_ = 0;				// オプション：0=BGM 1=効果音
+	int optionCursor_ = 0;				// オプション：0=BGM 1=効果音 2=文字の はやさ 3=技の エフェクト
+	int detailMoveCursor_ = 0;			// つよさ画面：くわしく見る わざ
+	int detailPage_ = 0;				// つよさ画面の ページ：0=つよさ・わざ 1=のうりょく・どりょくち（Q／E で きりかえ）
+	int detailSwapFrom_ = -1;			// つよさ画面：ならびかえで 1つめに えらんだ わざ（-1 なら えらんでいない）
+	std::vector<int> DetailMoveSlots(void) const;	// つよさ画面に 出ている わざの スロット番号（上から順）
 	int holdCursor_ = 0;				// もちもの：0=もたせる 1=とる 2=もどる
 	int holdSelectCursor_ = 0;			// もたせる道具の一覧
 	std::vector<int> holdList_;			// もたせられる道具のID

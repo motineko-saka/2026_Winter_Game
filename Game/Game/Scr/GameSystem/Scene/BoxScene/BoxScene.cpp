@@ -1,4 +1,5 @@
 ﻿#include "BoxScene.h"
+#include "../../UI/StatRadar.h"
 #include "../../../AppSystem/Sound/SoundManager.h"
 
 #include <algorithm>
@@ -751,6 +752,10 @@ void BoxScene::DrawInfoPanel(void)
 		{
 			DrawFormatString(x1 + SX(330), y1 + SY(36), RED, "%s", ailment);
 		}
+
+		// 個体値（0〜31）の 6角形グラフ。31（さいこう）の 能力は ラベルの 色が かわる
+		DrawFormatString(x1 + SX(410), y1 + SY(34), GRAY, "こたいち");
+		StatRadar::Draw(x1 + SX(503), y1 + SY(45), SY(24), mon->iv, MonsterParty::IV_MAX, 0x3388DD, StatRadar::Labels::SHORT);
 	}
 
 	DrawFormatString(x1 + SX(12), y1 + SY(68), GRAY, "Enter:けってい  ESC:とじる  Q/E:ボックスきりかえ");

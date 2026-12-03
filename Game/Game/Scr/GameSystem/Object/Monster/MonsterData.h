@@ -146,6 +146,18 @@ struct Evolution
 };
 
 // モンスター（種族の設計図）
+// 能力の 番号（個体値・努力値・倒したときに もらえる 努力値 の 並び）
+enum StatIndex
+{
+	STAT_HP,		// HP
+	STAT_ATK,		// こうげき
+	STAT_DEF,		// ぼうぎょ
+	STAT_SPATK,		// とくこう
+	STAT_SPDEF,		// とくぼう
+	STAT_SPD,		// すばやさ
+	STAT_COUNT,
+};
+
 struct MonsterMasterData
 {
 	int id;             // 図鑑番号
@@ -165,6 +177,7 @@ struct MonsterMasterData
 	GrowthRate growthRate; // 成長率
 	int baseExp;         // 倒したときの基礎経験値
 	int catchRate;       // 捕獲率
+	std::array<int, STAT_COUNT> evYield{};	// 倒したときに もらえる 努力値（StatIndex の順）
 
 	// 習得・進化
 	std::vector<LearnEntry> learnset;     // レベルアップで覚える技のリスト
@@ -198,6 +211,8 @@ struct MonsterInstance
 	StatusAilment ailment; // 状態異常
 	std::array<MoveSlot, 4> moves; // 技のスロット
 	int heldItemId = 0;  // 持たせているアイテムのID（0なら何も持っていない）
+	std::array<int, STAT_COUNT> iv{};	// 個体値（0～31。生まれつき。StatIndex の順）
+	std::array<int, STAT_COUNT> ev{};	// 努力値（0～252。合計 510 まで。倒した モンスターで ふえる）
 };
 
 class MonsterData

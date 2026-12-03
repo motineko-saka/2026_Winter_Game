@@ -167,6 +167,18 @@ void SoundManager::SetSeVolume(int volume)
 	seVolume_ = std::max(0, std::min(100, volume));
 }
 
+void SoundManager::SetTextSpeed(int speed)
+{
+	textSpeed_ = std::max(0, std::min(TEXT_SPEED_COUNT - 1, speed));
+}
+
+double SoundManager::GetTextCharsPerSec(void) const
+{
+	// おそい・ふつう・はやい
+	static const double CPS[TEXT_SPEED_COUNT] = { 15.0, 30.0, 70.0 };
+	return CPS[std::max(0, std::min(TEXT_SPEED_COUNT - 1, textSpeed_))];
+}
+
 void SoundManager::LoadConfig(void)
 {
 	std::ifstream ifs(CONFIG_PATH);
@@ -190,6 +202,14 @@ void SoundManager::LoadConfig(void)
 		{
 			seVolume_ = std::max(0, std::min(100, ToIntOr(c[1], seVolume_)));
 		}
+		else if (c[0] == "text_speed")
+		{
+			SetTextSpeed(ToIntOr(c[1], textSpeed_));
+		}
+		else if (c[0] == "move_effect")
+		{
+			moveEffect_ = (ToIntOr(c[1], moveEffect_ ? 1 : 0) != 0);
+		}
 	}
 }
 
@@ -203,5 +223,7 @@ bool SoundManager::SaveConfig(void) const
 	ofs << "CONFIG,1\n";
 	ofs << "bgm," << bgmVolume_ << "\n";
 	ofs << "se," << seVolume_ << "\n";
+	ofs << "text_speed," << textSpeed_ << "\n";
+	ofs << "move_effect," << (moveEffect_ ? 1 : 0) << "\n";
 	return static_cast<bool>(ofs);
 }

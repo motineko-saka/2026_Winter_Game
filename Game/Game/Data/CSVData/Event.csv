@@ -2,33 +2,30 @@
 #
 # ID        : 1,2,3... (unique)
 # Trigger   : ACTION = press Enter/Space/Z on or next to the tile / TOUCH = step on the tile / AUTO = when entering the map
-# Condition : flag conditions joined with &   e.g.  got_starter & !found_stone & gold>=100   (empty = always)
+# Condition : flag conditions joined with &   e.g.  got_starter & !talked_mom & rosario>=2   (empty = always)
 # Once      : 1 = runs only once (flag event_<ID>_done is set)
+# Script    : 台本ファイル / @shop:ID（Shop.csv）/ @box（ボックス）/ @quiz:ID（PalaceQuiz.csv の マナー問題）
 # Image     : optional. same format as Trainer.csv image column. with an image the event is drawn and blocks the tile
 #
 # AUTO ... runs once per map visit while its condition is true
-1,0,4,9,AUTO,,Data/Story/prologue.txt,1,
-3,0,8,9,TOUCH,got_starter&!found_stone,Data/Story/stone.txt,1,
-5,1,4,13,TOUCH,,Data/Story/item_route1.txt,1,
-6,2,4,17,TOUCH,,Data/Story/item_route2.txt,1,
 9,3,15,4,ACTION,!trainer_4_won,Data/Story/gym_guard.txt,0,Data/Image/Player/
 10,3,16,4,ACTION,!trainer_4_won,Data/Story/gym_guard.txt,0,Data/Image/Player/
 11,3,5,17,ACTION,,Data/Story/town2_boy.txt,0,Data/Image/Player/
 12,3,26,12,ACTION,,Data/Story/town2_girl.txt,0,Data/Image/Player/
 13,3,0,0,AUTO,,Data/Story/town2_arrive.txt,1,
-14,4,10,13,ACTION,!palace1_q1,Data/Story/palace1_q1.txt,0,Data/Image/Player/
-15,4,10,9,ACTION,!palace1_q2,Data/Story/palace1_q2.txt,0,Data/Image/Player/
-16,4,10,4,ACTION,!palace1_q3,Data/Story/palace1_q3.txt,0,Data/Image/Player/
+14,4,10,13,ACTION,!palace1_q1,@quiz:1,0,Data/Image/Player/
+15,4,10,9,ACTION,!palace1_q2,@quiz:2,0,Data/Image/Player/
+16,4,10,4,ACTION,!palace1_q3,@quiz:3,0,Data/Image/Player/
 17,3,15,22,ACTION,!grand_palace_open,Data/Story/grand_gate.txt,0,Data/Image/Player/
 18,3,16,22,ACTION,!grand_palace_open,Data/Story/grand_gate.txt,0,Data/Image/Player/
 19,3,20,17,ACTION,,Data/Story/town2_lady.txt,0,Data/Image/Player/
 20,3,27,15,ACTION,,Data/Story/town2_shrine.txt,0,Data/Image/Player/
-23,0,5,16,ACTION,,Data/Story/sign_shimoumi.txt,0,
+23,0,29,16,ACTION,,Data/Story/sign_shimoumi.txt,0,
 24,3,1,9,ACTION,,Data/Story/sign_kamishiro.txt,0,
 30,3,30,15,ACTION,,Data/Story/town2_shrine.txt,0,
 # ---- 建物の中の人（6～14） ----
 40,6,11,4,ACTION,,Data/Story/mom.txt,0,Data/Image/Player/
-41,7,10,5,ACTION,,Data/Story/doctor.txt,0,Data/Image/Player/
+41,7,10,4,ACTION,,Data/Story/doctor.txt,0,Data/Image/Player/
 42,8,9,3,ACTION,,Data/Story/nurse.txt,0,Data/Image/Player/
 43,8,9,4,ACTION,,Data/Story/nurse.txt,0,
 44,8,10,4,ACTION,,Data/Story/nurse.txt,0,
@@ -39,3 +36,18 @@
 49,12,12,7,ACTION,,Data/Story/house_boy.txt,0,Data/Image/Player/
 50,13,7,7,ACTION,,Data/Story/house_teacher.txt,0,Data/Image/Player/
 51,14,12,7,ACTION,,Data/Story/house_cook.txt,0,Data/Image/Player/
+# ---- オープニング（自分の家の2階で目をさます → 1階で おかあさん → けんきゅうじょで オーブから えらぶ → はかせと お試しバトル） ----
+60,15,7,5,AUTO,,Data/Story/opening_2f.txt,1,
+61,15,8,4,ACTION,,Data/Story/room_desk.txt,0,
+62,6,13,4,AUTO,!talked_mom,Data/Story/opening_mom.txt,1,
+63,7,0,0,AUTO,!got_starter,Data/Story/lab_arrive.txt,1,
+64,7,12,5,ACTION,!picked_wind,Data/Story/orb_wind.txt,0,Data/Image/Event/orb_wind.png
+65,7,13,5,ACTION,!picked_fire,Data/Story/orb_fire.txt,0,Data/Image/Event/orb_fire.png
+66,7,14,5,ACTION,!picked_water,Data/Story/orb_water.txt,0,Data/Image/Event/orb_water.png
+67,7,0,0,AUTO,got_starter&!lab_battle_done,Data/Story/lab_battle.txt,1,
+# モンスターを もらう前は、はじまりの町から 1ばんどうろへ 出られない（入ってきた方へ 押し戻す）
+68,0,30,16,TOUCH,!got_starter,Data/Story/town_block.txt,0,
+69,0,30,17,TOUCH,!got_starter,Data/Story/town_block.txt,0,
+70,0,30,18,TOUCH,!got_starter,Data/Story/town_block.txt,0,
+71,0,30,19,TOUCH,!got_starter,Data/Story/town_block.txt,0,
+72,0,30,20,TOUCH,!got_starter,Data/Story/town_block.txt,0,

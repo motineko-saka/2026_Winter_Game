@@ -10,6 +10,7 @@
 #include "../SceneBase.h"
 #include "../../Object/Monster/MonsterData.h"	
 #include "../../Object/Monster/BallEffectData.h"
+#include "../BattleTransition/BattleTransitionScene.h"
 
 class MonsterParty;
 class MonsterBox;
@@ -74,6 +75,9 @@ public:
 	//   ・相手の手持ちが順番に出てくる／ボールは使えない／逃げられない
 	void SetupTrainer(const MonsterData* data, MonsterParty* party, const TrainerMasterData* trainer);
 
+	// 戦闘画面の 最初に 入れる 演出（BattleTransitionScene::Start が 呼ぶ）
+	void SetIntro(BattleIntro intro) { intro_ = intro; introFrame_ = 0; }
+
 	// 勝ったときにもらえる賞金（トレーナー戦のみ。WINのあとに読む）
 	int GetPrize(void) const { return prize_; }
 
@@ -105,6 +109,8 @@ private:
 		ITEM_TARGET,	// アイテムを使う手持ちを選ぶ
 		EVOLVING,		// 進化演出中（BACKでキャンセルできる）
 		EVOLVE_SELECT,	// 進化先を選ぶ（分岐進化）
+		NICKNAME_ASK,	// つかまえた モンスターに ニックネームを つけるか（はい／いいえ）
+		NICKNAME_WAIT,	// ニックネームの 入力画面が とじるのを まつ
 		END,			// 終了（Enterでシーンを閉じる）
 	};
 
@@ -262,7 +268,7 @@ private:
 	bool HasNextEnemy(void) const;			// トレーナーの手持ちに、次に出せるモンスターがいるか
 	void SendNextEnemy(void);				// トレーナーが次のモンスターを出す
 	void OnTrainerDefeated(void);			// トレーナーに勝ったときのメッセージと賞金
-	void GainPartyExp(int amount);			// 手持ち全員に経験値を配る（参加した個体は満額、それ以外は2/3）
+	void GainPartyExp(int amount, const std::array<int, STAT_COUNT>& evs);	// 手持ち全員に経験値を配る（参加した個体は満額、それ以外は2/3）。参加した個体は 努力値も もらう
 	void GainMonsterExp(int partyIndex, int amount);	// 手持ち1匹に経験値を与える
 	void CheckEvolution(MonsterInstance& mon, int level);	// レベルアップ後に進化できるか調べて、できれば待ち行列へ
 	bool StartNextEvolve(void);				// 待ち行列から、始められる進化を探して始める（なければfalse）
@@ -401,6 +407,23 @@ private:
 	// メッセージ進行
 	std::string msg_;
 	bool said_ = false;
+	// つかまえた モンスターの ニックネーム
+	int nicknameCursor_ = 0;		// 0=はい 1=いいえ
+	bool nicknameDone_ = false;		// 入力画面が とじた
+	void AskNickname(void);			// 「ニックネームを つけますか？」
+	void UpdateNicknameAsk(void);
+	void UpdateNicknameWait(void);
+	void DrawNicknameAsk(void) const;
+	void StoreCaughtMonster(void);	// 手持ちか ボックスに 入れる（名前が きまってから）
+
+	// 戦闘に 入る 演出の 後半（おおいを 外す）。BattleTransitionScene::Start が 設定する
+	BattleIntro intro_ = BattleIntro::NONE;
+	int introFrame_ = 0;
+
+	float msgShown_ = 0.0f;			// msg_ のうち表示ずみの バイト数（1文字ずつ出す。オプションの「文字の はやさ」）
+	bool IsMessageTyping(void) const { return msgShown_ < static_cast<float>(msg_.size()); }
+	void UpdateMessageTyping(void);		// 1フレームぶん 文字を すすめる
+	std::string ShownMessage(void) const;	// 表示ずみの ぶぶん
 	std::deque<Step> steps_;
 	size_t insertIdx_ = 0;
 	bool needSwitch_ = false;		// ひんしになったので交代先を選ばせる

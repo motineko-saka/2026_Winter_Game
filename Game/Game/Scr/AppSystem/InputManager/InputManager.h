@@ -169,6 +169,14 @@ private:
 	// 配列の中からキー情報を取得する
 	const InputManager::Info& Find(int key) const;
 
+	// 同じ意味として扱うキーの組を返す（W と ↑、A と ←、S と ↓、D と →、スペース と エンター）
+	// 組がないキーは nullptr を返す（そのキー単体で判定する）
+	static const int* GetSameKeys(int key, int& count);
+
+	// 組のどれかが「今押されている」か／「1フレーム前に押されていた」か
+	bool IsAnyNew(int key) const;
+	bool IsAnyOld(int key) const;
+
 	// 配列の中からマウス情報を取得する
 	const InputManager::MouseInfo& FindMouse(int key) const;
 
