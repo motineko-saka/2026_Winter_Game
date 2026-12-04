@@ -1,18 +1,23 @@
 データチェックの けっか
-エラー 0件 ／ 注意 10件
+エラー 3件 ／ 注意 12件
   エラー … このままだと 動かない・読み込まれない
   注意   … 動くけれど たぶん まちがい（わざとなら そのままで よい）
 
+[エラー] Data/CSVData/MonsterMaster.csv 16行目：ヒヨグレイスの アイコン画像「Data/Image/Monster/15/015_flont.png」が 見つかりません
+[エラー] Data/CSVData/MonsterMaster.csv 16行目：ヒヨグレイスの 正面画像「Data/Image/Monster/15/015_flont.png」が 見つかりません
+[エラー] Data/CSVData/MonsterMaster.csv 16行目：ヒヨグレイスの 背面画像「Data/Image/Monster/15/015_back.png」が 見つかりません
 [注意]   Data/CSVData/MonsterMaster.csv 122行目：フラスパー：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 123行目：ズッチ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 152行目：まなみ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
-[注意]   Data/CSVData/Palace.csv 6行目：すなの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 7行目：グランドシティの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 8行目：うみべの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 9行目：しょくの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 10行目：ぶしの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 11行目：まいの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 12行目：（未定）の宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/MonsterLearnset.csv：図鑑番号 14 は 覚える技が 1つも ありません（わるあがき しか できない）
+[注意]   Data/CSVData/MonsterLearnset.csv：図鑑番号 15 は 覚える技が 1つも ありません（わるあがき しか できない）
+[注意]   Data/CSVData/Palace.csv 6行目：サラウンドの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 7行目：トモノの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 8行目：セトカの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 9行目：ブレイドの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 10行目：イヨカゼの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 11行目：ワルツの宮殿：主の トレーナーが まだ 決まっていません
+[注意]   Data/CSVData/Palace.csv 12行目：サニーの宮殿：主の トレーナーが まだ 決まっていません
 
 ---- メモ（数には 入れていません） ----
 Data/Story/Story.txt は どこからも 使われていません

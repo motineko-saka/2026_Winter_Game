@@ -193,6 +193,7 @@
     <ClInclude Include="Scr\AppSystem\InputManager\InputManager.h" />
     <ClInclude Include="Scr\Common\Common.h" />
     <ClInclude Include="Scr\Common\Debug.h" />
+    <ClInclude Include="Scr\Common\DebugView.h" />
     <ClInclude Include="Scr\Common\Quaternion.h" />
     <ClInclude Include="Scr\Common\Vector2.h" />
     <ClInclude Include="Scr\Common\Vector2F.h" />

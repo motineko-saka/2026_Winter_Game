@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -75,6 +76,10 @@ private:
 		PARTY_SWAP,		// てもち：入れ替え先を選ぶ
 		PARTY_HOLD,		// てもち：もちもの（もたせる／とる）
 		PARTY_HOLD_SELECT,	// てもち：もたせる道具を選ぶ
+		PARTY_REMEMBER,	// てもち：思い出させる技を選ぶ
+		PARTY_FORGET,	// てもち：忘れさせる技を選ぶ
+		PARTY_FORGET_CONFIRM,	// てもち：本当に忘れさせるか確認
+		LEARN_REPLACE,	// 技がいっぱいのとき、忘れる技を選んで新しい技を覚える
 		BAG,			// もちもの一覧
 		BAG_TARGET,		// もちもの：使う相手を選ぶ
 		TRAINER,		// トレーナー（ずかん・プレイじかん・ロザリオ）
@@ -94,6 +99,12 @@ private:
 	void UpdatePartyHold(void);
 	void UpdatePartyHoldSelect(void);
 	void RefreshHoldList(void);			// もたせられる道具（分類 HOLD）の一覧を作り直す
+	void UpdatePartyRemember(void);
+	void UpdatePartyForget(void);
+	void UpdatePartyForgetConfirm(void);
+	void UpdateLearnReplace(void);
+	void RefreshRememberList(void);		// 思い出せる技の一覧を作り直す
+	void StartLearnReplace(Mode returnMode);	// learnQueue_ の技を、忘れる技を選んで覚えさせる
 	void UpdateBag(void);
 	void UpdateBagTarget(void);
 	void UpdateTrainer(void);
@@ -103,6 +114,10 @@ private:
 
 	void MoveCursor(int& cursor, int count);					// 上下キーでカーソルを動かす（ループする）
 	void ShowMessage(const std::vector<std::string>& lines, Mode returnMode);
+	void ShowMessages(const std::vector<std::vector<std::string>>& pages, Mode returnMode);	// 何ページかを順に出す
+#ifdef _DEBUG
+	void DebugRareCandy(void);			// デバッグ：Pキーで 選んでいるモンスターのレベルを1つ上げる
+#endif
 	void RefreshBagList(void);									// もちものの一覧を作り直す
 	void UseItemOnTarget(void);									// 選んだアイテムを手持ちに使う
 
@@ -117,6 +132,10 @@ private:
 	void DrawPartyHoldSelect(void);
 	void DrawPartyDetail(void);
 	void DrawPartyAbility(void);		// つよさ画面の 2ページめ：能力値と 努力値（グラフ）
+	void DrawPartyRemember(void);
+	void DrawPartyForget(void);
+	void DrawPartyForgetConfirm(void);
+	void DrawLearnReplace(void);
 	void DrawBag(void);
 	void DrawTrainer(void);
 	void DrawOption(void);
@@ -170,6 +189,20 @@ private:
 	int holdSelectCursor_ = 0;			// もたせる道具の一覧
 	std::vector<int> holdList_;			// もたせられる道具のID
 	int usingItemId_ = 0;
+
+	// 技の 思い出し・忘れ
+	struct RememberItem
+	{
+		int moveId = 0;		// 技のID
+		int level = 0;		// 習得レベル（表示用）
+	};
+	std::vector<RememberItem> rememberList_;	// 思い出せる技
+	int rememberCursor_ = 0;
+	int forgetCursor_ = 0;				// 忘れさせる技（画面の行。DetailMoveSlots の番号）
+	std::deque<int> learnQueue_;		// 覚えたいが技がいっぱいの技（partyCursor_ のモンスター）
+	int learnCursor_ = 0;				// 0～3：忘れる技　4：あきらめる
+	Mode learnReturnMode_ = Mode::PARTY_ACTION;	// 覚え終わったら戻る画面
+	std::deque<std::vector<std::string>> msgPages_;	// まだ出していないメッセージのページ
 
 	std::vector<int> bagList_;			// もちものに表示するアイテムID
 	std::vector<std::string> msg_;		// 表示中のメッセージ

@@ -200,6 +200,9 @@
     <ClInclude Include="Scr\Common\Common.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Scr\Common\DebugView.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Scr\Common\Debug.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>

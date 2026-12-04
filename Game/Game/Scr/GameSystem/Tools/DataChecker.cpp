@@ -1465,6 +1465,11 @@ void DataChecker::CheckEvents(void)
 			Error(at, "Once は 0 か 1 です");
 		}
 		CheckImageSpec(Cell(r.cells, 8), at);
+		int offsetY = 0;
+		if (!Cell(r.cells, 9).empty() && !ParseInt(Cell(r.cells, 9), offsetY))
+		{
+			Error(at, "10列目（画像の 上下ずらし）が 数字では ありません");
+		}
 	}
 	for (const auto& q : quizFlags_)
 	{

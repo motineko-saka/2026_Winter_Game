@@ -1,0 +1,76 @@
+#種類,ステージID,名前,着地X,着地Y,マップの四角,色,マスク画像,マスクX,マスクY
+#  そらをとぶ（マップ画面の ワープ）の 表。Tools/make_fly_map.py で 作りなおせる
+#  種類 … TOWN（町）/ ROUTE（道路）/ SEA（すいどう）/ SPOT（とくべつな 場所）。とべるのは 行ったことの ある TOWN と ROUTE だけ
+#         （デバッグビルドで L を おすと、ぜんぶの 場所に とべる）
+#  着地X,Y … とんだ ときに 立つ マス
+#  マップの四角 … マップ画像（Data/Image/UI/Map/Map/map.png）の ピクセルで 書いた 場所。左:上:右:下 を / で つなぐ（道は 何本かの 四角で あらわせる）
+#  色 … マップ画像に 描いていない 道だけ、ゲームが この色（RRGGBB）で 描く
+#  マスク画像,マスクX,マスクY … その 場所の ピクセル（白）。暗く したり 光らせたり するのに 使う（Tools/make_fly_map.py が 作る）
+#  INNER,ステージID,親のステージID … 建物の 中など。マップでは 親の 場所に いることに する
+TOWN,0,シモウミタウン,4,6,123:186:168:228,,Data/Image/UI/Map/Map/mask/0.png,120,185
+TOWN,16,グランドシティ,14,29,370:190:418:235,,Data/Image/UI/Map/Map/mask/16.png,369,189
+TOWN,3,カミシロタウン,3,10,565:21:608:64,,Data/Image/UI/Map/Map/mask/3.png,564,20
+TOWN,17,サラウンドタウン,9,18,804:105:849:148,,Data/Image/UI/Map/Map/mask/17.png,803,105
+TOWN,19,トモノタウン,6,9,586:248:633:294,,Data/Image/UI/Map/Map/mask/19.png,586,248
+TOWN,18,サニーシティ,9,12,738:250:786:296,,Data/Image/UI/Map/Map/mask/18.png,737,249
+TOWN,20,イヨカゼシティ,9,13,280:441:324:487,,Data/Image/UI/Map/Map/mask/20.png,279,441
+TOWN,23,セトカシティ,7,30,677:408:728:455,,Data/Image/UI/Map/Map/mask/23.png,676,407
+TOWN,21,ブレイドタウン,7,11,426:558:469:599,,Data/Image/UI/Map/Map/mask/21.png,426,557
+TOWN,22,ワルツタウン,5,11,671:554:714:594,,Data/Image/UI/Map/Map/mask/22.png,670,553
+TOWN,24,せきしょの町,5,11,917:398:969:447,,Data/Image/UI/Map/Map/mask/24.png,916,397
+SPOT,5,大宮殿（グランド・パレス）,10,23,1031:211:1059:238,,Data/Image/UI/Map/Map/mask/5.png,1031,210
+ROUTE,1,1ばんどうろ,1,17,168:203:370:222,,Data/Image/UI/Map/Map/mask/1.png,168,202
+ROUTE,2,2ばんどうろ,1,8,418:204:475:224,,Data/Image/UI/Map/Map/mask/2.png,418,203
+ROUTE,30,3ばんどうろ,1,10,475:204:753:224,,Data/Image/UI/Map/Map/mask/30.png,474,203
+ROUTE,31,4ばんどうろ,10,30,578:64:598:204,,Data/Image/UI/Map/Map/mask/31.png,577,64
+ROUTE,32,5ばんどうろ,1,10,753:204:831:224,,Data/Image/UI/Map/Map/mask/32.png,752,203
+ROUTE,33,6ばんどうろ,10,30,814:148:831:204,,Data/Image/UI/Map/Map/mask/33.png,813,148
+ROUTE,34,7ばんどうろ,10,1,753:224:769:250,,Data/Image/UI/Map/Map/mask/34.png,752,224
+ROUTE,35,8ばんどうろ,30,8,633:266:738:285,,Data/Image/UI/Map/Map/mask/35.png,633,265
+ROUTE,36,9ばんどうろ,10,1,475:224:495:441,,Data/Image/UI/Map/Map/mask/36.png,472,224
+ROUTE,37,10ばんどうろ,10,1,515:224:534:301,,Data/Image/UI/Map/Map/mask/37.png,512,224
+SEA,45,2すいどう,10,22,514:302:535:400/515:401:534:441,,Data/Image/UI/Map/Map/mask/45.png,512,300
+ROUTE,38,11ばんどうろ,28,1,324:441:677:455,,Data/Image/UI/Map/Map/mask/38.png,324,440
+ROUTE,39,12ばんどうろ,12,1,435:455:456:558,,Data/Image/UI/Map/Map/mask/39.png,434,455
+ROUTE,40,13ばんどうろ,10,1,690:455:709:554,,Data/Image/UI/Map/Map/mask/40.png,689,455
+ROUTE,41,14ばんどうろ,8,1,728:420:917:436,,Data/Image/UI/Map/Map/mask/41.png,728,417
+ROUTE,42,15ばんどうろ,10,1,753:296:769:420,,Data/Image/UI/Map/Map/mask/42.png,750,296
+ROUTE,43,グランドロード,10,38,940:309:954:398/940:300:1007:309/996:220:1007:300/1007:218:1031:230,,Data/Image/UI/Map/Map/mask/43.png,937,215
+SEA,44,1すいどう,13,16,130:228:153:456/153:441:280:456,,Data/Image/UI/Map/Map/mask/44.png,127,228
+,
+INNER,4,16
+INNER,6,0
+INNER,7,0
+INNER,8,3
+INNER,9,3
+INNER,10,0
+INNER,11,0
+INNER,12,0
+INNER,13,3
+INNER,14,3
+INNER,15,0
+INNER,50,17
+INNER,51,18
+INNER,52,19
+INNER,53,20
+INNER,54,21
+INNER,55,22
+INNER,56,23
+INNER,60,16
+INNER,61,17
+INNER,62,18
+INNER,63,19
+INNER,64,20
+INNER,65,21
+INNER,66,22
+INNER,67,23
+INNER,68,24
+INNER,70,16
+INNER,71,17
+INNER,72,18
+INNER,73,19
+INNER,74,20
+INNER,75,21
+INNER,76,22
+INNER,77,23
+INNER,78,24

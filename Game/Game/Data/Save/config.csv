@@ -1,3 +1,5 @@
 CONFIG,1
-bgm,60
-se,70
+bgm,50
+se,50
+text_speed,1
+move_effect,1

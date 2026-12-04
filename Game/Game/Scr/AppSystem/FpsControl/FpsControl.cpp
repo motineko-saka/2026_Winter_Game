@@ -1,4 +1,5 @@
 #include <DxLib.h>
+#include "../../Common/DebugView.h"
 #include "FpsControl.h"
 #include "../Application/Application.h"
 
@@ -81,6 +82,12 @@ void FpsControl::CalcFrameRate()
 // フレームレートを表示(デバッグ用)
 void FpsControl::DrawFrameRate()
 {
+#ifdef _DEBUG
+	// Release ビルドでは 出さない。Debug ビルドでは F3 で 出す／消す
+	if (!DebugView::IsVisible())
+	{
+		return;
+	}
 	// スクリーンの右端に来るように設定
 	DrawFormatString(
 		Application::SCREEN_SIZE_X - 90,
@@ -89,4 +96,5 @@ void FpsControl::DrawFrameRate()
 		"FPS[%.2f]",
 		frameRate
 	);
+#endif
 }

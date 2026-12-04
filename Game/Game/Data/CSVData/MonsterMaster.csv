@@ -9,11 +9,11 @@
 8,ミディリュウ,WATER,DRAGON,65,70,65,65,MEDIUM,140,5,Data/Image/Monster/8/008_flont.png,Data/Image/Monster/8/008_flont.png,Data/Image/Monster/8/008_back.png,,からだに りゅうの ちからが めざめはじめた。ながれの はやい かわを さかのぼる,75,65,ATK:1|SPATK:1
 9,サイリュウ,WATER,DRAGON,90,95,85,85,MEDIUM,210,5,Data/Image/Monster/9/009_flont.png,Data/Image/Monster/9/009_flont.png,Data/Image/Monster/9/009_back.png,,うみの そこから あらわれる りゅう。なみを あやつり あらしを しずめると いう,100,85,ATK:1|SPATK:2
 10,マシュポ,NORMAL,,65,40,60,25,FAST,100,200,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_back.png,,わたあめのような からだを もつ。ふわふわ ただよいながら ひなたぼっこを する,35,55,HP:1
-11,マシュモフ,NORMAL,,85,60,85,35,MEDIUM,140,60,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_back.png,,けが のびて ますます もふもふに なった。だきしめると すぐに ねむくなる,50,80,HP:1|DEF:1
-12,マシュネラ,NORMAL,,115,80,110,40,MEDIUM,210,30,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_back.png,,もこもこの けで どんな こうげきも うけとめる。おこると けが かたく なる,65,110,HP:2|SPDEF:1
-13,,,,,,,,,,,,,,,,,,
-14,,,,,,,,,,,,,,,,,,
-15,,,,,,,,,,,,,,,,,,
+11,マシュモフ,NORMAL,,85,60,85,35,MEDIUM,140,150,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_back.png,,けが のびて ますます もふもふに なった。だきしめると すぐに ねむくなる,50,80,HP:1|DEF:1
+12,マシュネラ,NORMAL,,115,80,110,40,MEDIUM,210,100,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_flont.png,Data/Image/Monster/10/010_back.png,,もこもこの けで どんな こうげきも うけとめる。おこると けが かたく なる,65,110,HP:2|SPDEF:1
+13,ヒヨッキー,WIND,NORMAL,40,60,40,80,FAST,100,200,Data/Image/Monster/13/013_flont.png,Data/Image/Monster/13/013_flont.png,Data/Image/Monster/13/013_back.png,,まだちいさなはねをパタパタはばたかせてと、ぶれんしゅうをしている。,30,30,SPD:2
+14,ヒヨドリオン,WIND,NORMAL,60,80,60,100,FAST,140,150,Data/Image/Monster/14/014_flont.png,Data/Image/Monster/14/014_flont.png,Data/Image/Monster/14/014_back.png,,おおぞらをじゆうとぶつばさをてにいれた。いつかはみんなのやくにたつのがゆめ。,40,40,SPD:2|ATK:1
+15,ヒヨグレイス,WIND,NORMAL,85,120,80,125,FAST,210,100,Data/Image/Monster/15/015_flont.png,Data/Image/Monster/15/015_flont.png,Data/Image/Monster/15/015_back.png,,せいちょうしきって、かなりたくましくなった。トレーナーをせなかにのせておおぞらへはばたく。,60,60,SPD:2|ATK:1
 16,,,,,,,,,,,,,,,,,,
 17,,,,,,,,,,,,,,,,,,
 18,,,,,,,,,,,,,,,,,,

@@ -1,6 +1,8 @@
 #include "Player.h"
 
 #include <string>
+#include <cmath>
+#include <algorithm>
 #include <DxLib.h>
 
 #include "../../../AppSystem/Application/Application.h"
@@ -12,12 +14,30 @@
 #include "../Stage/StageManager.h"
 
 #include "../../../Common/Debug.h"
+#include "../../../Common/DebugView.h"
 
 namespace
 {
-	// 当たり判定に使う足元の位置（画像の中心から下へのずれ、ピクセル）
-	// キャラ画像の大きさに合わせて調整する
-	const float FOOT_OFFSET_Y = 16.0f;
+	// 当たり判定（足もとの 四角）。画像の 中心からの ずれ（ピクセル）
+	//   キャラは 64x64 の 画像を 0.5倍（32x32）で 中心に 描いているので、下半身くらいの 大きさに している
+	//   マス（64x64）より 十分 小さいので、1マスの 通路や ドアにも 入れる
+	const float HIT_HALF_W = 12.0f;		// 左右の はば（中心から）
+	const float HIT_TOP = 0.0f;			// 上の はし（キャラの 中心。中心が かならず 通れる マスに あるように：イベントや ワープは 中心の マスで きまる）
+	const float HIT_BOTTOM = 15.0f;		// 下の はし（足もと）
+
+	// 草むらで かくす はんい（中心からの ピクセル）
+	const int GRASS_COVER_HALF_W = 16;	// 絵の 横はばの 半分
+	const int GRASS_COVER_TOP = 8;		// ここから 下を かくす
+	const int GRASS_COVER_BOTTOM = 16;	// 絵の 下はし
+
+	// 角に 少しだけ ひっかかったときに、自動で ずらして とおす 量（ピクセル）
+	const int CORNER_ASSIST = 20;
+
+	// 足もとの 四角が 通れない マスに かかっているか
+	bool HitBlocked(float x, float y)
+	{
+		return StageManager::GetInstance()->IsAreaBlocked(x - HIT_HALF_W, y + HIT_TOP, x + HIT_HALF_W, y + HIT_BOTTOM);
+	}
 }
 
 Player::Player() : ObjectBase()
@@ -96,7 +116,17 @@ void Player::Draw(void)
 		reverseFlg_
 	);
 
-	DebugDraw();
+	// 草むらに いるときは、体の 下の ほうを 草で かくす（ポケモンの 草むらと 同じ 見え方）
+	//   絵は 64×64 を 0.5倍 → 32×32。中心から 8 下（スカートの すそ）から 16 下（足もと）までを かくす
+	StageManager::GetInstance()->DrawFront(GetWorldPosX(), GetWorldPosY(), GRASS_COVER_HALF_W, GRASS_COVER_TOP, GRASS_COVER_BOTTOM);
+
+#ifdef _DEBUG
+	// デバッグ表示（左上の 文字）。Release ビルドでは 出ない。Debug ビルドでは F3 で 出す／消す
+	if (DebugView::IsVisible())
+	{
+		DebugDraw();
+	}
+#endif
 }
 
 void Player::Release(void)
@@ -116,7 +146,6 @@ void Player::StateNormal(ObjectBase& obj)
 void Player::MoveStateIdle(ObjectBase& obj)
 {
 	Player& player = static_cast<Player&>(obj);
-	player.image_.pos.x += player.movedPos_.x;
 
 	// 最後に向いていた向きの待機画像にする（向き自体は変更しない）
 	player.SetIdleAnim();
@@ -145,7 +174,6 @@ void Player::SetIdleAnim(void)
 void Player::MoveStateWalk(ObjectBase& obj)
 {
 	Player& player = static_cast<Player&>(obj);
-	player.image_.pos.x += player.movedPos_.x;
 
 	// 歩きアニメ―ションの切り替え
 	if (player.moveAnimDelay_++ > WALK_ANIM_DELAY)
@@ -158,7 +186,6 @@ void Player::MoveStateWalk(ObjectBase& obj)
 void Player::MoveStateRun(ObjectBase& obj)
 {
 	Player& player = static_cast<Player&>(obj);
-	player.image_.pos.x += player.movedPos_.x;
 
 	// 動いてないならアニメーションせず、向きに応じた待機画像にする
 	if (player.movedPos_.x == 0)
@@ -180,7 +207,6 @@ void Player::MoveStateRun(ObjectBase& obj)
 void Player::MoveStateUp(ObjectBase& obj)
 {
 	Player& player = static_cast<Player&>(obj);
-	player.image_.pos.y += player.movedPos_.y;
 
 	// アニメーションを上昇に
 	if (player.curPlayerAnim_ != UP_A && player.curPlayerAnim_ != UP_B)
@@ -203,7 +229,6 @@ void Player::MoveStateUp(ObjectBase& obj)
 void Player::MoveStateDown(ObjectBase& obj)
 {
 	Player& player = static_cast<Player&>(obj);
-	player.image_.pos.y += player.movedPos_.y;
 	// アニメーションを下降に
 	if (player.curPlayerAnim_ != DOWN_A && player.curPlayerAnim_ != DOWN_B)
 	{
@@ -290,15 +315,38 @@ void Player::MoveController(void)
 		moveState = MOVE_STATE_DOWN;
 	}
 
-	// 進む先が通行不可のマスなら、その場で止まる（向きとアニメーションはそのまま）
+	// 進む先で 足もとの 四角が 通れない マスに かかるなら 止まる（向きとアニメーションはそのまま）
+	//   ただし 角に 少しだけ ひっかかっている ときは、横（縦）に ずらして とおれるように する
 	if (movedPos_.x != 0.0f || movedPos_.y != 0.0f)
 	{
-		const float nextX = GetWorldPosX() + movedPos_.x;
-		const float nextY = GetWorldPosY() + movedPos_.y + FOOT_OFFSET_Y;
-		if (StageManager::GetInstance()->IsBlocked(nextX, nextY))
+		const float x = image_.pos.x;
+		const float y = image_.pos.y;
+
+		// もう 重なっている（古いセーブの 位置 など）ときは、出られるように そのまま 動かす
+		if (!HitBlocked(x, y) && HitBlocked(x + movedPos_.x, y + movedPos_.y))
 		{
-			movedPos_.x = 0.0f;
-			movedPos_.y = 0.0f;
+			const float step = std::fabs(movedPos_.x) + std::fabs(movedPos_.y);
+			const bool horizontal = (movedPos_.x != 0.0f);
+			float nudgeX = 0.0f;
+			float nudgeY = 0.0f;
+			for (int off = 1; off <= CORNER_ASSIST; off++)
+			{
+				const float o = static_cast<float>(off);
+				const float move = (std::min)(step, o);
+				if (horizontal)
+				{
+					// 上か 下に o ずれていれば 進めるなら、そちらへ 寄る
+					if (!HitBlocked(x + movedPos_.x, y - o) && !HitBlocked(x, y - move)) { nudgeY = -move; break; }
+					if (!HitBlocked(x + movedPos_.x, y + o) && !HitBlocked(x, y + move)) { nudgeY = move; break; }
+				}
+				else
+				{
+					if (!HitBlocked(x - o, y + movedPos_.y) && !HitBlocked(x - move, y)) { nudgeX = -move; break; }
+					if (!HitBlocked(x + o, y + movedPos_.y) && !HitBlocked(x + move, y)) { nudgeX = move; break; }
+				}
+			}
+			movedPos_.x = nudgeX;
+			movedPos_.y = nudgeY;
 		}
 	}
 

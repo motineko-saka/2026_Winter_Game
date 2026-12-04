@@ -41,6 +41,8 @@ void InputManager::Init(void)
 	Add(KEY_INPUT_M);
 	Add(KEY_INPUT_B);
 	Add(KEY_INPUT_N);
+	Add(KEY_INPUT_P);
+	Add(KEY_INPUT_L);
 
 	Add(KEY_INPUT_ESCAPE);
 	Add(KEY_INPUT_TAB);

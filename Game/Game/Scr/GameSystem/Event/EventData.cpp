@@ -1,4 +1,5 @@
 ﻿#include "EventData.h"
+#include <cstdlib>
 
 #include <fstream>
 #include <set>
@@ -115,6 +116,7 @@ bool EventData::LoadEvents(const std::string& path)
 			e.script = r[6];
 			e.once = (r.size() > 7 && !r[7].empty()) ? (std::stoi(r[7]) != 0) : false;
 			e.image = (r.size() > 8) ? r[8] : std::string();
+			e.imageOffsetY = (r.size() > 9 && !r[9].empty()) ? std::atoi(r[9].c_str()) : 0;	// 画像の 上下ずらし（省略可）
 
 			if (e.id <= 0 || e.script.empty() || !ParseTrigger(r[4], e.trigger))
 			{

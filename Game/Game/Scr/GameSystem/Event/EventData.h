@@ -23,11 +23,12 @@ struct EventSpawn
 	bool once;					// true なら、1度やったら二度と出ない（完了フラグ event_<ID>_done が立つ）
 	std::string image;			// 画像（空なら見えない＝踏む場所や、見えない会話スポット）
 								// 書式はトレーナーと同じ（Trainer.csv の画像の欄を参照）。画像があるとそのマスは通行不可になる
+	int imageOffsetY = 0;		// 画像を 上下に ずらす ピクセル（マイナスで 上。省略は 0）。机の 上の 物など
 };
 
 // イベントの定義を管理するクラス（TrainerData と同じ作り）
 //   Data/CSVData/Event.csv
-//   #ID,ステージID,マスX,マスY,きっかけ(ACTION/TOUCH/AUTO),出現条件,台本,1回だけ(0/1),画像
+//   #ID,ステージID,マスX,マスY,きっかけ(ACTION/TOUCH/AUTO),出現条件,台本,1回だけ(0/1),画像,画像の上下ずらし(省略可)
 class EventData
 {
 public:

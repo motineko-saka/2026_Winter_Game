@@ -9,6 +9,7 @@
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../Object/Monster/MonsterData.h"
 #include "../../Object/Monster/MonsterParty.h"
+#include "../../Object/Monster/MonsterGrowth.h"
 #include "../../Object/Item/ItemData.h"
 #include "../../Object/Item/Inventory.h"
 #include "../../Object/Item/ItemUse.h"
@@ -45,8 +46,31 @@ namespace
 	};
 
 	// てもちを選んだあとの項目
-	const int ACTION_COUNT = 5;
-	const char* const ACTION_LABELS[ACTION_COUNT] = { "つよさを みる", "もちもの", "なまえを かえる", "ならびかえ", "もどる" };
+	enum ActionItem
+	{
+		ACTION_DETAIL,		// つよさを みる
+		ACTION_HOLD,		// もちもの
+		ACTION_RENAME,		// なまえを かえる
+		ACTION_SWAP,		// ならびかえ
+		ACTION_REMEMBER,	// わざを おもいだす
+		ACTION_FORGET,		// わざを わすれる
+		ACTION_BACK,		// もどる
+		ACTION_COUNT,
+	};
+	const char* const ACTION_LABELS[ACTION_COUNT] =
+	{
+		"つよさを みる", "もちもの", "なまえを かえる", "ならびかえ", "わざを おもいだす", "わざを わすれる", "もどる",
+	};
+
+	const int MOVE_LIST_VISIBLE = 8;	// 思い出す技の一覧に一度に出す行数
+	const int LEARN_GIVE_UP = 4;		// 技を覚える画面の「あきらめる」の行
+
+	// 技の名前（見つからなければ「？」）
+	std::string MoveName(const MonsterData* data, int moveId)
+	{
+		const MoveData* move = (data != nullptr) ? data->GetMove(moveId) : nullptr;
+		return (move != nullptr) ? move->name : "？";
+	}
 
 	// てもちの「もちもの」の項目
 	const int HOLD_COUNT = 3;
@@ -186,6 +210,13 @@ void PauseScene::Init(void)
 	usingItemId_ = 0;
 	bagList_.clear();
 	msg_.clear();
+	msgPages_.clear();
+	rememberList_.clear();
+	rememberCursor_ = 0;
+	forgetCursor_ = 0;
+	learnQueue_.clear();
+	learnCursor_ = 0;
+	learnReturnMode_ = Mode::PARTY_ACTION;
 }
 
 void PauseScene::Load(void)
@@ -198,6 +229,16 @@ void PauseScene::LoadEnd(void)
 
 void PauseScene::Update(void)
 {
+#ifdef _DEBUG
+	// デバッグ：てもち画面で P を押すと、選んでいるモンスターに ふしぎなアメ（レベル+1）
+	if ((mode_ == Mode::PARTY || mode_ == Mode::PARTY_ACTION || mode_ == Mode::PARTY_DETAIL)
+		&& Trg(KEY_INPUT_P))
+	{
+		DebugRareCandy();
+		return;
+	}
+#endif
+
 	switch (mode_)
 	{
 	case Mode::MENU:			UpdateMenu();			break;
@@ -207,6 +248,10 @@ void PauseScene::Update(void)
 	case Mode::PARTY_SWAP:		UpdatePartySwap();		break;
 	case Mode::PARTY_HOLD:		UpdatePartyHold();		break;
 	case Mode::PARTY_HOLD_SELECT:	UpdatePartyHoldSelect();	break;
+	case Mode::PARTY_REMEMBER:	UpdatePartyRemember();	break;
+	case Mode::PARTY_FORGET:	UpdatePartyForget();	break;
+	case Mode::PARTY_FORGET_CONFIRM:	UpdatePartyForgetConfirm();	break;
+	case Mode::LEARN_REPLACE:	UpdateLearnReplace();	break;
 	case Mode::BAG:				UpdateBag();			break;
 	case Mode::BAG_TARGET:		UpdateBagTarget();		break;
 	case Mode::TRAINER:			UpdateTrainer();		break;
@@ -315,7 +360,7 @@ void PauseScene::UpdateMenu(void)
 		break;
 
 	case MENU_MAP:
-		SceneManager::GetInstance()->PushScene(std::make_shared<MapScene>());
+		SceneManager::GetInstance()->PushScene(std::make_shared<MapScene>(2));	// とんだら マップと メニューを 閉じる
 		break;
 
 	case MENU_TRAINER:
@@ -378,14 +423,14 @@ void PauseScene::UpdatePartyAction(void)
 
 	switch (actionCursor_)
 	{
-	case 0:		// つよさを みる
+	case ACTION_DETAIL:		// つよさを みる
 		detailMoveCursor_ = 0;
 		detailSwapFrom_ = -1;
 		detailPage_ = 0;
 		mode_ = Mode::PARTY_DETAIL;
 		break;
 
-	case 1:		// もちもの（道具を もたせる／とる）
+	case ACTION_HOLD:		// もちもの（道具を もたせる／とる）
 		if (items_ == nullptr || inventory_ == nullptr)
 		{
 			ShowMessage({ "いまは もちものを さわれません" }, Mode::PARTY_ACTION);
@@ -397,7 +442,7 @@ void PauseScene::UpdatePartyAction(void)
 		}
 		break;
 
-	case 2:		// なまえを かえる（ニックネーム）
+	case ACTION_RENAME:		// なまえを かえる（ニックネーム）
 	{
 		MonsterInstance* mon = party_->Get(partyCursor_);
 		if (mon != nullptr)
@@ -418,7 +463,7 @@ void PauseScene::UpdatePartyAction(void)
 		break;
 	}
 
-	case 3:		// ならびかえ
+	case ACTION_SWAP:		// ならびかえ
 		if (party_->GetCount() < 2)
 		{
 			ShowMessage({ "いれかえる あいてが いません" }, Mode::PARTY_ACTION);
@@ -429,6 +474,37 @@ void PauseScene::UpdatePartyAction(void)
 			mode_ = Mode::PARTY_SWAP;
 		}
 		break;
+
+	case ACTION_REMEMBER:	// わざを おもいだす
+	{
+		MonsterInstance* mon = party_->Get(partyCursor_);
+		RefreshRememberList();
+		if (mon == nullptr || rememberList_.empty())
+		{
+			ShowMessage({ (mon != nullptr ? mon->nickname : std::string("")) + "が おもいだせる わざは ありません" }, Mode::PARTY_ACTION);
+		}
+		else
+		{
+			rememberCursor_ = 0;
+			mode_ = Mode::PARTY_REMEMBER;
+		}
+		break;
+	}
+
+	case ACTION_FORGET:		// わざを わすれる
+	{
+		MonsterInstance* mon = party_->Get(partyCursor_);
+		if (mon == nullptr || MonsterGrowth::CountMoves(*mon) <= 1)
+		{
+			ShowMessage({ "わざが 1つしか ないので", "これ いじょう わすれさせられません" }, Mode::PARTY_ACTION);
+		}
+		else
+		{
+			forgetCursor_ = 0;
+			mode_ = Mode::PARTY_FORGET;
+		}
+		break;
+	}
 
 	default:	// もどる
 		mode_ = Mode::PARTY;
@@ -684,7 +760,16 @@ void PauseScene::UpdateMessage(void)
 {
 	if (IsDecide() || IsCancel())
 	{
-		mode_ = returnMode_;
+		// 次のページがあれば出す。なければ元の画面へ
+		if (!msgPages_.empty())
+		{
+			msg_ = msgPages_.front();
+			msgPages_.pop_front();
+		}
+		else
+		{
+			mode_ = returnMode_;
+		}
 	}
 }
 
@@ -710,9 +795,21 @@ void PauseScene::MoveCursor(int& cursor, int count)
 
 void PauseScene::ShowMessage(const std::vector<std::string>& lines, Mode returnMode)
 {
+	msgPages_.clear();
 	msg_ = lines;
 	returnMode_ = returnMode;
 	mode_ = Mode::MESSAGE;
+}
+
+void PauseScene::ShowMessages(const std::vector<std::vector<std::string>>& pages, Mode returnMode)
+{
+	if (pages.empty())
+	{
+		mode_ = returnMode;
+		return;
+	}
+	ShowMessage(pages.front(), returnMode);
+	msgPages_.assign(pages.begin() + 1, pages.end());
 }
 
 // ---------- てもちの「もちもの」 ----------
@@ -888,6 +985,512 @@ void PauseScene::DrawPartyHoldSelect(void)
 	DrawFormatString(SX(40), SY(430), GRAY, "Enter：もたせる　ESC：もどる");
 }
 
+// ---------- てもちの「わざを おもいだす」「わざを わすれる」 ----------
+
+void PauseScene::RefreshRememberList(void)
+{
+	rememberList_.clear();
+	const MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr || data_ == nullptr)
+	{
+		return;
+	}
+	for (const LearnEntry& e : MonsterGrowth::GetRememberableMoves(*data_, *mon))
+	{
+		RememberItem item;
+		item.moveId = e.moveId;
+		item.level = e.level;
+		rememberList_.push_back(item);
+	}
+	const int last = std::max(0, static_cast<int>(rememberList_.size()) - 1);
+	rememberCursor_ = std::min(rememberCursor_, last);
+}
+
+void PauseScene::UpdatePartyRemember(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::PARTY_ACTION;
+		return;
+	}
+
+	MoveCursor(rememberCursor_, static_cast<int>(rememberList_.size()));
+
+	if (!IsDecide() || rememberList_.empty())
+	{
+		return;
+	}
+
+	MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr)
+	{
+		mode_ = Mode::PARTY;
+		return;
+	}
+
+	const int moveId = rememberList_[rememberCursor_].moveId;
+	if (MonsterGrowth::LearnMove(*data_, *mon, moveId))
+	{
+		// 空きスロットがあったので そのまま おぼえた
+		RefreshRememberList();
+		ShowMessage({ mon->nickname + "は " + MoveName(data_, moveId) + "を おもいだした！" }, Mode::PARTY_REMEMBER);
+	}
+	else
+	{
+		// 技が いっぱい：忘れる技を えらばせる
+		learnQueue_.clear();
+		learnQueue_.push_back(moveId);
+		StartLearnReplace(Mode::PARTY_REMEMBER);
+	}
+}
+
+void PauseScene::UpdatePartyForget(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::PARTY_ACTION;
+		return;
+	}
+
+	const std::vector<int> slots = DetailMoveSlots();
+	MoveCursor(forgetCursor_, static_cast<int>(slots.size()));
+
+	if (!IsDecide() || slots.empty())
+	{
+		return;
+	}
+
+	if (slots.size() <= 1)
+	{
+		ShowMessage({ "わざが 1つしか ないので", "これ いじょう わすれさせられません" }, Mode::PARTY_FORGET);
+		return;
+	}
+	confirmCursor_ = 1;		// 誤操作を防ぐため「いいえ」から始める
+	mode_ = Mode::PARTY_FORGET_CONFIRM;
+}
+
+void PauseScene::UpdatePartyForgetConfirm(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::PARTY_FORGET;
+		return;
+	}
+
+	if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN))
+	{
+		confirmCursor_ = 1 - confirmCursor_;
+		SoundManager::GetInstance().PlaySe("cursor");
+	}
+
+	if (!IsDecide())
+	{
+		return;
+	}
+
+	if (confirmCursor_ != 0)
+	{
+		mode_ = Mode::PARTY_FORGET;		// いいえ
+		return;
+	}
+
+	MonsterInstance* mon = party_->Get(partyCursor_);
+	const std::vector<int> slots = DetailMoveSlots();
+	if (mon == nullptr || forgetCursor_ < 0 || forgetCursor_ >= static_cast<int>(slots.size()))
+	{
+		mode_ = Mode::PARTY_FORGET;
+		return;
+	}
+
+	const int slot = slots[forgetCursor_];
+	const std::string name = MoveName(data_, mon->moves[slot].moveId);
+	if (MonsterGrowth::ForgetMove(*mon, slot))
+	{
+		const int last = std::max(0, static_cast<int>(DetailMoveSlots().size()) - 1);
+		forgetCursor_ = std::min(forgetCursor_, last);
+		ShowMessage({ mon->nickname + "は " + name + "を", "きれいに わすれた！" }, Mode::PARTY_FORGET);
+	}
+	else
+	{
+		ShowMessage({ "わざが 1つしか ないので", "これ いじょう わすれさせられません" }, Mode::PARTY_FORGET);
+	}
+}
+
+void PauseScene::StartLearnReplace(Mode returnMode)
+{
+	learnReturnMode_ = returnMode;
+	learnCursor_ = 0;
+	mode_ = learnQueue_.empty() ? returnMode : Mode::LEARN_REPLACE;
+}
+
+void PauseScene::UpdateLearnReplace(void)
+{
+	MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr || learnQueue_.empty())
+	{
+		learnQueue_.clear();
+		mode_ = learnReturnMode_;
+		return;
+	}
+
+	MoveCursor(learnCursor_, LEARN_GIVE_UP + 1);	// 0～3：忘れる技　4：あきらめる
+
+	// ESC は「あきらめる」にカーソルを移すだけ（うっかり あきらめないように）
+	if (IsCancel())
+	{
+		learnCursor_ = LEARN_GIVE_UP;
+		return;
+	}
+	if (!IsDecide())
+	{
+		return;
+	}
+
+	const int newMoveId = learnQueue_.front();
+	learnQueue_.pop_front();
+	const std::string newName = MoveName(data_, newMoveId);
+
+	std::vector<std::string> lines;
+	if (learnCursor_ < LEARN_GIVE_UP)
+	{
+		const int oldMoveId = mon->moves[learnCursor_].moveId;
+		const bool hadMove = (oldMoveId != MonsterParty::MOVE_NONE);
+		const std::string oldName = MoveName(data_, oldMoveId);
+		if (MonsterGrowth::ReplaceMove(*data_, *mon, learnCursor_, newMoveId))
+		{
+			if (hadMove)
+			{
+				lines = { mon->nickname + "は " + oldName + "を わすれて", newName + "を おぼえた！" };
+			}
+			else
+			{
+				lines = { mon->nickname + "は " + newName + "を おぼえた！" };
+			}
+		}
+		else
+		{
+			lines = { mon->nickname + "は " + newName + "を おぼえなかった。" };
+		}
+	}
+	else
+	{
+		lines = { mon->nickname + "は " + newName + "を", "おぼえるのを あきらめた。" };
+	}
+
+	// 思い出す画面に もどるなら、一覧を 作り直しておく（忘れた技が 一覧に もどる）
+	if (learnReturnMode_ == Mode::PARTY_REMEMBER)
+	{
+		RefreshRememberList();
+	}
+
+	learnCursor_ = 0;
+	ShowMessage(lines, learnQueue_.empty() ? learnReturnMode_ : Mode::LEARN_REPLACE);
+}
+
+#ifdef _DEBUG
+void PauseScene::DebugRareCandy(void)
+{
+	MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr || data_ == nullptr)
+	{
+		return;
+	}
+
+	const Mode back = mode_;
+	const std::string nick = mon->nickname;
+	std::vector<std::vector<std::string>> pages;
+
+	if (mon->level >= MonsterParty::LEVEL_MAX)
+	{
+		ShowMessage({ "[DEBUG] ふしぎなアメを つかった！", nick + "の レベルは もう あがらない！" }, back);
+		return;
+	}
+
+	const GrowthResult r = MonsterGrowth::LevelUpOnce(*data_, *mon);
+	if (r.newLevel <= r.oldLevel)
+	{
+		ShowMessage({ "[DEBUG] ふしぎなアメを つかった！", "しかし なにも おこらなかった！" }, back);
+		return;
+	}
+
+	SoundManager::GetInstance().PlaySe("levelup");
+	pages.push_back({ "[DEBUG] ふしぎなアメを つかった！", nick + "は レベル" + std::to_string(r.newLevel) + "に あがった！" });
+	for (int id : r.learnedMoves)
+	{
+		pages.push_back({ nick + "は " + MoveName(data_, id) + "を おぼえた！" });
+	}
+	std::vector<int> pending = r.pendingMoves;
+
+	// レベル進化（アイテム進化は ここでは あつかわない）
+	const MonsterMasterData* master = data_->GetMonster(mon->monsterId);
+	const Evolution* evo = nullptr;
+	if (master != nullptr)
+	{
+		for (const Evolution& e : master->evolutions)
+		{
+			if (e.itemId == 0 && e.level > 0 && e.level <= mon->level && data_->GetMonster(e.toId) != nullptr)
+			{
+				evo = &e;
+				break;
+			}
+		}
+	}
+	if (evo != nullptr)
+	{
+		const int toId = evo->toId;
+		if (MonsterGrowth::Evolve(*data_, *mon, toId))
+		{
+			SoundManager::GetInstance().PlaySe("levelup");
+			pages.push_back({ "おや…？ " + nick + "の ようすが…！", "おめでとう！ " + nick + "は " + data_->GetMonster(toId)->name + "に しんかした！" });
+
+			// 進化後の種族が このレベルで 覚える技
+			const GrowthResult evoMoves = MonsterGrowth::LearnMovesAtLevel(*data_, *mon, mon->level);
+			for (int id : evoMoves.learnedMoves)
+			{
+				pages.push_back({ mon->nickname + "は " + MoveName(data_, id) + "を おぼえた！" });
+			}
+			for (int id : evoMoves.pendingMoves)
+			{
+				if (std::find(pending.begin(), pending.end(), id) == pending.end())
+				{
+					pending.push_back(id);
+				}
+			}
+		}
+	}
+
+	// 技が いっぱいで 覚えられなかった技は、メッセージのあとに 忘れる技を えらばせる
+	detailMoveCursor_ = 0;
+	detailSwapFrom_ = -1;
+	learnQueue_.assign(pending.begin(), pending.end());
+	if (learnQueue_.empty())
+	{
+		ShowMessages(pages, back);
+	}
+	else
+	{
+		learnReturnMode_ = back;
+		learnCursor_ = 0;
+		ShowMessages(pages, Mode::LEARN_REPLACE);
+	}
+}
+#endif
+
+void PauseScene::DrawPartyRemember(void)
+{
+	DrawWindow(SX(20), SY(20), SX(620), SY(460));
+
+	const MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr)
+	{
+		return;
+	}
+	DrawFormatString(SX(36), SY(30), BLACK, "%sに どの わざを おもいださせますか？", mon->nickname.c_str());
+	DrawLine(SX(36), SY(54), SX(604), SY(54), GRAY);
+
+	const int total = static_cast<int>(rememberList_.size());
+	if (total == 0)
+	{
+		DrawFormatString(SX(60), SY(80), GRAY, "おもいだせる わざは ありません");
+	}
+
+	// 左：一覧（スクロール）
+	int top = rememberCursor_ - MOVE_LIST_VISIBLE / 2;
+	top = std::max(0, std::min(top, total - MOVE_LIST_VISIBLE));
+	for (int row = 0; row < MOVE_LIST_VISIBLE && top + row < total; row++)
+	{
+		const int index = top + row;
+		const RememberItem& item = rememberList_[index];
+		const MoveData* move = data_->GetMove(item.moveId);
+		if (move == nullptr)
+		{
+			continue;
+		}
+		const int y = SY(66 + row * 32);
+		if (index == rememberCursor_)
+		{
+			DrawFormatString(SX(40), y, ORANGE, ">");
+		}
+		DrawFormatString(SX(60), y, GRAY, "Lv%d", item.level);
+		DrawFormatString(SX(120), y, BLACK, "%s", move->name.c_str());
+		DrawFormatString(SX(240), y, BLACK, "PP %d", move->pp);
+	}
+	if (top > 0)
+	{
+		DrawFormatString(SX(290), SY(60), GRAY, "▲");
+	}
+	if (top + MOVE_LIST_VISIBLE < total)
+	{
+		DrawFormatString(SX(290), SY(66 + MOVE_LIST_VISIBLE * 32 - 20), GRAY, "▼");
+	}
+
+	DrawLine(SX(310), SY(62), SX(310), SY(418), GRAY);
+
+	// 右上：えらんでいる わざの くわしい情報
+	if (total > 0)
+	{
+		const MoveData* sel = data_->GetMove(rememberList_[rememberCursor_].moveId);
+		if (sel != nullptr)
+		{
+			DrawMoveInfo(*sel, SX(326), SY(66), SX(280));
+		}
+	}
+
+	// 右下：いま おぼえている わざ
+	DrawFormatString(SX(326), SY(230), GRAY, "いま おぼえている わざ");
+	int row = 0;
+	for (const MoveSlot& slot : mon->moves)
+	{
+		const int y = SY(256 + row * 28);
+		const MoveData* move = (slot.moveId != MonsterParty::MOVE_NONE) ? data_->GetMove(slot.moveId) : nullptr;
+		if (move != nullptr)
+		{
+			DrawFormatString(SX(340), y, BLACK, "%s", move->name.c_str());
+			DrawFormatString(SX(480), y, BLACK, "PP %d / %d", slot.currentPp, move->pp);
+		}
+		else
+		{
+			DrawFormatString(SX(340), y, GRAY, "－");
+		}
+		row++;
+	}
+
+	DrawFormatString(SX(40), SY(430), GRAY, "↑↓：えらぶ　Enter：おもいだす　ESC：もどる");
+}
+
+void PauseScene::DrawPartyForget(void)
+{
+	DrawWindow(SX(20), SY(20), SX(620), SY(460));
+
+	const MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr)
+	{
+		return;
+	}
+	DrawFormatString(SX(36), SY(30), BLACK, "%sに どの わざを わすれさせますか？", mon->nickname.c_str());
+	DrawLine(SX(36), SY(54), SX(604), SY(54), GRAY);
+
+	const std::vector<int> slots = DetailMoveSlots();
+	const MoveData* selected = nullptr;
+	for (int row = 0; row < static_cast<int>(slots.size()); row++)
+	{
+		const MoveSlot& slot = mon->moves[slots[row]];
+		const MoveData* move = data_->GetMove(slot.moveId);
+		if (move == nullptr)
+		{
+			continue;
+		}
+		const int y = SY(70 + row * 36);
+		if (row == forgetCursor_)
+		{
+			DrawFormatString(SX(40), y, ORANGE, ">");
+			selected = move;
+		}
+		DrawFormatString(SX(60), y, BLACK, "%s", move->name.c_str());
+		DrawFormatString(SX(200), y, BLACK, "PP %d / %d", slot.currentPp, move->pp);
+	}
+
+	DrawLine(SX(310), SY(62), SX(310), SY(418), GRAY);
+	if (selected != nullptr)
+	{
+		DrawMoveInfo(*selected, SX(326), SY(70), SX(280));
+	}
+
+	DrawFormatString(SX(40), SY(400), GRAY, "わすれた わざは「わざを おもいだす」で もどせます");
+	DrawFormatString(SX(40), SY(430), GRAY, "↑↓：えらぶ　Enter：わすれる　ESC：もどる");
+}
+
+void PauseScene::DrawPartyForgetConfirm(void)
+{
+	const MonsterInstance* mon = party_->Get(partyCursor_);
+	const std::vector<int> slots = DetailMoveSlots();
+	if (mon == nullptr || forgetCursor_ < 0 || forgetCursor_ >= static_cast<int>(slots.size()))
+	{
+		return;
+	}
+	const std::string name = MoveName(data_, mon->moves[slots[forgetCursor_]].moveId);
+
+	DrawWindow(SX(100), SY(190), SX(540), SY(320));
+	DrawFormatString(SX(124), SY(206), BLACK, "%sの %sを", mon->nickname.c_str(), name.c_str());
+	DrawFormatString(SX(124), SY(234), BLACK, "わすれさせますか？");
+
+	const char* labels[2] = { "はい", "いいえ" };
+	for (int i = 0; i < 2; i++)
+	{
+		const int x = SX(180 + i * 160);
+		if (i == confirmCursor_)
+		{
+			DrawFormatString(x - SX(22), SY(280), ORANGE, ">");
+		}
+		DrawFormatString(x, SY(280), BLACK, "%s", labels[i]);
+	}
+}
+
+void PauseScene::DrawLearnReplace(void)
+{
+	DrawWindow(SX(20), SY(20), SX(620), SY(460));
+
+	const MonsterInstance* mon = party_->Get(partyCursor_);
+	if (mon == nullptr || learnQueue_.empty())
+	{
+		return;
+	}
+	const MoveData* newMove = data_->GetMove(learnQueue_.front());
+
+	DrawFormatString(SX(36), SY(30), BLACK, "%sは %sを おぼえたい！", mon->nickname.c_str(),
+		newMove != nullptr ? newMove->name.c_str() : "？");
+	DrawFormatString(SX(36), SY(54), BLACK, "でも わざが いっぱいです。どの わざを わすれますか？");
+	DrawLine(SX(36), SY(78), SX(604), SY(78), GRAY);
+
+	// 左：いまの わざ ＋ あきらめる
+	const MoveData* selected = nullptr;
+	for (int i = 0; i < LEARN_GIVE_UP; i++)
+	{
+		const MoveSlot& slot = mon->moves[i];
+		const MoveData* move = (slot.moveId != MonsterParty::MOVE_NONE) ? data_->GetMove(slot.moveId) : nullptr;
+		const int y = SY(96 + i * 36);
+		if (i == learnCursor_)
+		{
+			DrawFormatString(SX(40), y, ORANGE, ">");
+			selected = move;
+		}
+		if (move != nullptr)
+		{
+			DrawFormatString(SX(60), y, BLACK, "%s", move->name.c_str());
+			DrawFormatString(SX(200), y, BLACK, "PP %d / %d", slot.currentPp, move->pp);
+		}
+		else
+		{
+			DrawFormatString(SX(60), y, GRAY, "－");
+		}
+	}
+	{
+		const int y = SY(96 + LEARN_GIVE_UP * 36 + 10);
+		if (learnCursor_ == LEARN_GIVE_UP)
+		{
+			DrawFormatString(SX(40), y, ORANGE, ">");
+		}
+		DrawFormatString(SX(60), y, BLACK, "おぼえるのを あきらめる");
+	}
+
+	DrawLine(SX(310), SY(86), SX(310), SY(418), GRAY);
+
+	// 右上：あたらしい わざ　右下：えらんでいる わざ（くらべられるように）
+	DrawFormatString(SX(326), SY(90), ORANGE, "あたらしい わざ：%s", newMove != nullptr ? newMove->name.c_str() : "？");
+	if (newMove != nullptr)
+	{
+		DrawMoveInfo(*newMove, SX(326), SY(114), SX(280));
+	}
+	if (selected != nullptr)
+	{
+		DrawLine(SX(320), SY(252), SX(604), SY(252), GRAY);
+		DrawFormatString(SX(326), SY(262), BLUE, "わすれる わざ：%s", selected->name.c_str());
+		DrawMoveInfo(*selected, SX(326), SY(286), SX(280));
+	}
+
+	DrawFormatString(SX(40), SY(430), GRAY, "↑↓：えらぶ　Enter：けってい　ESC：あきらめるへ");
+}
+
 void PauseScene::RefreshBagList(void)
 {
 	bagList_.clear();
@@ -963,6 +1566,19 @@ void PauseScene::DrawScreen(Mode mode)
 		break;
 	case Mode::PARTY_HOLD_SELECT:
 		DrawPartyHoldSelect();
+		break;
+	case Mode::PARTY_REMEMBER:
+		DrawPartyRemember();
+		break;
+	case Mode::PARTY_FORGET:
+		DrawPartyForget();
+		break;
+	case Mode::PARTY_FORGET_CONFIRM:
+		DrawPartyForget();
+		DrawPartyForgetConfirm();
+		break;
+	case Mode::LEARN_REPLACE:
+		DrawLearnReplace();
 		break;
 	case Mode::BAG:
 		DrawBag();
@@ -1106,6 +1722,12 @@ void PauseScene::DrawPartyList(int cursor, int markIndex, const char* title)
 {
 	DrawWindow(SX(20), SY(20), SX(620), SY(460));
 	DrawFormatString(SX(36), SY(30), BLACK, "%s", title);
+#ifdef _DEBUG
+	if (mode_ == Mode::PARTY || mode_ == Mode::PARTY_ACTION)
+	{
+		DrawFormatString(SX(400), SY(30), GRAY, "[DEBUG] P：ふしぎなアメ");
+	}
+#endif
 
 	const int count = party_->GetCount();
 	for (int i = 0; i < count; i++)

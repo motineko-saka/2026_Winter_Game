@@ -192,6 +192,164 @@ bool MonsterGrowth::ReplaceMove(const MonsterData& data, MonsterInstance& monste
 	return true;
 }
 
+GrowthResult MonsterGrowth::LevelUpOnce(const MonsterData& data, MonsterInstance& monster)
+{
+	// 次のレベルまでの残りを足せば、ちょうど1つ上がる
+	const int need = GetExpToNextLevel(data, monster);
+	return GainExp(data, monster, std::max(1, need));
+}
+
+GrowthResult MonsterGrowth::LearnMovesAtLevel(const MonsterData& data, MonsterInstance& monster, int level)
+{
+	GrowthResult result;
+	result.oldLevel = monster.level;
+	result.newLevel = monster.level;
+
+	const MonsterMasterData* master = data.GetMonster(monster.monsterId);
+	if (master == nullptr)
+	{
+		return result;
+	}
+
+	for (const auto& entry : master->learnset)
+	{
+		if (entry.level != level || data.GetMove(entry.moveId) == nullptr)
+		{
+			continue;
+		}
+		if (KnowsMove(monster, entry.moveId)
+			|| Contains(result.learnedMoves, entry.moveId)
+			|| Contains(result.pendingMoves, entry.moveId))
+		{
+			continue;
+		}
+
+		const int slot = FindEmptySlot(monster);
+		if (slot >= 0)
+		{
+			SetMove(data, monster.moves[slot], entry.moveId);
+			result.learnedMoves.push_back(entry.moveId);
+		}
+		else
+		{
+			result.pendingMoves.push_back(entry.moveId);
+		}
+	}
+	return result;
+}
+
+std::vector<LearnEntry> MonsterGrowth::GetRememberableMoves(const MonsterData& data, const MonsterInstance& monster)
+{
+	// 今の種族と、さかのぼった進化前の種族を集める
+	std::vector<int> species;
+	species.push_back(monster.monsterId);
+	const std::vector<int> allIds = data.GetMonsterIds();
+	for (size_t i = 0; i < species.size(); i++)	// 見つけた種族の、さらに進化前も探す
+	{
+		for (int id : allIds)
+		{
+			const MonsterMasterData* m = data.GetMonster(id);
+			if (m == nullptr || Contains(species, id))
+			{
+				continue;
+			}
+			for (const auto& evo : m->evolutions)
+			{
+				if (evo.toId == species[i])
+				{
+					species.push_back(id);
+					break;
+				}
+			}
+		}
+	}
+
+	std::vector<LearnEntry> list;
+	for (int id : species)
+	{
+		const MonsterMasterData* master = data.GetMonster(id);
+		if (master == nullptr)
+		{
+			continue;
+		}
+		for (const auto& entry : master->learnset)
+		{
+			if (entry.level > monster.level
+				|| entry.moveId == MonsterParty::MOVE_NONE
+				|| data.GetMove(entry.moveId) == nullptr
+				|| KnowsMove(monster, entry.moveId))
+			{
+				continue;
+			}
+
+			// 同じ技がいくつもあれば、いちばん低い習得レベルで1つだけ
+			auto it = std::find_if(list.begin(), list.end(),
+				[&entry](const LearnEntry& e) { return e.moveId == entry.moveId; });
+			if (it == list.end())
+			{
+				list.push_back(entry);
+			}
+			else if (entry.level < it->level)
+			{
+				it->level = entry.level;
+			}
+		}
+	}
+
+	std::stable_sort(list.begin(), list.end(),
+		[](const LearnEntry& a, const LearnEntry& b) { return a.level < b.level; });
+	return list;
+}
+
+bool MonsterGrowth::LearnMove(const MonsterData& data, MonsterInstance& monster, int moveId)
+{
+	if (moveId == MonsterParty::MOVE_NONE || data.GetMove(moveId) == nullptr || KnowsMove(monster, moveId))
+	{
+		return false;
+	}
+	const int slot = FindEmptySlot(monster);
+	if (slot < 0)
+	{
+		return false;
+	}
+	SetMove(data, monster.moves[slot], moveId);
+	return true;
+}
+
+bool MonsterGrowth::ForgetMove(MonsterInstance& monster, int slotIndex)
+{
+	if (slotIndex < 0 || slotIndex >= static_cast<int>(monster.moves.size()))
+	{
+		return false;
+	}
+	if (monster.moves[slotIndex].moveId == MonsterParty::MOVE_NONE || CountMoves(monster) <= 1)
+	{
+		return false;	// 技が1つもないと戦えなくなるので、最後の1つは忘れさせない
+	}
+
+	// 後ろの技を1つずつ前に詰め、最後を空きにする
+	for (size_t i = static_cast<size_t>(slotIndex); i + 1 < monster.moves.size(); i++)
+	{
+		monster.moves[i] = monster.moves[i + 1];
+	}
+	monster.moves.back().moveId = MonsterParty::MOVE_NONE;
+	monster.moves.back().currentPp = 0;
+	return true;
+}
+
+int MonsterGrowth::CountMoves(const MonsterInstance& monster)
+{
+	int count = 0;
+	for (const auto& slot : monster.moves)
+	{
+		if (slot.moveId != MonsterParty::MOVE_NONE)
+		{
+			count++;
+		}
+	}
+	return count;
+}
+
 const Evolution* MonsterGrowth::FindEvolution(const MonsterData& data, const MonsterInstance& monster, int itemId)
 {
 	const MonsterMasterData* master = data.GetMonster(monster.monsterId);

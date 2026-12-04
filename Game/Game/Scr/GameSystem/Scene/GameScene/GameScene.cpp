@@ -20,6 +20,7 @@
 #include "../../Object/Player/Player.h"
 #include "../../../AppSystem/Camera/Camera2D.h"
 #include "../BattleTransition/BattleTransitionScene.h"
+#include "../../../Common/DebugView.h"
 #include "../../Object/Stage/StageManager.h"
 
 namespace
@@ -372,6 +373,12 @@ void GameScene::Init(void)
 
 	player_->Init();
 
+	// マップ画面（そらをとぶ）と つなぐ
+	MapScene::SetGameHooks(
+		[this](int placeStageId) { return flags_.IsOn("visited_" + std::to_string(placeStageId)); },
+		[this](int stageId, int tileX, int tileY) { FlyTo(stageId, tileX, tileY); },
+		[]() { return StageManager::GetInstance()->GetCurrentStageId(); });
+
 	monsterData_.Init();
 	monsterParty_.Init();
 
@@ -559,11 +566,21 @@ void GameScene::Update(void)
 
 	player_->Update();
 
+	// 足もとを 知らせる（草むらに ふみこんだら ガサガサ ゆれる）
+	StageManager::GetInstance()->NotifyStep(static_cast<float>(player_->GetWorldPosX()), static_cast<float>(player_->GetWorldPosY() + 12));
+
 	// ステージが切り替わったら、トレーナーが立っているマスを通行不可にし直す
 	if (StageManager::GetInstance()->GetCurrentStageId() != lastStageId_)
 	{
 		lastStageId_ = StageManager::GetInstance()->GetCurrentStageId();
 		RebuildTrainerBlocks();
+
+		// 行ったことの ある 場所を おぼえる（マップ画面で 明るく なり、そらをとぶで 行ける。建物の 中は その 町）
+		const int place = MapScene::PlaceOf(lastStageId_);
+		if (place >= 0)
+		{
+			flags_.On("visited_" + std::to_string(place));
+		}
 
 		// 地名を出す（StageList.csv の9列目）。同じ名前のマップどうしの移動では出さない
 		// 地名が空のマップ（家の中など）では何も出さず、前の地名を覚えたままにする
@@ -631,17 +648,27 @@ void GameScene::Draw(void)
 	DrawEvents();
 	player_->Draw();
 
+	// 鳥居の 上の 横木など、くぐる ものは キャラより 上に 描く（TileAnim.csv の OVER）
+	StageManager::GetInstance()->DrawOver();
+
 #ifdef _DEBUG
-	// デバッグ表示：今いるマスのチップ番号と、足元が通行不可かどうか
+	// デバッグ表示：今いるマスのチップ番号と、足元が通行不可かどうか（F3 で 出す／消す）
+	if (DebugView::IsVisible())
 	{
 		StageManager* sm = StageManager::GetInstance();
 		int tx, ty, ground, object;
 		sm->GetChipNos(player_->GetWorldPosX(), player_->GetWorldPosY(), tx, ty, ground, object);
 		DrawFormatString(0, 60, 0xffff00, "Stage=%d Tile=(%d,%d) ground=%d object=%d",
 			sm->GetCurrentStageId(), tx, ty, ground, object);
-		// 16.0f は Player.cpp の FOOT_OFFSET_Y と同じ値
-		DrawFormatString(0, 80, 0xffff00, "FootBlocked=%d",
-			sm->IsBlocked(player_->GetWorldPosX(), player_->GetWorldPosY() + 16.0f) ? 1 : 0);
+		// 足もとの 当たり判定の 四角（数値は Player.cpp の HIT_HALF_W・HIT_TOP・HIT_BOTTOM と おなじ）
+		const float px = static_cast<float>(player_->GetWorldPosX());
+		const float py = static_cast<float>(player_->GetWorldPosY());
+		const bool blocked = sm->IsAreaBlocked(px - 12.0f, py + 0.0f, px + 12.0f, py + 15.0f);
+		DrawFormatString(0, 80, 0xffff00, "HitBlocked=%d", blocked ? 1 : 0);
+		Camera2D* cam = Camera2D::GetInstance();
+		DrawBox(cam->WorldToScreenX(static_cast<int>(px - 12.0f)), cam->WorldToScreenY(static_cast<int>(py + 0.0f)),
+			cam->WorldToScreenX(static_cast<int>(px + 12.0f)), cam->WorldToScreenY(static_cast<int>(py + 15.0f)),
+			blocked ? 0xff0000 : 0x00ffff, FALSE);
 	}
 #endif
 
@@ -664,6 +691,8 @@ void GameScene::Draw(void)
 
 void GameScene::Release(void)
 {
+	MapScene::ClearGameHooks();
+
 	player_->Release();
 	delete player_;
 
@@ -771,8 +800,8 @@ void GameScene::PlaceAtNewGameStart(void)
 {
 	StageManager* sm = StageManager::GetInstance();
 	sm->ChangeStage(NEW_GAME_STAGE_ID);
-	player_->SetWorldPos(static_cast<float>(NEW_GAME_TILE_X * sm->GetChipSizeX()),
-		static_cast<float>(NEW_GAME_TILE_Y * sm->GetChipSizeY()));
+	player_->SetWorldPos(static_cast<float>(NEW_GAME_TILE_X * sm->GetChipSizeX() + sm->GetChipSizeX() / 2),
+		static_cast<float>(NEW_GAME_TILE_Y * sm->GetChipSizeY() + sm->GetChipSizeY() / 2));	// マスの まんなか
 	prevFramePosX_ = static_cast<float>(player_->GetWorldPosX());
 	prevFramePosY_ = static_cast<float>(player_->GetWorldPosY());
 	hasStepBack_ = false;
@@ -967,8 +996,8 @@ void GameScene::RecoverFromDefeat(void)
 		// まだ一度も回復していなければ、自分の家（おかあさんの前）に戻る
 		StageManager* sm = StageManager::GetInstance();
 		sm->ChangeStage(HOME_STAGE_ID);
-		player_->SetWorldPos(static_cast<float>(HOME_TILE_X * sm->GetChipSizeX()),
-			static_cast<float>(HOME_TILE_Y * sm->GetChipSizeY()));
+		player_->SetWorldPos(static_cast<float>(HOME_TILE_X * sm->GetChipSizeX() + sm->GetChipSizeX() / 2),
+			static_cast<float>(HOME_TILE_Y * sm->GetChipSizeY() + sm->GetChipSizeY() / 2));	// マスの まんなか
 	}
 	lastStageId_ = -1;		// 通行不可マスやイベントの判定をやり直す
 	autoFired_.clear();
@@ -1591,7 +1620,7 @@ void GameScene::DrawEvents(void)
 		}
 
 		const int x = Camera2D::GetInstance()->WorldToScreenX(e.tileX * csx);
-		const int y = Camera2D::GetInstance()->WorldToScreenY(e.tileY * csy);
+		const int y = Camera2D::GetInstance()->WorldToScreenY(e.tileY * csy + e.imageOffsetY);	// Event.csv の 上下ずらし
 		DrawTrainerImage(img, x, y, csx, csy, false);
 	}
 }
@@ -1680,4 +1709,16 @@ void GameScene::FinishTrainerEvent(void)
 	eventWalked_ = 0;
 
 	StartTrainerBattle(eventSpawn_);
+}
+
+// そらをとぶ（マップ画面から）。ステージを かえて、その マスの まんなかに 立つ
+void GameScene::FlyTo(int stageId, int tileX, int tileY)
+{
+	StageManager* sm = StageManager::GetInstance();
+	sm->ChangeStage(stageId);
+	const float x = static_cast<float>(tileX * sm->GetChipSizeX() + sm->GetChipSizeX() / 2);
+	const float y = static_cast<float>(tileY * sm->GetChipSizeY() + sm->GetChipSizeY() / 2);
+	player_->SetWorldPos(x, y);
+	Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
+	// lastStageId_ は そのまま にして、次の Update で 地名・トレーナー・イベントを やりなおす
 }

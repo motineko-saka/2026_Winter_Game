@@ -51,6 +51,9 @@ public:
 	// このスロットのセーブデータから始める（PushScene / ChangeScene の前に呼ぶ。呼ばなければ「はじめから」）
 	void SetLoadSlot(int slot) { loadSlot_ = slot; }
 
+	// そらをとぶ：ステージを かえて、その マスに 立つ（マップ画面から 呼ばれる）
+	void FlyTo(int stageId, int tileX, int tileY);
+
 private:
 
 	// ---------- トレーナー ----------

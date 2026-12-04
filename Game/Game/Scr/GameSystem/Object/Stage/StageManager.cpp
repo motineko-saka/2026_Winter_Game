@@ -5,10 +5,115 @@
 #include <vector>
 #include <stdexcept>
 #include "StageManager.h"
+#include <algorithm>
 #include "../../../Utility/Utility.h"
 #include "../../../AppSystem/Camera/Camera2D.h"
 
 StageManager* StageManager::instance_ = nullptr;
+
+namespace
+{
+	// ---------- 道のオートタイル ----------
+	// マップには これまでどおり 道のチップ（下の SAND_GRASS / SAND_CONCRETE）を ぬっておけば、
+	// 読み込んだときに まわりの マスを見て、つながった形のチップ（47まい）に 自動で 置きかえる。
+	// 47まいの チップは mapchip1.png の 200～246（草のふち）と 250～296（コンクリートのふち）。
+
+	// 草のふちの 道（この番号の どれを ぬっても 同じ あつかい）
+	const int SAND_GRASS[] = { 0, 1, 2, 10, 11, 12, 20, 21, 22 };
+	// コンクリートのふちの 道
+	const int SAND_CONCRETE[] = { 3, 4, 5, 13, 14, 15, 23, 24, 25 };
+	// 道と つながる（あいだに ふちを 描かない）チップ：水・浜
+	const int CONNECT_CHIPS[] = { 6, 7, 8, 16, 17, 18, 27, 28 };
+
+	const int AUTO_TILE_GRASS_BASE = 200;		// 草のふちの 47まいの 先頭の番号
+	const int AUTO_TILE_CONCRETE_BASE = 250;	// コンクリートのふちの 47まいの 先頭の番号
+	const int AUTO_TILE_COUNT = 47;
+
+	// ---------- 街の外壁 ----------
+	// 300～346 の どれを ぬっても、まわりの 壁に あわせた 形（町がわに 正面が 見える）に 置きかえる
+	const int WALL_BASE = 300;
+
+	// ---------- 橋 ----------
+	// 東西に わたる 橋：350～353（350 てすり両方 / 351 北だけ / 352 南だけ / 353 なし）
+	// 南北に わたる 橋：354～357（354 てすり両方 / 355 西だけ / 356 東だけ / 357 なし）
+	// どれを ぬっても、となりが 同じ 向きの 橋でない がわに てすりが つく
+	const int BRIDGE_H_BASE = 350;
+	const int BRIDGE_V_BASE = 354;
+	const int BRIDGE_VARIANTS = 4;
+
+	// となりの マスの ビット（そのマスが 道と つながるなら 1）
+	enum : int
+	{
+		DIR_N = 1, DIR_E = 2, DIR_S = 4, DIR_W = 8,
+		DIR_NE = 16, DIR_SE = 32, DIR_SW = 64, DIR_NW = 128,
+	};
+
+	template <size_t N>
+	bool Contains(const int (&list)[N], int chip)
+	{
+		return std::find(std::begin(list), std::end(list), chip) != std::end(list);
+	}
+
+	bool IsSandGrass(int chip) { return Contains(SAND_GRASS, chip); }
+	bool IsSandConcrete(int chip) { return Contains(SAND_CONCRETE, chip); }
+	bool IsWall(int chip) { return chip >= WALL_BASE && chip < WALL_BASE + AUTO_TILE_COUNT; }
+	bool IsBridgeH(int chip) { return chip >= BRIDGE_H_BASE && chip < BRIDGE_H_BASE + BRIDGE_VARIANTS; }
+	bool IsBridgeV(int chip) { return chip >= BRIDGE_V_BASE && chip < BRIDGE_V_BASE + BRIDGE_VARIANTS; }
+	bool ConnectsToRoad(int chip)
+	{
+		return IsSandGrass(chip) || IsSandConcrete(chip) || Contains(CONNECT_CHIPS, chip) || IsBridgeH(chip) || IsBridgeV(chip);
+	}
+
+	// 橋の てすり：side1（北か西）・side2（南か東）に てすりが あるか → 4まいの 何番目か
+	int BridgeVariant(bool side1, bool side2)
+	{
+		if (side1 && side2) return 0;
+		if (side1) return 1;
+		if (side2) return 2;
+		return 3;
+	}
+
+	// ななめの マスは、となりの 2マスが どちらも つながっているときだけ 形に えいきょうする
+	int ReduceMask(int m)
+	{
+		if (!((m & DIR_N) && (m & DIR_E))) m &= ~DIR_NE;
+		if (!((m & DIR_S) && (m & DIR_E))) m &= ~DIR_SE;
+		if (!((m & DIR_S) && (m & DIR_W))) m &= ~DIR_SW;
+		if (!((m & DIR_N) && (m & DIR_W))) m &= ~DIR_NW;
+		return m;
+	}
+
+	// fromMs から 今までに 何フレーム（60 で 1秒）たったか
+	//   GetNowCount は PC を 起動してからの ミリ秒なので、そのまま 60 を かけると int を こえる。
+	//   unsigned で 引き算して（一周しても 正しい 差になる）、long long で 計算する
+	long long ElapsedFrames(int fromMs)
+	{
+		const unsigned int diff = static_cast<unsigned int>(GetNowCount()) - static_cast<unsigned int>(fromMs);
+		return static_cast<long long>(diff) * 60 / 1000;
+	}
+
+	// ビットの くみあわせ → 47まいの 何番目か（チップ画像を作った ツールと 同じ ならび：小さい順）
+	int AutoTileIndex(int mask)
+	{
+		static std::vector<int> table;
+		if (table.empty())
+		{
+			std::vector<int> masks;
+			for (int m = 0; m < 256; m++)
+			{
+				masks.push_back(ReduceMask(m));
+			}
+			std::sort(masks.begin(), masks.end());
+			masks.erase(std::unique(masks.begin(), masks.end()), masks.end());
+			table.assign(256, 0);
+			for (int i = 0; i < static_cast<int>(masks.size()); i++)
+			{
+				table[masks[i]] = i;
+			}
+		}
+		return table[ReduceMask(mask) & 0xFF];
+	}
+}
 
 StageManager::StageManager()
 {
@@ -35,6 +140,9 @@ void StageManager::Init()
 
 	// 通行不可チップを読み込む
 	LoadBlockData("Data/Map/Mapcsv/BlockList.csv");
+
+	// 動くチップ（草むら・海）を読み込む（ファイルが なければ 動かないだけ）
+	LoadTileAnim("Data/Map/Mapcsv/TileAnim.csv");
 
 	ChangeStage(0);
 }
@@ -68,17 +176,22 @@ void StageManager::Draw()
 			int px = x * currentChipSizeX;
 			int py = y * currentChipSizeY;
 
-			// まず「背景（地面）」レイヤーを描画
-			if (index < currentMap.groundTiles.size())
+			// まず「背景（地面）」レイヤーを描画（道は オートタイルで 置きかえた 番号）
+			const std::vector<int>& ground = (drawGroundTiles_.size() == currentMap.groundTiles.size())
+				? drawGroundTiles_ : currentMap.groundTiles;
+			if (index < ground.size())
 			{
-				int chipNo = currentMap.groundTiles[index];
+				int chipNo = ground[index];
 				if (chipNo >= 0 && chipNo < mapChipHandle_.size())
 				{
-					if (mapChipHandle_[chipNo] != -1) {
+					// 動くチップは CSV の 番号で さがす（道の オートタイルは 動かない）
+					const int handle = (chipNo == currentMap.groundTiles[index])
+						? GetTileHandle(chipNo, x, y, true) : mapChipHandle_[chipNo];
+					if (handle != -1) {
 						DrawGraph(
 							Camera2D::GetInstance()->WorldToScreenX(px),
 							Camera2D::GetInstance()->WorldToScreenY(py),
-							mapChipHandle_[chipNo],
+							handle,
 							true);
 					}
 				}
@@ -88,13 +201,14 @@ void StageManager::Draw()
 			if (index < currentMap.objectTiles.size())
 			{
 				int objChipNo = currentMap.objectTiles[index];
-				if (objChipNo >= 0 && objChipNo < mapChipHandle_.size())
+				if (objChipNo >= 0 && objChipNo < mapChipHandle_.size() && overChips_.count(objChipNo) == 0)
 				{
-					if (mapChipHandle_[objChipNo] != -1) {
+					const int handle = GetTileHandle(objChipNo, x, y, false);
+					if (handle != -1) {
 						DrawGraph(
 							Camera2D::GetInstance()->WorldToScreenX(px),
 							Camera2D::GetInstance()->WorldToScreenY(py),
-							mapChipHandle_[objChipNo],
+							handle,
 							true);
 					}
 				}
@@ -111,6 +225,7 @@ void StageManager::Release()
 		}
 	}
 	mapChipHandle_.clear();
+	ReleaseAnimImages();
 }
 
 bool StageManager::LoadStageList(const std::string& listFilename)
@@ -262,6 +377,13 @@ void StageManager::ChangeStage(int stageId)
 		MessageBoxA(NULL, "マップチップ画像の読み込みに失敗しました", "エラー", MB_OK);
 	}
 
+	// 動くチップの 画像（チップの 大きさに あわせて 切り分ける）
+	LoadAnimImages();
+	animStartMs_ = GetNowCount();
+	rustles_.clear();
+	lastStepTileX_ = -1;
+	lastStepTileY_ = -1;
+
 	// 背景（地面）CSVの読み込み
 	MapData newMap;
 	if (!LoadSingleCsv(info.groundCsv, newMap.width, newMap.height, newMap.groundTiles)) {
@@ -274,6 +396,9 @@ void StageManager::ChangeStage(int stageId)
 	LoadSingleCsv(info.objectCsv, objW, objH, newMap.objectTiles);
 
 	currentMap = newMap;
+
+	// 道の形を まわりに 合わせる
+	BuildAutoTiles();
 
 	// エンカウント判定のマス記憶をリセット
 	lastEncTileX_ = -1;
@@ -290,8 +415,9 @@ bool StageManager::CheckWarp(float playerX, float playerY, int& outNextStageId, 
 		// 「現在のステージID」かつ「指定の座標」に一致するものを探す
 		if (warp.stageId == currentStageId && warp.x == tileX && warp.y == tileY) {
 			outNextStageId = warp.nextStageId;
-			outNewPx = static_cast<float>(warp.destX * currentChipSizeX);
-			outNewPy = static_cast<float>(warp.destY * currentChipSizeY);
+			// 行き先の マスの まんなかに 立つ（角だと 見た目が 4マスに またがる）
+			outNewPx = static_cast<float>(warp.destX * currentChipSizeX + currentChipSizeX / 2);
+			outNewPy = static_cast<float>(warp.destY * currentChipSizeY + currentChipSizeY / 2);
 			return true;
 		}
 	}
@@ -420,6 +546,34 @@ bool StageManager::IsBlocked(float worldX, float worldY) const
 	return false;
 }
 
+bool StageManager::IsAreaBlocked(float left, float top, float right, float bottom) const
+{
+	// 四角の 中を マスの 大きさより 細かい 間かくで しらべる（四すみ と、マスより 大きい ときの あいだ）
+	const float stepX = (std::max)(1.0f, (std::min)(static_cast<float>(currentChipSizeX), right - left));
+	const float stepY = (std::max)(1.0f, (std::min)(static_cast<float>(currentChipSizeY), bottom - top));
+	for (float y = top; ; y += stepY)
+	{
+		const float yy = (std::min)(y, bottom);
+		for (float x = left; ; x += stepX)
+		{
+			const float xx = (std::min)(x, right);
+			if (IsBlocked(xx, yy))
+			{
+				return true;
+			}
+			if (xx >= right)
+			{
+				break;
+			}
+		}
+		if (yy >= bottom)
+		{
+			break;
+		}
+	}
+	return false;
+}
+
 bool StageManager::GetChipNos(float worldX, float worldY, int& outTileX, int& outTileY, int& outGround, int& outObject) const
 {
 	outTileX = -1;
@@ -439,4 +593,314 @@ bool StageManager::GetChipNos(float worldX, float worldY, int& outTileX, int& ou
 	if (index < currentMap.groundTiles.size()) outGround = currentMap.groundTiles[index];
 	if (index < currentMap.objectTiles.size()) outObject = currentMap.objectTiles[index];
 	return true;
+}
+
+void StageManager::BuildAutoTiles(void)
+{
+	drawGroundTiles_ = currentMap.groundTiles;
+
+	const int w = currentMap.width;
+	const int h = currentMap.height;
+	if (static_cast<int>(drawGroundTiles_.size()) < w * h)
+	{
+		return;
+	}
+
+	// チップ画像に その番号が なければ 置きかえない（CSV の 番号のまま 描く）
+	const int chipCount = static_cast<int>(mapChipHandle_.size());
+	const bool hasRoad = chipCount >= AUTO_TILE_CONCRETE_BASE + AUTO_TILE_COUNT;
+	const bool hasWall = chipCount >= WALL_BASE + AUTO_TILE_COUNT;
+	const bool hasBridge = chipCount >= BRIDGE_V_BASE + BRIDGE_VARIANTS;
+
+	// マップの外は -2（「つながっている」あつかいに するため、ふつうの チップと 区別する）
+	auto chipAt = [&](int x, int y) {
+		return (x < 0 || y < 0 || x >= w || y >= h) ? -2 : currentMap.groundTiles[y * w + x];
+	};
+
+	struct Dir { int dx; int dy; int bit; };
+	static const Dir DIRS[8] =
+	{
+		{ 0, -1, DIR_N }, { 1, 0, DIR_E }, { 0, 1, DIR_S }, { -1, 0, DIR_W },
+		{ 1, -1, DIR_NE }, { 1, 1, DIR_SE }, { -1, 1, DIR_SW }, { -1, -1, DIR_NW },
+	};
+
+	for (int y = 0; y < h; y++)
+	{
+		for (int x = 0; x < w; x++)
+		{
+			const int chip = currentMap.groundTiles[y * w + x];
+			int& out = drawGroundTiles_[y * w + x];
+
+			// 橋：となりが 同じ 向きの 橋でない がわに てすり（マップの外には つけない）
+			if (hasBridge && IsBridgeH(chip))
+			{
+				const int n = chipAt(x, y - 1);
+				const int s = chipAt(x, y + 1);
+				out = BRIDGE_H_BASE + BridgeVariant(n != -2 && !IsBridgeH(n), s != -2 && !IsBridgeH(s));
+				continue;
+			}
+			if (hasBridge && IsBridgeV(chip))
+			{
+				const int wv = chipAt(x - 1, y);
+				const int ev = chipAt(x + 1, y);
+				out = BRIDGE_V_BASE + BridgeVariant(wv != -2 && !IsBridgeV(wv), ev != -2 && !IsBridgeV(ev));
+				continue;
+			}
+
+			// 道と 壁：まわり 8マスで 47まいから えらぶ
+			const bool wall = hasWall && IsWall(chip);
+			const bool grass = hasRoad && IsSandGrass(chip);
+			const bool concrete = hasRoad && IsSandConcrete(chip);
+			if (!wall && !grass && !concrete)
+			{
+				continue;
+			}
+
+			int mask = 0;
+			for (const Dir& d : DIRS)
+			{
+				const int n = chipAt(x + d.dx, y + d.dy);
+				// マップの外は つながっている あつかい（はしに ふちを 描かない）
+				const bool connected = (n == -2) || (wall ? IsWall(n) : ConnectsToRoad(n));
+				if (connected)
+				{
+					mask |= d.bit;
+				}
+			}
+			const int base = wall ? WALL_BASE : (grass ? AUTO_TILE_GRASS_BASE : AUTO_TILE_CONCRETE_BASE);
+			out = base + AutoTileIndex(mask);
+		}
+	}
+}
+
+// =============================================================
+// 動くチップ（草むらの そよぎ・ふみこんだ ときの ゆれ・海の ゆらめき）
+// =============================================================
+
+bool StageManager::LoadTileAnim(const std::string& filename)
+{
+	loopAnims_.clear();
+	stepAnims_.clear();
+	frontImagePaths_.clear();
+	overChips_.clear();
+	animSheetPath_.clear();
+
+	std::ifstream ifs(filename);
+	if (!ifs) return false;
+
+	std::string line;
+	while (getline(ifs, line)) {
+		if (!line.empty() && line.back() == '\r') line.pop_back();
+		if (line.empty() || line[0] == '#') continue;
+
+		std::vector<std::string> s = Utility::Split(line, ',');
+		if (s.size() < 2 || s[0].empty()) continue;
+		const std::string& type = s[0];
+
+		try {
+			if (type == "SHEET") {
+				// SHEET,画像のパス
+				animSheetPath_ = s[1];
+			}
+			else if (type == "OVER") {
+				// OVER,チップ番号,チップ番号,...（オブジェクトレイヤーの チップを キャラより 上に 描く）
+				for (size_t i = 1; i < s.size(); i++) {
+					if (!s[i].empty()) overChips_.insert(std::stoi(s[i]));
+				}
+			}
+			else if (type == "FRONT" && s.size() >= 3) {
+				// FRONT,チップ番号,手前に 重ねる 画像
+				frontImagePaths_[std::stoi(s[1])] = s[2];
+			}
+			else if ((type == "LOOP" || type == "STEP") && s.size() >= 4) {
+				// LOOP（または STEP）,チップ番号,1コマの長さ,コマ,コマ,...
+				TileAnim anim;
+				anim.wait = (std::max)(1, std::stoi(s[2]));
+				for (size_t i = 3; i < s.size(); i++) {
+					if (!s[i].empty()) anim.frames.push_back(std::stoi(s[i]));
+				}
+				if (anim.frames.empty()) continue;
+				(type == "LOOP" ? loopAnims_ : stepAnims_)[std::stoi(s[1])] = anim;
+			}
+		}
+		catch (const std::exception&) {
+			// 数字に なっていない 行は 読み飛ばす
+		}
+	}
+	return true;
+}
+
+void StageManager::LoadAnimImages(void)
+{
+	ReleaseAnimImages();
+
+	// コマの 画像：チップと 同じ 大きさで、左上から 横に ならべて 切り分ける
+	if (!animSheetPath_.empty()) {
+		const int sheet = LoadGraph(animSheetPath_.c_str());
+		if (sheet != -1) {
+			int w = 0;
+			int h = 0;
+			GetGraphSize(sheet, &w, &h);
+			const int cols = (currentChipSizeX > 0) ? w / currentChipSizeX : 0;
+			const int rows = (currentChipSizeY > 0) ? h / currentChipSizeY : 0;
+			for (int y = 0; y < rows; y++) {
+				for (int x = 0; x < cols; x++) {
+					animHandles_.push_back(DerivationGraph(
+						x * currentChipSizeX, y * currentChipSizeY, currentChipSizeX, currentChipSizeY, sheet));
+				}
+			}
+			// 切り分けた 画像は 元の 画像を 消すと 使えなくなるので、元は 最後に しまっておく
+			animHandles_.push_back(sheet);
+		}
+	}
+
+	for (const auto& pair : frontImagePaths_) {
+		frontImages_[pair.first] = LoadGraph(pair.second.c_str());
+	}
+}
+
+void StageManager::ReleaseAnimImages(void)
+{
+	// 切り分けた 画像を 先に 消し、元の 画像（最後に 入れた もの）を 最後に 消す
+	for (int handle : animHandles_) {
+		if (handle != -1) DeleteGraph(handle);
+	}
+	animHandles_.clear();
+	for (const auto& pair : frontImages_) {
+		if (pair.second != -1) DeleteGraph(pair.second);
+	}
+	frontImages_.clear();
+}
+
+int StageManager::GroundChipAt(int tileX, int tileY) const
+{
+	if (tileX < 0 || tileY < 0 || tileX >= currentMap.width || tileY >= currentMap.height) return -1;
+	const size_t index = static_cast<size_t>(tileY * currentMap.width + tileX);
+	return (index < currentMap.groundTiles.size()) ? currentMap.groundTiles[index] : -1;
+}
+
+int StageManager::GetTileHandle(int chipNo, int tileX, int tileY, bool ground)
+{
+	const int fallback = (chipNo >= 0 && chipNo < static_cast<int>(mapChipHandle_.size())) ? mapChipHandle_[chipNo] : -1;
+	const int framesCount = static_cast<int>(animHandles_.size()) - 1;	// 最後は 元の 画像なので 数えない
+
+	auto pick = [&](int frame) {
+		return (frame >= 0 && frame < framesCount && animHandles_[frame] != -1) ? animHandles_[frame] : fallback;
+	};
+
+	// ふみこまれて ゆれている マス（地面だけ）
+	if (ground) {
+		auto step = stepAnims_.find(chipNo);
+		if (step != stepAnims_.end()) {
+			for (const StepRustle& r : rustles_) {
+				if (r.tileX != tileX || r.tileY != tileY) continue;
+				const long long k = ElapsedFrames(r.startMs) / step->second.wait;
+				if (k >= 0 && k < static_cast<long long>(step->second.frames.size())) {
+					return pick(step->second.frames[static_cast<size_t>(k)]);
+				}
+			}
+		}
+	}
+
+	// いつも くりかえす アニメ（ぜんぶの マスで そろって 動く）
+	auto loop = loopAnims_.find(chipNo);
+	if (loop != loopAnims_.end()) {
+		const TileAnim& a = loop->second;
+		const long long k = (ElapsedFrames(animStartMs_) / a.wait) % static_cast<long long>(a.frames.size());
+		return pick(a.frames[static_cast<size_t>(k)]);
+	}
+	return fallback;
+}
+
+void StageManager::NotifyStep(float footX, float footY)
+{
+	// 終わった ゆれは けす
+	const int now = GetNowCount();
+	rustles_.erase(std::remove_if(rustles_.begin(), rustles_.end(), [&](const StepRustle& r) {
+		auto it = stepAnims_.find(GroundChipAt(r.tileX, r.tileY));
+		if (it == stepAnims_.end()) return true;
+		const long long len = static_cast<long long>(it->second.frames.size()) * it->second.wait;	// フレーム
+		return ElapsedFrames(r.startMs) >= len;
+	}), rustles_.end());
+
+	if (footX < 0.0f || footY < 0.0f || currentChipSizeX <= 0 || currentChipSizeY <= 0) return;
+	const int tx = static_cast<int>(footX) / currentChipSizeX;
+	const int ty = static_cast<int>(footY) / currentChipSizeY;
+	if (tx == lastStepTileX_ && ty == lastStepTileY_) return;
+
+	// ワープの 直後（はじめの 1回）は ゆらさない
+	const bool first = (lastStepTileX_ < 0);
+	lastStepTileX_ = tx;
+	lastStepTileY_ = ty;
+	if (first) return;
+
+	if (stepAnims_.count(GroundChipAt(tx, ty)) > 0) {
+		StepRustle r;
+		r.tileX = tx;
+		r.tileY = ty;
+		r.startMs = now;
+		rustles_.push_back(r);
+	}
+}
+
+void StageManager::DrawFront(int centerX, int centerY, int halfW, int coverTop, int coverBottom)
+{
+	if (frontImages_.empty() || currentChipSizeX <= 0 || currentChipSizeY <= 0) return;
+
+	Camera2D* cam = Camera2D::GetInstance();
+
+	// 1. キャラの 下の ほう（四角）に、足もとの 草むらの チップを もう一度 描く（マス目に そろえて 描くので、まわりと つながる）
+	const int left = centerX - halfW;
+	const int right = centerX + halfW;
+	const int top = centerY + coverTop;
+	const int bottom = centerY + coverBottom;
+	SetDrawArea(cam->WorldToScreenX(left), cam->WorldToScreenY(top), cam->WorldToScreenX(right), cam->WorldToScreenY(bottom));
+	for (int ty = (std::max)(0, top) / currentChipSizeY; ty <= (std::max)(0, bottom - 1) / currentChipSizeY; ty++) {
+		for (int tx = (std::max)(0, left) / currentChipSizeX; tx <= (std::max)(0, right - 1) / currentChipSizeX; tx++) {
+			const int chip = GroundChipAt(tx, ty);
+			if (frontImages_.count(chip) == 0) continue;
+			const int handle = GetTileHandle(chip, tx, ty, true);
+			if (handle != -1) {
+				DrawGraph(cam->WorldToScreenX(tx * currentChipSizeX), cam->WorldToScreenY(ty * currentChipSizeY), handle, true);
+			}
+		}
+	}
+	SetDrawAreaFull();
+
+	// 2. かくした さかいめに、手前の 葉っぱの 先を 重ねる（足もとの マスが 草むらの ときだけ）
+	const int footTx = centerX / currentChipSizeX;
+	const int footTy = (std::max)(0, bottom - 1) / currentChipSizeY;
+	auto front = frontImages_.find(GroundChipAt(footTx, footTy));
+	if (front == frontImages_.end() || front->second == -1) return;
+
+	// ふみこんで ゆれている あいだは、葉っぱも 左右に ゆらす
+	int sway = 0;
+	for (const StepRustle& r : rustles_) {
+		if (r.tileX == footTx && r.tileY == footTy) {
+			sway = ((ElapsedFrames(r.startMs) / 5) % 2 == 0) ? 1 : -1;
+		}
+	}
+	int w = 0;
+	int h = 0;
+	GetGraphSize(front->second, &w, &h);
+	DrawGraph(cam->WorldToScreenX(centerX - w / 2 + sway), cam->WorldToScreenY(top + 2 - h), front->second, true);
+}
+
+void StageManager::DrawOver(void)
+{
+	if (overChips_.empty()) return;
+
+	Camera2D* cam = Camera2D::GetInstance();
+	for (int y = 0; y < currentMap.height; y++) {
+		for (int x = 0; x < currentMap.width; x++) {
+			const size_t index = static_cast<size_t>(y * currentMap.width + x);
+			if (index >= currentMap.objectTiles.size()) continue;
+			const int chip = currentMap.objectTiles[index];
+			if (overChips_.count(chip) == 0) continue;
+			const int handle = GetTileHandle(chip, x, y, false);
+			if (handle != -1) {
+				DrawGraph(cam->WorldToScreenX(x * currentChipSizeX), cam->WorldToScreenY(y * currentChipSizeY), handle, true);
+			}
+		}
+	}
 }

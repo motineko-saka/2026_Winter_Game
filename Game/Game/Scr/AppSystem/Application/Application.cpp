@@ -4,6 +4,7 @@
 #include <DxLib.h>
 
 #include "../FpsControl/FpsControl.h"
+#include "../../Common/DebugView.h"
 #include "../InputManager/InputManager.h"
 #include "../Camera/Camera2D.h"
 #include "../../GameSystem/Scene/SceneManager.h"
@@ -97,6 +98,7 @@ void Application::Run(void)
 
 		InputManager::GetInstance()->Update();	// 入力制御更新
 		SceneManager::GetInstance()->Update();	// シーン管理更新
+		DebugView::Update();					// デバッグ表示の 出し入れ（Debug ビルドの F3）
 		SceneManager::GetInstance()->Draw();	// シーン管理描画
 
 		fps_->CalcFrameRate();	// フレームレート計算

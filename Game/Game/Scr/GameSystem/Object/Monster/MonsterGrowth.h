@@ -43,6 +43,30 @@ public:
 	// 技の入れ替え（slotIndex: 0〜3）。すでに覚えている技や存在しない技はfalse
 	static bool ReplaceMove(const MonsterData& data, MonsterInstance& monster, int slotIndex, int newMoveId);
 
+	// レベルを1つだけ上げる（ふしぎなアメ）。経験値はちょうど次のレベルの量になる
+	// 最大レベルなら何もしない（result.newLevel == result.oldLevel）
+	static GrowthResult LevelUpOnce(const MonsterData& data, MonsterInstance& monster);
+
+	// 今の種族が「ちょうどこのレベル」で覚える技を覚えさせる（進化した直後などに使う）
+	// 空きスロットがあれば learnedMoves、なければ pendingMoves に入る
+	static GrowthResult LearnMovesAtLevel(const MonsterData& data, MonsterInstance& monster, int level);
+
+	// ---------- 技の 思い出し・忘れ ----------
+
+	// 思い出せる技の一覧（習得レベルの低い順）
+	// ・今の種族と進化前の種族が、今のレベルまでに覚える技
+	// ・いま覚えている技と、Move.csv にない技はふくまない
+	static std::vector<LearnEntry> GetRememberableMoves(const MonsterData& data, const MonsterInstance& monster);
+
+	// 空いている技スロットに技を覚えさせる。空きがない・すでに覚えている・存在しない技はfalse
+	static bool LearnMove(const MonsterData& data, MonsterInstance& monster, int moveId);
+
+	// 技を忘れさせる（後ろの技は前に詰める）。空きスロット・最後の1つはfalse
+	static bool ForgetMove(MonsterInstance& monster, int slotIndex);
+
+	// 覚えている技の数
+	static int CountMoves(const MonsterInstance& monster);
+
 	// ---------- 進化 ----------
 
 	// 今の状態で進化できる先を探す（なければnullptr）。
