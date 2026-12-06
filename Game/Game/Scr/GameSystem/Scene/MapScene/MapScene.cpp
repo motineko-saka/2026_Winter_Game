@@ -7,7 +7,7 @@
 #include "../SceneManager.h"
 #include "../../../AppSystem/Application/Application.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 #include "../../../Utility/Utility.h"
 
 namespace
@@ -285,7 +285,7 @@ void MapScene::MoveCursor(int dx, int dy)
 	if (best >= 0)
 	{
 		cursor_ = best;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 }
 
@@ -304,7 +304,7 @@ void MapScene::Update(void)
 		debugAll_ = !debugAll_;
 		message_ = debugAll_ ? "[DEBUG] ぜんぶの ばしょに とべるように しました" : "[DEBUG] もとに もどしました";
 		messageTimer_ = 120;
-		SoundManager::GetInstance().PlaySe("decide");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 	}
 #endif
 
@@ -323,12 +323,12 @@ void MapScene::Update(void)
 		if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN))
 		{
 			confirmCursor_ = 1 - confirmCursor_;
-			SoundManager::GetInstance().PlaySe("cursor");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 		}
 		if (Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK))
 		{
 			confirm_ = false;
-			SoundManager::GetInstance().PlaySe("cancel");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
 			return;
 		}
 		if (Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE))
@@ -336,14 +336,14 @@ void MapScene::Update(void)
 			if (confirmCursor_ != 0)
 			{
 				confirm_ = false;
-				SoundManager::GetInstance().PlaySe("cancel");
+				AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
 				return;
 			}
 			// とぶ（ワープしてから、マップ（と メニュー）を 閉じる）
 			const Place p = places_[cursor_];
 			const int closeCount = closeCount_;
 			const FlyFunc fly = flyFunc_;
-			SoundManager::GetInstance().PlaySe("decide");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 			if (fly)
 			{
 				fly(p.stageId, p.landX, p.landY);
@@ -361,7 +361,7 @@ void MapScene::Update(void)
 	// とじる
 	if (Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK) || Trg(KEY_INPUT_M))
 	{
-		SoundManager::GetInstance().PlaySe("cancel");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
 		SceneManager::GetInstance()->PopScene();
 		return;
 	}
@@ -380,7 +380,7 @@ void MapScene::Update(void)
 		{
 			confirm_ = true;
 			confirmCursor_ = 0;
-			SoundManager::GetInstance().PlaySe("decide");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 		}
 		else
 		{
@@ -397,7 +397,7 @@ void MapScene::Update(void)
 				message_ = "ここへは とべない";
 			}
 			messageTimer_ = 90;
-			SoundManager::GetInstance().PlaySe("cancel");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
 		}
 	}
 }

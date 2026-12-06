@@ -1,0 +1,91 @@
+﻿#pragma once
+
+#include "SoundTable.h"
+
+// BGM と効果音（SE）をまとめて鳴らすクラス
+//
+// 鳴らす音は SoundTable.cpp に、シーンごとのテーブルで書く。
+// コードからは ID で呼ぶだけ：
+//   AudioManager::GetInstance()->PlayBGM(SoundID::BGM_FIELD);	// 同じBGMが鳴っていれば何もしない（毎フレーム呼んでよい）
+//   AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
+// LoadSceneSound で先に読み込んでおくと、鳴らした瞬間の読み込み待ちが無くなる。
+// 読み込んでいない音を鳴らしたときは、その場で読み込んでから鳴らす。
+// ファイルが無い音は、何も鳴らさずに進む（素材がそろっていなくても落ちない）。
+//
+// 音量（BGM / SE / マスター それぞれ 0〜100）は、ポーズメニューの「オプション」で変えられる。
+// 保存は GameConfig（Data/Save/config.csv）が行う。
+class AudioManager
+{
+public:
+	static constexpr int VOLUME_MAX = 100;
+
+	// シングルトン（生成・取得・削除）
+	static void CreateInstance(void) { if (instance_ == nullptr) { instance_ = new AudioManager(); } }
+	static AudioManager* GetInstance(void) { return instance_; }
+	static void DeleteInstance(void) { if (instance_ != nullptr) { delete instance_; instance_ = nullptr; } }
+
+private:
+	// 静的インスタンス
+	static AudioManager* instance_;
+
+	AudioManager(void);		// コンストラクタ
+	~AudioManager(void);	// デストラクタ
+
+	// コピー・ムーブ操作を禁止
+	AudioManager(const AudioManager&) = delete;
+	AudioManager& operator=(const AudioManager&) = delete;
+	AudioManager(AudioManager&&) = delete;
+	AudioManager& operator=(AudioManager&&) = delete;
+
+public:
+	// 初期化
+	void Init(void);
+
+	// サウンド制御
+	// 指定したシーンのサウンドテーブルを読み込む（読み込み済みの音はそのまま）
+	void LoadSceneSound(LoadScene scene);
+
+	// 指定したシーンのサウンドテーブルを削除する
+	void DeleteSceneSound(LoadScene scene);
+
+	void PlayBGM(SoundID id);		// BGMを再生（同じBGMが鳴っていれば何もしない）
+	void StopBGM(void);				// BGMを止める
+	void PlaySE(SoundID id);		// SEを再生（同じSEは頭から鳴らし直す）
+	void LoopSE(SoundID id);		// SEをループ再生
+	void StopSE(void);				// ループSEを止める
+	void DeleteAll(void);			// 全てのサウンド削除
+
+	// 今鳴らしているBGM（鳴らしていなければ SoundID::NONE）
+	SoundID GetCurrentBgm(void) const { return currentBgm_; }
+
+	// 音量設定（0～100）
+	void SetBgmVolume(int volume);
+	void SetSeVolume(int volume);
+	void SetMasterVolume(int volume);
+
+	int GetBgmVolume(void) const { return bgmVolume_; }
+	int GetSeVolume(void) const { return seVolume_; }
+	int GetMasterVolume(void) const { return masterVolume_; }
+
+private:
+	// ハンドルを取得（読み込んでいなければその場で読み込む。失敗なら -1）
+	int GetHandle(SoundID id);
+
+	// 音量を反映する（categoryVolume は BGM か SE の音量）
+	void ApplyVolume(SoundID id, int handle, int categoryVolume) const;
+
+	// 鳴っているBGM・ループSEに今の音量を反映する
+	void RefreshPlayingVolume(void);
+
+	std::unordered_map<SoundID, int> handles_;	// ハンドル管理用（-1 = 読み込み失敗。何度も読み込みを試さない）
+
+	// 現在再生されているBGM
+	SoundID currentBgm_;
+
+	// 現在のループSE
+	SoundID currentLoopSe_;
+
+	int bgmVolume_;		// bgm音量
+	int seVolume_;		// se音量
+	int masterVolume_;	// master音量
+};

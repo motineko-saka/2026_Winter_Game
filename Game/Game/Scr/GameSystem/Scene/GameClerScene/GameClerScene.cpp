@@ -1,5 +1,5 @@
 #include "GameClerScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 #include <cstring>
 #include <memory>
 #include <DxLib.h>
@@ -32,6 +32,9 @@ GameClearScene::~GameClearScene(void)
 void GameClearScene::Init(void)
 {
 	timer_ = 0;
+
+	// サウンド：クリアの音を読み込む（PushScene で積まれるので Init で読む）
+	AudioManager::GetInstance()->LoadSceneSound(LoadScene::GAME_CLEAR);
 }
 
 void GameClearScene::Load(void)
@@ -44,7 +47,7 @@ void GameClearScene::LoadEnd(void)
 
 void GameClearScene::Update(void)
 {
-	SoundManager::GetInstance().PlayBgm("clear");
+	AudioManager::GetInstance()->PlayBGM(SoundID::BGM_CLEAR);
 	timer_++;
 
 	// 文字が出きってから、Enterで次へ
@@ -65,9 +68,18 @@ void GameClearScene::Draw(void)
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
 
 	const int cy = Application::SCREEN_SIZE_Y / 2;
-	DrawCenteredText(cy - 70, GetColor(255, 230, 100), 4.0, "GAME CLEAR");
+	DrawCenteredText(cy - 70, GetColor(255, 230, 100), 4.0, "β版クリア");
 	DrawCenteredText(cy + 50, GetColor(200, 200, 200), 1.5, "あそんでくれて ありがとう！");
-	DrawCenteredText(cy + 110, GetColor(160, 160, 160), 1.0, "(α版)");
+
+	// 自動セーブの結果
+	if (saveResult_ == SaveResult::SAVED)
+	{
+		DrawCenteredText(cy + 110, GetColor(160, 160, 160), 1.0, "レポートに しっかり かきのこした！（つづきから あそべます）");
+	}
+	else if (saveResult_ == SaveResult::FAILED)
+	{
+		DrawCenteredText(cy + 110, GetColor(255, 120, 120), 1.0, "セーブできませんでした（セーブスロットに あきが ありません）");
+	}
 
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }

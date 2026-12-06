@@ -3,6 +3,51 @@
 
 InputManager* InputManager::instance_ = nullptr;
 
+namespace
+{
+	// ============================================================
+	// Xbox パッドのボタン割り当て（ボタン → キーボードのキー）
+	// ここを書きかえれば、ボタンの役割を変えられます。
+	// ※割り当てるキーは、下の Init で Add() しておくこと（Add していないキーは判定されない）
+	// ============================================================
+	struct PadBind
+	{
+		int button;		// XINPUT_BUTTON_～
+		int key;		// KEY_INPUT_～
+	};
+
+	const PadBind PAD_BINDS[] =
+	{
+		// 十字キー（左スティックは UpdatePadKeys の中で同じキーにしている）
+		{ XINPUT_BUTTON_DPAD_UP,		KEY_INPUT_UP },
+		{ XINPUT_BUTTON_DPAD_DOWN,		KEY_INPUT_DOWN },
+		{ XINPUT_BUTTON_DPAD_LEFT,		KEY_INPUT_LEFT },
+		{ XINPUT_BUTTON_DPAD_RIGHT,		KEY_INPUT_RIGHT },
+
+		{ XINPUT_BUTTON_A,				KEY_INPUT_RETURN },	// A：けってい・はなしかける・会話を すすめる
+		{ XINPUT_BUTTON_B,				KEY_INPUT_BACK },	// B：キャンセル・もどる（名前入力では 1文字けす）
+		{ XINPUT_BUTTON_B,				KEY_INPUT_LSHIFT },	// B（おしながら移動）：はしる
+		{ XINPUT_BUTTON_X,				KEY_INPUT_LSHIFT },	// X（おしながら移動）：はしる
+		{ XINPUT_BUTTON_Y,				KEY_INPUT_M },		// Y：マップ（そらをとぶ）を ひらく・とじる
+		{ XINPUT_BUTTON_Y,				KEY_INPUT_DELETE },	// Y：セーブ画面で セーブデータを けす
+		{ XINPUT_BUTTON_START,			KEY_INPUT_ESCAPE },	// メニュー：メニューを ひらく・とじる／タイトルで おわる
+		{ XINPUT_BUTTON_BACK,			KEY_INPUT_L },		// ビュー：会話の ログ
+		{ XINPUT_BUTTON_LEFT_SHOULDER,	KEY_INPUT_Q },		// LB：ページ・ボックスの きりかえ
+		{ XINPUT_BUTTON_RIGHT_SHOULDER,	KEY_INPUT_E },		// RB：ページ・ボックスの きりかえ
+	};
+
+	// トリガー（0～255）
+	const int TRIGGER_ON = 128;					// これ以上 押しこんだら「押している」
+	const int LT_KEY = KEY_INPUT_F;				// LT：会話の オート（Novel.hpp で F を オート に使っている）
+	const int RT_KEY = KEY_INPUT_LCONTROL;		// RT（おしっぱなし）：会話の スキップ
+
+	// 左スティック（-32768～32767）。これより たおしたら 十字キーと同じ
+	const int STICK_DEAD_ZONE = 16000;
+
+	// 調べるパッド（つながっている Xbox パッドなら どれでも操作できる）
+	const int PAD_INPUTS[] = { DX_INPUT_PAD1, DX_INPUT_PAD2, DX_INPUT_PAD3, DX_INPUT_PAD4 };
+}
+
 void InputManager::Init(void)
 {
 	// ゲームで使用したいキーを、
@@ -41,15 +86,18 @@ void InputManager::Init(void)
 	Add(KEY_INPUT_M);
 	Add(KEY_INPUT_B);
 	Add(KEY_INPUT_N);
-	Add(KEY_INPUT_P);
-	Add(KEY_INPUT_L);
+	Add(KEY_INPUT_L);		// 会話のログ（パッドのビュー）／マップのデバッグ
+	Add(KEY_INPUT_P);		// メニューのデバッグ（ふしぎなアメ）
 
 	Add(KEY_INPUT_ESCAPE);
 	Add(KEY_INPUT_TAB);
 	Add(KEY_INPUT_LSHIFT);
 	Add(KEY_INPUT_LCONTROL);
+	Add(KEY_INPUT_RCONTROL);	// 会話のスキップ
 	Add(KEY_INPUT_BACK);
 	Add(KEY_INPUT_DELETE);
+
+	Add(KEY_INPUT_F1);		// デバッグ：ロザリオを全部もらう
 
 	InputManager::MouseInfo info;
 
@@ -74,11 +122,14 @@ void InputManager::Init(void)
 
 void InputManager::Update(void)
 {
-	// キーボード検知
+	// Xbox パッドの入力を、キーボードのキーに置きかえて読む
+	UpdatePadKeys();
+
+	// キーボード検知（パッドで押されているキーも「押している」にする）
 	for (auto& p : keyInfos_)
 	{
 		p.second.keyOld = p.second.keyNew;
-		p.second.keyNew = CheckHitKey(p.second.key);
+		p.second.keyNew = (CheckHitKey(p.second.key) != 0) || (padKeys_.count(p.second.key) > 0);
 		p.second.keyTrgDown = p.second.keyNew && !p.second.keyOld;
 		p.second.keyTrgUp = !p.second.keyNew && p.second.keyOld;
 	}
@@ -183,6 +234,46 @@ bool InputManager::IsAnyOld(int key) const
 		}
 	}
 	return false;
+}
+
+bool InputManager::IsRawNew(int key) const
+{
+	return Find(key).keyNew;
+}
+
+void InputManager::UpdatePadKeys(void)
+{
+	padKeys_.clear();
+	padConnected_ = false;
+
+	for (int pad : PAD_INPUTS)
+	{
+		XINPUT_STATE x;
+		if (GetJoypadXInputState(pad, &x) != 0)
+		{
+			continue;	// つながっていない、または XInput（Xbox）のパッドではない
+		}
+		padConnected_ = true;
+
+		// ボタン
+		for (const PadBind& b : PAD_BINDS)
+		{
+			if (x.Buttons[b.button] != 0)
+			{
+				padKeys_.insert(b.key);
+			}
+		}
+
+		// 左スティック（上が プラス）
+		if (x.ThumbLY > STICK_DEAD_ZONE)	{ padKeys_.insert(KEY_INPUT_UP); }
+		if (x.ThumbLY < -STICK_DEAD_ZONE)	{ padKeys_.insert(KEY_INPUT_DOWN); }
+		if (x.ThumbLX < -STICK_DEAD_ZONE)	{ padKeys_.insert(KEY_INPUT_LEFT); }
+		if (x.ThumbLX > STICK_DEAD_ZONE)	{ padKeys_.insert(KEY_INPUT_RIGHT); }
+
+		// トリガー
+		if (x.LeftTrigger >= TRIGGER_ON)	{ padKeys_.insert(LT_KEY); }
+		if (x.RightTrigger >= TRIGGER_ON)	{ padKeys_.insert(RT_KEY); }
+	}
 }
 
 bool InputManager::IsNew(int key) const

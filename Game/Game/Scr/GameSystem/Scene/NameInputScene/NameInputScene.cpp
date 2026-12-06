@@ -3,7 +3,7 @@
 #include <DxLib.h>
 #include "../SceneManager.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 
 namespace
 {
@@ -157,39 +157,39 @@ void NameInputScene::Update(void)
 	}
 	blink_++;
 
-	SoundManager& sound = SoundManager::GetInstance();
+	AudioManager* sound = AudioManager::GetInstance();
 
 	// カーソル（文字の段は 1ますずつ、いちばん下の段は 2ますずつ＝ボタン1こ ぶん）
 	if (Trg(KEY_INPUT_UP))
 	{
 		cursorY_ = (cursorY_ + ROWS) % (ROWS + 1);
-		sound.PlaySe("cursor");
+		sound->PlaySE(SoundID::SE_CURSOR);
 	}
 	else if (Trg(KEY_INPUT_DOWN))
 	{
 		cursorY_ = (cursorY_ + 1) % (ROWS + 1);
-		sound.PlaySe("cursor");
+		sound->PlaySE(SoundID::SE_CURSOR);
 	}
 	else if (Trg(KEY_INPUT_LEFT))
 	{
 		cursorX_ = (cursorY_ == COMMAND_ROW) ? (cursorX_ / 2 * 2 + COLS - 2) % COLS : (cursorX_ + COLS - 1) % COLS;
-		sound.PlaySe("cursor");
+		sound->PlaySE(SoundID::SE_CURSOR);
 	}
 	else if (Trg(KEY_INPUT_RIGHT))
 	{
 		cursorX_ = (cursorY_ == COMMAND_ROW) ? (cursorX_ / 2 * 2 + 2) % COLS : (cursorX_ + 1) % COLS;
-		sound.PlaySe("cursor");
+		sound->PlaySE(SoundID::SE_CURSOR);
 	}
 
 	if (Trg(KEY_INPUT_ESCAPE))
 	{
-		sound.PlaySe("cancel");
+		sound->PlaySE(SoundID::SE_CANCEL);
 		Finish(false);		// この あと this は 消えている
 		return;
 	}
 	if (Trg(KEY_INPUT_BACK))
 	{
-		sound.PlaySe("cancel");
+		sound->PlaySE(SoundID::SE_CANCEL);
 		Backspace();
 		return;
 	}
@@ -202,18 +202,18 @@ void NameInputScene::Update(void)
 
 void NameInputScene::InputCell(void)
 {
-	SoundManager& sound = SoundManager::GetInstance();
+	AudioManager* sound = AudioManager::GetInstance();
 
 	if (cursorY_ == COMMAND_ROW)
 	{
 		switch (cursorX_ / 2)
 		{
-		case CMD_HIRAGANA:	page_ = HIRAGANA;	sound.PlaySe("decide");	break;
-		case CMD_KATAKANA:	page_ = KATAKANA;	sound.PlaySe("decide");	break;
-		case CMD_ALNUM:		page_ = ALNUM;		sound.PlaySe("decide");	break;
-		case CMD_DELETE:	sound.PlaySe("cancel");	Backspace();	break;
+		case CMD_HIRAGANA:	page_ = HIRAGANA;	sound->PlaySE(SoundID::SE_DECIDE);	break;
+		case CMD_KATAKANA:	page_ = KATAKANA;	sound->PlaySE(SoundID::SE_DECIDE);	break;
+		case CMD_ALNUM:		page_ = ALNUM;		sound->PlaySE(SoundID::SE_DECIDE);	break;
+		case CMD_DELETE:	sound->PlaySE(SoundID::SE_CANCEL);	Backspace();	break;
 		case CMD_DECIDE:
-			sound.PlaySe("decide");
+			sound->PlaySE(SoundID::SE_DECIDE);
 			Finish(true);	// この あと this は 消えている
 			return;
 		}
@@ -239,11 +239,11 @@ void NameInputScene::AddChar(const std::string& ch)
 {
 	if (NameBytes() + static_cast<int>(ch.size()) > MAX_BYTES)
 	{
-		SoundManager::GetInstance().PlaySe("cancel");	// もう 入らない
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);	// もう 入らない
 		return;
 	}
 	name_.push_back(ch);
-	SoundManager::GetInstance().PlaySe("decide");
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 
 	// いっぱいに なったら「けってい」に カーソルを 移す
 	if (NameBytes() >= MAX_BYTES)
@@ -269,17 +269,17 @@ void NameInputScene::ApplyMark(const std::string& mark)
 		if (last == from)
 		{
 			last = to;		// か → が
-			SoundManager::GetInstance().PlaySe("decide");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 			return;
 		}
 		if (last == to)
 		{
 			last = from;	// が → か（もう一度 おすと もどる）
-			SoundManager::GetInstance().PlaySe("decide");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 			return;
 		}
 	}
-	SoundManager::GetInstance().PlaySe("cancel");	// 濁点を つけられない 文字
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);	// 濁点を つけられない 文字
 }
 
 void NameInputScene::Backspace(void)

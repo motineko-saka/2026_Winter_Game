@@ -52,6 +52,10 @@ namespace Novel {
 
 		int backlogMax = 200;
 
+		// Key state check (KEY_INPUT_xxx -> pressed now). Empty = CheckHitKey.
+		// The game sets this to InputManager so that the Xbox pad works here too.
+		std::function<bool(int)> keyDown;
+
 		// false: mouse (click / wheel / hover) is ignored. Keyboard only.
 		bool useMouse = false;
 	};
@@ -555,37 +559,39 @@ namespace Novel {
 
 		Input ReadInput() {
 			Input in;
-			const bool kOk = CheckHitKey(KEY_INPUT_RETURN) || CheckHitKey(KEY_INPUT_Z) || CheckHitKey(KEY_INPUT_SPACE);
+			auto Key = [this](int key) -> bool { return cfg.keyDown ? cfg.keyDown(key) : (CheckHitKey(key) != 0); };
+			const bool kOk = Key(KEY_INPUT_RETURN) || Key(KEY_INPUT_Z) || Key(KEY_INPUT_SPACE);
 			const int  mb = GetMouseInput();
 			const bool mL = (mb & MOUSE_INPUT_LEFT) != 0, mR = (mb & MOUSE_INPUT_RIGHT) != 0;
-			const bool kA = CheckHitKey(KEY_INPUT_A) != 0, kL = CheckHitKey(KEY_INPUT_L) != 0;
-			const bool kU = CheckHitKey(KEY_INPUT_UP) != 0 || CheckHitKey(KEY_INPUT_W) != 0;
-			const bool kD = CheckHitKey(KEY_INPUT_DOWN) != 0 || CheckHitKey(KEY_INPUT_S) != 0;
-			const bool kB = CheckHitKey(KEY_INPUT_BACK) != 0;
+			const bool kA = Key(KEY_INPUT_A) != 0, kL = Key(KEY_INPUT_L) != 0;
+			const bool kAuto = kA || Key(KEY_INPUT_F);	// F (pad LT) = auto only, never "left"
+			const bool kU = Key(KEY_INPUT_UP) != 0 || Key(KEY_INPUT_W) != 0;
+			const bool kD = Key(KEY_INPUT_DOWN) != 0 || Key(KEY_INPUT_S) != 0;
+			const bool kB = Key(KEY_INPUT_BACK) != 0;
 			// A / D also work as left / right (WASD = arrow keys in every scene)
-			const bool kLe = CheckHitKey(KEY_INPUT_LEFT) != 0 || kA, kRi = CheckHitKey(KEY_INPUT_RIGHT) != 0 || CheckHitKey(KEY_INPUT_D) != 0;
+			const bool kLe = Key(KEY_INPUT_LEFT) != 0 || kA, kRi = Key(KEY_INPUT_RIGHT) != 0 || Key(KEY_INPUT_D) != 0;
 
 			// First call: treat keys that are already held (e.g. the Enter that opened this scene)
 			// as "already pressed", so they do not count as a new press.
 			if (!inputPrimed_) {
-				pOk_ = kOk; pL_ = mL; pR_ = mR; pA_ = kA; pLog_ = kL; pU_ = kU; pD_ = kD; pB_ = kB; pLe_ = kLe; pRi_ = kRi;
+				pOk_ = kOk; pL_ = mL; pR_ = mR; pA_ = kAuto; pLog_ = kL; pU_ = kU; pD_ = kD; pB_ = kB; pLe_ = kLe; pRi_ = kRi;
 				inputPrimed_ = true;
 			}
 
 			in.ok = kOk && !pOk_;
 			in.cancel = kB && !pB_;
 			// A toggles auto mode, except while a choice is shown (then A = left)
-			in.toggleAuto = kA && !pA_ && state_ != State::Choice;  in.backlog = kL && !pLog_;
+			in.toggleAuto = kAuto && !pA_ && state_ != State::Choice;  in.backlog = kL && !pLog_;
 			in.up = kU && !pU_;  in.down = kD && !pD_;
 			in.left = kLe && !pLe_;  in.right = kRi && !pRi_;
-			in.skip = CheckHitKey(KEY_INPUT_LCONTROL) || CheckHitKey(KEY_INPUT_RCONTROL);
+			in.skip = Key(KEY_INPUT_LCONTROL) || Key(KEY_INPUT_RCONTROL);
 			if (cfg.useMouse) {
 				in.click = mL && !pL_;
 				in.cancel = in.cancel || (mR && !pR_);
 				in.wheel = GetMouseWheelRotVol();
 				GetMousePoint(&in.mouseX, &in.mouseY);
 			}
-			pOk_ = kOk; pL_ = mL; pR_ = mR; pA_ = kA; pLog_ = kL; pU_ = kU; pD_ = kD; pB_ = kB; pLe_ = kLe; pRi_ = kRi;
+			pOk_ = kOk; pL_ = mL; pR_ = mR; pA_ = kAuto; pLog_ = kL; pU_ = kU; pD_ = kD; pB_ = kB; pLe_ = kLe; pRi_ = kRi;
 
 			const int now = GetNowCount();
 			in.dtMs = lastMs_ ? std::min(now - lastMs_, 100) : 16;

@@ -30,7 +30,8 @@ void GameEndScene::LoadEnd(void)
 
 void GameEndScene::Update(void)
 {
-	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE))
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE)
+		|| InputManager::GetInstance()->IsTrgDown(KEY_INPUT_BACK))	// BackSpace（パッドの B）でも とじる
 	{
 		// 自分自身を消す
 		SceneManager::GetInstance()->PopScene();

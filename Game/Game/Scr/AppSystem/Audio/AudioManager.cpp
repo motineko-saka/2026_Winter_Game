@@ -1,0 +1,307 @@
+﻿#include "AudioManager.h"
+
+#include <DxLib.h>
+#include <algorithm>
+
+AudioManager* AudioManager::instance_ = nullptr;
+
+namespace
+{
+	// 0 ～ max に収める
+	int Clamp(int v, int max)
+	{
+		return std::max(0, std::min(max, v));
+	}
+
+	// 音量の初期値（config.csv が無いとき）
+	const int DEFAULT_BGM_VOLUME = 70;
+	const int DEFAULT_SE_VOLUME = 80;
+}
+
+AudioManager::AudioManager(void)
+{
+	currentBgm_ = SoundID::NONE;
+	currentLoopSe_ = SoundID::NONE;
+	bgmVolume_ = DEFAULT_BGM_VOLUME;
+	seVolume_ = DEFAULT_SE_VOLUME;
+	masterVolume_ = VOLUME_MAX;
+}
+
+AudioManager::~AudioManager(void)
+{
+	// 念のため削除関数
+	DeleteAll();
+}
+
+void AudioManager::Init(void)
+{
+	// 現在再生されているBGM
+	currentBgm_ = SoundID::NONE;
+	currentLoopSe_ = SoundID::NONE;
+
+	bgmVolume_ = DEFAULT_BGM_VOLUME;	// bgm音量
+	seVolume_ = DEFAULT_SE_VOLUME;		// se音量
+	masterVolume_ = VOLUME_MAX;			// master音量
+}
+
+void AudioManager::LoadSceneSound(LoadScene scene)
+{
+	// シーンで読み込みたいテーブルを取得
+	const SoundTableMap* table = SoundTable::GetTable(scene);
+
+	// 存在しないテーブルを選んでいたら処理しない
+	if (table == nullptr) return;
+
+	// 指定したテーブルのサウンドを全て読み込む
+	for (const auto& pair : *table)
+	{
+		// 読み込み済み（失敗済みも含む）なら二重に読み込まない
+		if (handles_.count(pair.first) > 0) continue;
+
+		// サウンドを読み込む（失敗したら -1）
+		handles_[pair.first] = LoadSoundMem(pair.second.path.c_str());
+	}
+}
+
+void AudioManager::DeleteSceneSound(LoadScene scene)
+{
+	// シーンで削除したいテーブルを取得
+	const SoundTableMap* table = SoundTable::GetTable(scene);
+
+	// 存在しないテーブルを選んでいたら処理しない
+	if (table == nullptr) return;
+
+	// 指定したテーブルのサウンドを削除する
+	for (const auto& pair : *table)
+	{
+		const SoundID id = pair.first;
+
+		// IDからサウンドハンドルを抽出
+		auto it = handles_.find(id);
+
+		// サウンドが読み込まれているか？
+		if (it == handles_.end()) continue;
+
+		// 削除する（読み込み失敗の -1 は消すものが無い）
+		if (it->second >= 0)
+		{
+			DeleteSoundMem(it->second);
+		}
+
+		// 配列からも削除
+		handles_.erase(it);
+
+		// 鳴らしていた音なら、鳴っていない状態にする
+		if (currentBgm_ == id) currentBgm_ = SoundID::NONE;
+		if (currentLoopSe_ == id) currentLoopSe_ = SoundID::NONE;
+	}
+}
+
+void AudioManager::PlayBGM(SoundID id)
+{
+	const SoundData* data = SoundTable::Find(id);
+
+	// 現在のBGMが同じならスキップ
+	if (currentBgm_ == id)
+	{
+		const int handle = GetHandle(id);
+
+		// 素材が無い・鳴っている・ループしないBGMが鳴り終わった（鳴らし直さない）
+		if (handle < 0 || CheckSoundMem(handle) == 1 || (data != nullptr && !data->loop))
+			return;
+	}
+
+	// 別のBGMが再生中なら停止
+	StopBGM();
+
+	// BGMを更新（素材が無くても「このBGMの番」として覚えておく：毎フレーム読み込みを試さない）
+	currentBgm_ = id;
+
+	// サウンドハンドルを取得（素材が無ければ無音のまま）
+	const int handle = GetHandle(id);
+	if (handle < 0) return;
+
+	// 音量を変更
+	ApplyVolume(id, handle, bgmVolume_);
+
+	// ループするBGMはループ再生
+	const bool loop = (data == nullptr) || data->loop;
+	PlaySoundMem(handle, loop ? DX_PLAYTYPE_LOOP : DX_PLAYTYPE_BACK, true);
+}
+
+void AudioManager::StopBGM(void)
+{
+	// 何も再生されていないなら何もしない
+	if (currentBgm_ == SoundID::NONE)
+		return;
+
+	// IDからサウンドハンドルを抽出
+	auto it = handles_.find(currentBgm_);
+
+	// サウンドが読み込まれているか？
+	if (it != handles_.end() && it->second >= 0)
+		// 読み込まれているのでサウンドを止める
+		StopSoundMem(it->second);
+
+	// 現在のBGMを再生していない状態に更新
+	currentBgm_ = SoundID::NONE;
+}
+
+void AudioManager::PlaySE(SoundID id)
+{
+	// サウンドハンドルを取得
+	const int handle = GetHandle(id);
+
+	// 素材が無いので終了
+	if (handle < 0)
+		return;
+
+	// 音量を変更
+	ApplyVolume(id, handle, seVolume_);
+
+	// 同じSEは頭から鳴らし直す
+	PlaySoundMem(handle, DX_PLAYTYPE_BACK, true);
+}
+
+void AudioManager::LoopSE(SoundID id)
+{
+	// サウンドハンドルを取得
+	const int handle = GetHandle(id);
+
+	// 素材が無いので終了
+	if (handle < 0)
+		return;
+
+	// 同じループSEが既に再生中ならスキップ
+	if (currentLoopSe_ == id && CheckSoundMem(handle) == 1)
+		return;
+
+	// 既に別のループSEが再生中なら止める
+	StopSE();
+
+	// ループSEを更新
+	currentLoopSe_ = id;
+
+	// 音量を変更（SE用）
+	ApplyVolume(id, handle, seVolume_);
+
+	// ループ再生
+	PlaySoundMem(handle, DX_PLAYTYPE_LOOP, true);
+}
+
+void AudioManager::StopSE(void)
+{
+	// 何も再生されていないなら何もしない
+	if (currentLoopSe_ == SoundID::NONE)
+		return;
+
+	// IDからサウンドハンドルを抽出
+	auto it = handles_.find(currentLoopSe_);
+
+	// サウンドが読み込まれているか？
+	if (it != handles_.end() && it->second >= 0)
+		// 読み込まれているのでサウンドを止める
+		StopSoundMem(it->second);
+
+	// 現在のループSEを再生していない状態に更新
+	currentLoopSe_ = SoundID::NONE;
+}
+
+void AudioManager::DeleteAll(void)
+{
+	// 全てのサウンドを削除
+	for (const auto& pair : handles_)
+	{
+		// 読み込み失敗（-1）は消すものが無い
+		if (pair.second >= 0)
+		{
+			DeleteSoundMem(pair.second);
+		}
+	}
+
+	// 配列をクリア
+	handles_.clear();
+
+	currentBgm_ = SoundID::NONE;
+	currentLoopSe_ = SoundID::NONE;
+}
+
+void AudioManager::SetBgmVolume(int volume)
+{
+	// 0 ～ 100 までに収める
+	bgmVolume_ = Clamp(volume, VOLUME_MAX);
+
+	// 鳴っているBGMにもすぐ反映する
+	RefreshPlayingVolume();
+}
+
+void AudioManager::SetSeVolume(int volume)
+{
+	// 0 ～ 100 までに収める
+	seVolume_ = Clamp(volume, VOLUME_MAX);
+
+	// 鳴っているループSEにもすぐ反映する
+	RefreshPlayingVolume();
+}
+
+void AudioManager::SetMasterVolume(int volume)
+{
+	// 0 ～ 100 までに収める
+	masterVolume_ = Clamp(volume, VOLUME_MAX);
+
+	// 鳴っているBGM・ループSEにもすぐ反映する
+	RefreshPlayingVolume();
+}
+
+int AudioManager::GetHandle(SoundID id)
+{
+	// 読み込み済み（失敗済みも含む）ならそれを返す
+	auto it = handles_.find(id);
+	if (it != handles_.end())
+		return it->second;
+
+	// テーブルに無い ID
+	const SoundData* data = SoundTable::Find(id);
+	if (data == nullptr)
+		return -1;
+
+	// その場で読み込む（失敗したら -1 を覚えておき、以後は読み込みを試さない）
+	const int handle = LoadSoundMem(data->path.c_str());
+	handles_[id] = handle;
+	return handle;
+}
+
+void AudioManager::ApplyVolume(SoundID id, int handle, int categoryVolume) const
+{
+	if (handle < 0)
+		return;
+
+	// この音だけの音量（%）
+	const SoundData* data = SoundTable::Find(id);
+	const int soundVolume = (data != nullptr) ? Clamp(data->volume, 100) : 100;
+
+	// 実音量（0～255）＝ 255 × 音ごと(%) × BGM/SE × マスター
+	const int volume = 255 * soundVolume * categoryVolume * masterVolume_ / (100 * VOLUME_MAX * VOLUME_MAX);
+
+	// 音量を変更
+	ChangeVolumeSoundMem(volume, handle);
+}
+
+void AudioManager::RefreshPlayingVolume(void)
+{
+	// 再生中のBGM
+	if (currentBgm_ != SoundID::NONE)
+	{
+		auto it = handles_.find(currentBgm_);
+		if (it != handles_.end())
+			ApplyVolume(currentBgm_, it->second, bgmVolume_);
+	}
+
+	// 再生中のループSE
+	if (currentLoopSe_ != SoundID::NONE)
+	{
+		auto it = handles_.find(currentLoopSe_);
+		if (it != handles_.end())
+			ApplyVolume(currentLoopSe_, it->second, seVolume_);
+	}
+}

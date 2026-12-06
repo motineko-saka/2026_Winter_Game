@@ -1,5 +1,6 @@
 ﻿#include "BattleScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
+#include "../../../AppSystem/Config/GameConfig.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -21,44 +22,44 @@
 namespace
 {
 	// ---------- 入力の共通化（キー割り当てをここで一元管理） ----------
-	// 押されたら効果音も鳴らす（Sound.csv の decide / cancel / cursor）
-	bool WithSe(bool pressed, const char* se)
+	// 押されたら効果音も鳴らす（SoundTable の SE_DECIDE / SE_CANCEL / SE_CURSOR）
+	bool WithSe(bool pressed, SoundID se)
 	{
 		if (pressed)
 		{
-			SoundManager::GetInstance().PlaySe(se);
+			AudioManager::GetInstance()->PlaySE(se);
 		}
 		return pressed;
 	}
 
 	bool IsConfirm(InputManager* in)	// 決定：Enter / Space
 	{
-		return WithSe(in->IsTrgDown(KEY_INPUT_RETURN) || in->IsTrgDown(KEY_INPUT_SPACE), "decide");
+		return WithSe(in->IsTrgDown(KEY_INPUT_RETURN) || in->IsTrgDown(KEY_INPUT_SPACE), SoundID::SE_DECIDE);
 	}
 
 	bool IsCancel(InputManager* in)		// 戻る・キャンセル：BackSpace / Esc
 	{
-		return WithSe(in->IsTrgDown(KEY_INPUT_BACK) || in->IsTrgDown(KEY_INPUT_ESCAPE), "cancel");
+		return WithSe(in->IsTrgDown(KEY_INPUT_BACK) || in->IsTrgDown(KEY_INPUT_ESCAPE), SoundID::SE_CANCEL);
 	}
 
 	bool IsUp(InputManager* in)			// 上：↑ / W
 	{
-		return WithSe(in->IsTrgDown(KEY_INPUT_UP) || in->IsTrgDown(KEY_INPUT_W), "cursor");
+		return WithSe(in->IsTrgDown(KEY_INPUT_UP) || in->IsTrgDown(KEY_INPUT_W), SoundID::SE_CURSOR);
 	}
 
 	bool IsDown(InputManager* in)		// 下：↓ / S
 	{
-		return WithSe(in->IsTrgDown(KEY_INPUT_DOWN) || in->IsTrgDown(KEY_INPUT_S), "cursor");
+		return WithSe(in->IsTrgDown(KEY_INPUT_DOWN) || in->IsTrgDown(KEY_INPUT_S), SoundID::SE_CURSOR);
 	}
 
 	bool IsLeft(InputManager* in)		// 左：← / A
 	{
-		return WithSe(in->IsTrgDown(KEY_INPUT_LEFT) || in->IsTrgDown(KEY_INPUT_A), "cursor");
+		return WithSe(in->IsTrgDown(KEY_INPUT_LEFT) || in->IsTrgDown(KEY_INPUT_A), SoundID::SE_CURSOR);
 	}
 
 	bool IsRight(InputManager* in)		// 右：→ / D
 	{
-		return WithSe(in->IsTrgDown(KEY_INPUT_RIGHT) || in->IsTrgDown(KEY_INPUT_D), "cursor");
+		return WithSe(in->IsTrgDown(KEY_INPUT_RIGHT) || in->IsTrgDown(KEY_INPUT_D), SoundID::SE_CURSOR);
 	}
 
 	// スプライトシートを1コマずつに分割して読み込む（keyごとにキャッシュ）。画像なし・読み込み失敗ならnullptr
@@ -205,9 +206,9 @@ void BattleScene::SetPlayerSprite(const std::string& path, int frames, int colum
 
 void BattleScene::Init(void)
 {
-	// 野生とトレーナーで BGM を変える（Sound.csv の battle_wild / battle_trainer）
+	// 野生とトレーナーで BGM を変える（SoundTable の BGM_BATTLE_WILD / BGM_BATTLE_TRAINER）
 	// ※PushScene では Init だけが呼ばれる（Load / LoadEnd は呼ばれない）ので、ここで鳴らす
-	SoundManager::GetInstance().PlayBgm(trainer_ != nullptr ? "battle_trainer" : "battle_wild");
+	AudioManager::GetInstance()->PlayBGM(trainer_ != nullptr ? SoundID::BGM_BATTLE_TRAINER : SoundID::BGM_BATTLE_WILD);
 
 	sendOut_ = {};
 	catch_ = {};
@@ -589,7 +590,7 @@ void BattleScene::UpdateMessageTyping(void)
 		return;
 	}
 	// 1フレーム（1/60秒）に すすむ文字数。全角は2バイトなので、バイト数に なおして足す
-	const float chars = static_cast<float>(SoundManager::GetInstance().GetTextCharsPerSec() / 60.0);
+	const float chars = static_cast<float>(GameConfig::GetInstance().GetTextCharsPerSec() / 60.0);
 	msgShown_ = std::min(static_cast<float>(msg_.size()), msgShown_ + chars * 2.0f);
 }
 
@@ -1155,7 +1156,7 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 		}
 		{
 			const std::string text = "やった！ " + name + "を つかまえた！";
-			Push([this, text]() { SoundManager::GetInstance().PlaySe("catch"); Say(text); });
+			Push([this, text]() { AudioManager::GetInstance()->PlaySE(SoundID::SE_CATCH); Say(text); });
 		}
 		// ニックネームを つけるか きいてから、手持ち（満員なら ボックス）に 入れる
 		Push([this]() { AskNickname(); });
@@ -1458,7 +1459,7 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		}
 		dmg *= Rand(85, 100) / 100.0f;
 
-		SoundManager::GetInstance().PlaySe(eff > 1.0f ? "hit_super" : (eff < 1.0f ? "hit_weak" : "hit"));
+		AudioManager::GetInstance()->PlaySE(eff > 1.0f ? SoundID::SE_HIT_SUPER : (eff < 1.0f ? SoundID::SE_HIT_WEAK : SoundID::SE_HIT));
 
 		dealt = std::max(1, static_cast<int>(dmg));
 		dealt = std::min(dealt, d.mon->currentHp);
@@ -1750,7 +1751,7 @@ void BattleScene::EndOfTurnDamage(int side)
 void BattleScene::OnFaint(int side)
 {
 	Say(Name(side) + "は たおれた！");
-	SoundManager::GetInstance().PlaySe("faint");
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_FAINT);
 
 	if (side == ENEMY)
 	{
@@ -1769,7 +1770,7 @@ void BattleScene::OnFaint(int side)
 		if (result_ == Result::NONE)
 		{
 			result_ = Result::WIN;
-			SoundManager::GetInstance().PlayBgm("victory");
+			AudioManager::GetInstance()->PlayBGM(SoundID::BGM_VICTORY);
 		}
 		Push([this, exp, evs]() { GainPartyExp(exp, evs); });
 		if (trainer_ != nullptr)
@@ -1840,7 +1841,7 @@ void BattleScene::GainMonsterExp(int partyIndex, int amount)
 	{
 		{
 			const std::string text = p->nickname + "は レベル" + std::to_string(r.newLevel) + "に あがった！";
-			Push([this, text]() { SoundManager::GetInstance().PlaySe("levelup"); Say(text); });
+			Push([this, text]() { AudioManager::GetInstance()->PlaySE(SoundID::SE_LEVELUP); Say(text); });
 		}
 		CheckEvolution(*p, r.newLevel);	// 実際の進化はバトル終了後（ENDでEnterを押したあと）
 	}
@@ -2137,7 +2138,7 @@ void BattleScene::StartMoveAnim(const MoveData& move, int atk)
 	moveAnim_ = {};
 
 	// オプションで「技の エフェクト：みない」なら、演出を とばす（ダメージや効果は そのまま）
-	if (!SoundManager::GetInstance().IsMoveEffectOn())
+	if (!GameConfig::GetInstance().IsMoveEffectOn())
 	{
 		return;
 	}

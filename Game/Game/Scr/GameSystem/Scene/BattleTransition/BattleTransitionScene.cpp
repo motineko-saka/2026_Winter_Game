@@ -4,7 +4,7 @@
 #include <DxLib.h>
 #include "../SceneManager.h"
 #include "../BattleScene/BattleScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 
 namespace
 {
@@ -167,7 +167,7 @@ void BattleTransitionScene::Start(std::shared_ptr<BattleScene> battle, BattleInt
 	battle->SetIntro(intro);	// 戦闘画面の 最初に おおいを 外す 演出を 入れる
 
 	// 戦闘の BGM は 演出の はじめから 鳴らす（戦闘画面でも おなじ曲なので 鳴らしなおさない）
-	SoundManager::GetInstance().PlayBgm(intro == BattleIntro::TRAINER ? "battle_trainer" : "battle_wild");
+	AudioManager::GetInstance()->PlayBGM(intro == BattleIntro::TRAINER ? SoundID::BGM_BATTLE_TRAINER : SoundID::BGM_BATTLE_WILD);
 
 	auto scene = std::make_shared<BattleTransitionScene>();
 	scene->battle_ = battle;

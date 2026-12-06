@@ -1,5 +1,5 @@
 ﻿#include "DexScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 
 #include <algorithm>
 #include <DxLib.h>
@@ -107,7 +107,7 @@ void DexScene::Update(void)
 	if (data_ == nullptr || dex_ == nullptr || ids_.empty()
 		|| Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK))
 	{
-		SoundManager::GetInstance().PlaySe("cancel");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
 		Close();
 		return;
 	}
@@ -123,7 +123,7 @@ void DexScene::Update(void)
 	if (next != cursor_)
 	{
 		cursor_ = next;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 
 	// カーソルが見える範囲に一覧をずらす

@@ -1,4 +1,5 @@
-#include "../Sound/SoundManager.h"
+#include "../Audio/AudioManager.h"
+#include "../Config/GameConfig.h"
 #include "Application.h"
 
 #include <DxLib.h>
@@ -65,8 +66,11 @@ void Application::Init(void)
 	// Camera2D のシングルトンを生成
 	Camera2D::CreateInstance();
 
-	// サウンド（Data/CSVData/Sound.csv と Data/Save/config.csv を読む）
-	SoundManager::GetInstance().Load();
+	// サウンド（鳴らす音は SoundTable、音量などの設定は Data/Save/config.csv）
+	AudioManager::CreateInstance();
+	AudioManager::GetInstance()->Init();
+	GameConfig::GetInstance().Load();
+	AudioManager::GetInstance()->LoadSceneSound(LoadScene::SYSTEM);	// どこでも鳴る音は先に読み込んでおく
 
 	// データチェック（Debug ビルドだけ。CSV や 台本の まちがいを DataCheck.txt に 書き出す）
 	DataChecker::RunAtStartup();
@@ -125,7 +129,8 @@ void Application::Release(void)
 	delete fps_;
 
 	// サウンド解放（DxLib_End より前に）
-	SoundManager::GetInstance().Release();
+	AudioManager::GetInstance()->DeleteAll();
+	AudioManager::DeleteInstance();
 
 	// DxLib終了
 	if (DxLib_End() == -1)

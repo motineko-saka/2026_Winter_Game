@@ -1,5 +1,5 @@
 ﻿#include "GameScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -59,6 +59,11 @@ namespace
 	// このトレーナー（Trainer.csv の id）に勝ったらゲームクリア
 	// ※GrandPalace.csv の統率者（グランドマスター）がいればそちらが優先。これは CSV が無いときの予備
 	const int CLEAR_TRAINER_ID = 105;
+
+	// ---------- 一旦のゲームクリア（体験版） ----------
+	// このパレス（Palace.csv の パレスID）の主に勝ったら、ロザリオの演出のあとに ゲームクリア画面を出す
+	// 0 にすると、この一旦のクリアは出なくなる（大宮殿の統率者に勝ったときだけクリア）
+	const int FIRST_CLEAR_PALACE_ID = 1;
 
 	// ---------- はじめからのときの持ち物 ----------
 	// true にすると、テスト用に Item.csv の ID 1〜20 を5個ずつ持たせる（デバッグ用）
@@ -401,6 +406,7 @@ void GameScene::Init(void)
 	trainerTileOverride_.clear();
 	trainerEventPhase_ = TrainerEventPhase::NONE;
 	currentSlot_ = -1;
+	pendingFirstClear_ = false;
 	playFrames_ = 0;
 
 	healStageId_ = -1;
@@ -460,6 +466,14 @@ void GameScene::Load(void)
 
 void GameScene::LoadEnd(void)
 {
+	// サウンド：タイトルの音を消して、フィールドとバトルの音を読み込む
+	// （バトルはフィールドの上に急に積まれるので、先に読み込んでおく）
+	AudioManager* audio = AudioManager::GetInstance();
+	audio->DeleteSceneSound(LoadScene::TITLE);
+	audio->DeleteSceneSound(LoadScene::GAME_CLEAR);
+	audio->LoadSceneSound(LoadScene::GAME);
+	audio->LoadSceneSound(LoadScene::BATTLE);
+
 	StageManager::GetInstance()->LoadEnd();
 
 	player_->LoadEnd();
@@ -479,6 +493,21 @@ void GameScene::Update(void)
 {
 	// プレイ時間
 	playFrames_++;
+
+	// 最初のパレスの主に勝ったあと、ロザリオの演出（台本）が終わってこの画面に戻ってきたら ゲームクリア画面へ
+	// ※CheckBattleResult より前に見るので、台本を積んだのと同じフレームでは出ない
+	if (pendingFirstClear_)
+	{
+		pendingFirstClear_ = false;
+
+		// クリアした状態で自動セーブ（次に「つづきから」で始めると、パレス1の主を倒したところから）
+		const bool saved = SaveGame();
+
+		auto clear = std::make_shared<GameClearScene>();
+		SceneManager::GetInstance()->PushScene(clear);
+		clear->SetSaveResult(saved ? GameClearScene::SaveResult::SAVED : GameClearScene::SaveResult::FAILED);
+		return;
+	}
 
 	// バトルが終わっていたら、結果を受け取って処理する
 	CheckBattleResult();
@@ -500,12 +529,8 @@ void GameScene::Update(void)
 	}
 #endif
 
-	// フィールドのBGM（Sound.csv に field_<ステージID> があればそれ、なければ field）
-	{
-		SoundManager& sound = SoundManager::GetInstance();
-		const std::string stageKey = "field_" + std::to_string(StageManager::GetInstance()->GetCurrentStageId());
-		sound.PlayBgm(sound.HasSound(stageKey) ? stageKey : "field");
-	}
+	// フィールドのBGM（ステージ専用の曲があればそれ、なければ BGM_FIELD。SoundTable::GetFieldBgm）
+	AudioManager::GetInstance()->PlayBGM(SoundTable::GetFieldBgm(StageManager::GetInstance()->GetCurrentStageId()));
 
 	if (stageNameTimer_ > 0)
 	{
@@ -862,10 +887,16 @@ void GameScene::CheckBattleResult(void)
 		{
 			flags_.On(PalaceData::RosarioFlag(palace->id));
 			palaceData_.SyncRosarioFlags(flags_);
-			SoundManager::GetInstance().PlaySe("item");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_ITEM);
 			if (!palace->winScript.empty())
 			{
 				StartStory(palace->winScript);		// 「ロザリオを てにいれた！」などの演出
+			}
+
+			// 最初のパレスをクリアしたら、一旦のゲームクリア（演出が終わってから出す）
+			if (FIRST_CLEAR_PALACE_ID > 0 && palace->id == FIRST_CLEAR_PALACE_ID)
+			{
+				pendingFirstClear_ = true;
 			}
 		}
 
@@ -1654,7 +1685,7 @@ void GameScene::GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY
 
 void GameScene::StartTrainerEvent(const TrainerSpawn& spawn, int tileX, int tileY, int gap)
 {
-	SoundManager::GetInstance().PlaySe("alert");	// 見つかった！
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_ALERT);	// 見つかった！
 
 	eventSpawn_ = spawn;
 	eventStartX_ = tileX;

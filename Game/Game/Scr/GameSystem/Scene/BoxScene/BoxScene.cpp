@@ -1,6 +1,6 @@
 ﻿#include "BoxScene.h"
 #include "../../UI/StatRadar.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 
 #include <algorithm>
 #include <DxLib.h>
@@ -35,30 +35,30 @@ namespace
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
 
-	// 押されたら効果音も鳴らす（Sound.csv の decide / cancel / cursor）
-	bool WithSe(bool pressed, const char* se)
+	// 押されたら効果音も鳴らす（SoundTable の SE_DECIDE / SE_CANCEL / SE_CURSOR）
+	bool WithSe(bool pressed, SoundID se)
 	{
 		if (pressed)
 		{
-			SoundManager::GetInstance().PlaySe(se);
+			AudioManager::GetInstance()->PlaySE(se);
 		}
 		return pressed;
 	}
 
 	bool IsDecide(void)
 	{
-		return WithSe(Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE), "decide");
+		return WithSe(Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE), SoundID::SE_DECIDE);
 	}
 
 	bool IsCancel(void)
 	{
-		return WithSe(Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK), "cancel");
+		return WithSe(Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK), SoundID::SE_CANCEL);
 	}
 
-	bool IsUp(void) { return WithSe(Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_W), "cursor"); }
-	bool IsDown(void) { return WithSe(Trg(KEY_INPUT_DOWN) || Trg(KEY_INPUT_S), "cursor"); }
-	bool IsLeft(void) { return WithSe(Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_A), "cursor"); }
-	bool IsRight(void) { return WithSe(Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_D), "cursor"); }
+	bool IsUp(void) { return WithSe(Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_W), SoundID::SE_CURSOR); }
+	bool IsDown(void) { return WithSe(Trg(KEY_INPUT_DOWN) || Trg(KEY_INPUT_S), SoundID::SE_CURSOR); }
+	bool IsLeft(void) { return WithSe(Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_A), SoundID::SE_CURSOR); }
+	bool IsRight(void) { return WithSe(Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_D), SoundID::SE_CURSOR); }
 
 	const char* TypeName(ElementType t)
 	{

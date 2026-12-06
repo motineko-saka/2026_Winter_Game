@@ -1,5 +1,5 @@
 ﻿#include "TitleScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 #include "../SceneManager.h"
 #include "../GameEndScene/GameEndScene.h"
 #include "../GameScene/GameScene.h"
@@ -26,12 +26,19 @@ void TitleScene::Load(void)
 
 void TitleScene::LoadEnd(void)
 {
+	// サウンド：ゲーム中の音を消して、タイトルの音を読み込む
+	AudioManager* audio = AudioManager::GetInstance();
+	audio->DeleteSceneSound(LoadScene::GAME);
+	audio->DeleteSceneSound(LoadScene::BATTLE);
+	audio->DeleteSceneSound(LoadScene::GAME_CLEAR);
+	audio->LoadSceneSound(LoadScene::TITLE);
+
 	Init();
 }
 
 void TitleScene::Update(void)
 {
-	SoundManager::GetInstance().PlayBgm("title");
+	AudioManager::GetInstance()->PlayBGM(SoundID::BGM_TITLE);
 	// ポーズ画面を積む
 	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE))
 	{

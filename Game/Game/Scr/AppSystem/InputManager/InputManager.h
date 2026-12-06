@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include <set>
 #include <Dxlib.h>
 #include "../../Common/Vector2.h"
 
@@ -85,6 +86,13 @@ public:
 	// キーを離した時の判定
 	bool IsTrgUp(int key) const;
 
+	// そのキーだけの押下判定（W と ↑ のような「同じ意味のキーの組」を使わない）
+	// パッドのボタンも入る。ノベル（Novel.hpp）のように、キーを1つずつ見たいところで使う
+	bool IsRawNew(int key) const;
+
+	// Xbox のパッド（XInput）が1つでも つながっているか
+	bool IsPadConnected(void) const { return padConnected_; }
+
 	// マウス座標の取得
 	Vector2 GetMousePos(void) const;
 
@@ -159,6 +167,15 @@ private:
 
 	// パッド情報
 	JOYPAD_IN_STATE padInfos_[5];
+
+	// ---------- Xbox パッド → キーボードのキー ----------
+	// このフレームで パッドによって「押されている」ことにするキー（KEY_INPUT_～）
+	// Update で CheckHitKey の結果と合わせるので、どのシーンも キーボードと同じ判定でパッドが使える
+	std::set<int> padKeys_;
+	bool padConnected_ = false;
+
+	// Xbox パッド（XInput）の状態を読み、padKeys_ を作り直す
+	void UpdatePadKeys(void);
 
 	// デフォルトコンストラクタをprivateにして、
 	// 外部から生成できない様にする

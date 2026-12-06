@@ -1,5 +1,6 @@
 #include "NovelScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
+#include "../../../AppSystem/Config/GameConfig.h"
 #include <cstdlib>
 #include "../SceneManager.h"
 #include "../BattleScene/BattleScene.h"
@@ -43,9 +44,12 @@ void NovelScene::Init(void)
 
 	// キーボード操作のみ（マウスは使わない）
 	novel_.cfg.useMouse = false;
-	novel_.cfg.bgmVolume = SoundManager::GetInstance().GetBgmVolume();	// オプションの音量に合わせる
-	novel_.cfg.seVolume = SoundManager::GetInstance().GetSeVolume();
-	novel_.cfg.charsPerSec = SoundManager::GetInstance().GetTextCharsPerSec();	// オプションの「文字の はやさ」
+
+	// キーは InputManager から読む（Xbox パッドのボタンも キーとして入ってくる）
+	novel_.cfg.keyDown = [](int key) { return InputManager::GetInstance()->IsRawNew(key); };
+	novel_.cfg.bgmVolume = AudioManager::GetInstance()->GetBgmVolume();	// オプションの音量に合わせる
+	novel_.cfg.seVolume = AudioManager::GetInstance()->GetSeVolume();
+	novel_.cfg.charsPerSec = GameConfig::GetInstance().GetTextCharsPerSec();	// オプションの「文字の はやさ」
 
 	// 画面サイズに合わせる
 	novel_.cfg.charaDir = "Data/Image/Character";
@@ -172,7 +176,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		const int count = (args.size() > 1) ? std::atoi(args[1].c_str()) : 1;
 		if (count >= 0)
 		{
-			SoundManager::GetInstance().PlaySe("item");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_ITEM);
 			return inventory_->Add(itemId, count);
 		}
 		return inventory_->Remove(itemId, -count);
@@ -232,7 +236,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 	if (name == "heal")
 	{
 		party_->HealAll(*data_);
-		SoundManager::GetInstance().PlaySe("heal");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_HEAL);
 		if (onHeal_)
 		{
 			onHeal_();

@@ -1,4 +1,5 @@
 ﻿#include "DataChecker.h"
+#include "../../AppSystem/Audio/SoundTable.h"
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
@@ -1507,16 +1508,22 @@ void DataChecker::CheckBallEffects(void)
 
 void DataChecker::CheckSounds(void)
 {
-	const std::string file = CSV_DIR + "Sound.csv";
-	std::vector<Row> rows;
-	ReadRows(file, rows, false);
-	for (const Row& r : rows)
+	// 音は SoundTable.cpp に書いてある
+	for (LoadScene scene : ALL_LOAD_SCENES)
 	{
-		const std::string path = Cell(r.cells, 1);
-		if (!path.empty() && !FileExists(path))
+		const SoundTableMap* table = SoundTable::GetTable(scene);
+		if (table == nullptr)
 		{
-			// 音は 無くても 無音で 進むので 注意 だけ
-			Warn(At(file, r.line), "「" + Cell(r.cells, 0) + "」の 音「" + path + "」が 見つかりません（無音に なります）");
+			continue;
+		}
+		for (const auto& pair : *table)
+		{
+			const SoundData& data = pair.second;
+			if (!data.path.empty() && !FileExists(data.path))
+			{
+				// 音は 無くても 無音で 進むので 注意 だけ
+				Warn("SoundTable.cpp", "音「" + data.path + "」が 見つかりません（無音に なります）");
+			}
 		}
 	}
 }

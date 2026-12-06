@@ -1,5 +1,6 @@
 #include "PauseScene.h"
-#include "../../../AppSystem/Sound/SoundManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
+#include "../../../AppSystem/Config/GameConfig.h"
 
 #include <algorithm>
 #include <memory>
@@ -83,7 +84,7 @@ namespace
 
 	// オプションの項目
 	const int OPTION_COUNT = 4;
-	const char* const TEXT_SPEED_LABELS[SoundManager::TEXT_SPEED_COUNT] = { "おそい", "ふつう", "はやい" };
+	const char* const TEXT_SPEED_LABELS[GameConfig::TEXT_SPEED_COUNT] = { "おそい", "ふつう", "はやい" };
 
 	const char* CategoryName(MoveCategory c)
 	{
@@ -108,24 +109,24 @@ namespace
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
 
-	// 押されたら効果音も鳴らす（Sound.csv の decide / cancel / cursor）
-	bool WithSe(bool pressed, const char* se)
+	// 押されたら効果音も鳴らす（SoundTable の SE_DECIDE / SE_CANCEL / SE_CURSOR）
+	bool WithSe(bool pressed, SoundID se)
 	{
 		if (pressed)
 		{
-			SoundManager::GetInstance().PlaySe(se);
+			AudioManager::GetInstance()->PlaySE(se);
 		}
 		return pressed;
 	}
 
 	bool IsDecide(void)
 	{
-		return WithSe(Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE), "decide");
+		return WithSe(Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE), SoundID::SE_DECIDE);
 	}
 
 	bool IsCancel(void)
 	{
-		return WithSe(Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK), "cancel");
+		return WithSe(Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK), SoundID::SE_CANCEL);
 	}
 
 	const char* TypeName(ElementType t)
@@ -522,14 +523,14 @@ void PauseScene::UpdatePartyDetail(void)
 		partyCursor_ = (partyCursor_ + count - 1) % count;
 		detailMoveCursor_ = 0;
 		detailSwapFrom_ = -1;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 	else if (Trg(KEY_INPUT_RIGHT))
 	{
 		partyCursor_ = (partyCursor_ + 1) % count;
 		detailMoveCursor_ = 0;
 		detailSwapFrom_ = -1;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 
 	// Q／E で ページを きりかえる（つよさ・わざ ⇔ のうりょく・どりょくち）
@@ -537,7 +538,7 @@ void PauseScene::UpdatePartyDetail(void)
 	{
 		detailPage_ = 1 - detailPage_;
 		detailSwapFrom_ = -1;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 	if (detailPage_ == 1)
 	{
@@ -701,20 +702,21 @@ void PauseScene::UpdateOption(void)
 	}
 	if (dir != 0)
 	{
-		SoundManager& sound = SoundManager::GetInstance();
+		AudioManager* sound = AudioManager::GetInstance();
+		GameConfig& config = GameConfig::GetInstance();
 		switch (optionCursor_)
 		{
-		case 0:	sound.SetBgmVolume(sound.GetBgmVolume() + dir * 10);	break;
-		case 1:	sound.SetSeVolume(sound.GetSeVolume() + dir * 10);		break;
-		case 2:	sound.SetTextSpeed(sound.GetTextSpeed() + dir);			break;	// おそい／ふつう／はやい
-		case 3:	sound.SetMoveEffectOn(dir < 0);							break;	// ←：みる　→：みない
+		case 0:	sound->SetBgmVolume(sound->GetBgmVolume() + dir * 10);	break;
+		case 1:	sound->SetSeVolume(sound->GetSeVolume() + dir * 10);		break;
+		case 2:	config.SetTextSpeed(config.GetTextSpeed() + dir);			break;	// おそい／ふつう／はやい
+		case 3:	config.SetMoveEffectOn(dir < 0);							break;	// ←：みる　→：みない
 		}
-		sound.PlaySe("cursor");		// SEの音量を確かめられるように
+		sound->PlaySE(SoundID::SE_CURSOR);		// SEの音量を確かめられるように
 	}
 
 	if (IsCancel() || IsDecide())
 	{
-		SoundManager::GetInstance().SaveConfig();
+		GameConfig::GetInstance().Save();
 		mode_ = Mode::MENU;
 	}
 }
@@ -784,12 +786,12 @@ void PauseScene::MoveCursor(int& cursor, int count)
 	if (Trg(KEY_INPUT_UP))
 	{
 		cursor = (cursor + count - 1) % count;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 	else if (Trg(KEY_INPUT_DOWN))
 	{
 		cursor = (cursor + 1) % count;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 }
 
@@ -1080,7 +1082,7 @@ void PauseScene::UpdatePartyForgetConfirm(void)
 	if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN))
 	{
 		confirmCursor_ = 1 - confirmCursor_;
-		SoundManager::GetInstance().PlaySe("cursor");
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 
 	if (!IsDecide())
@@ -1213,7 +1215,7 @@ void PauseScene::DebugRareCandy(void)
 		return;
 	}
 
-	SoundManager::GetInstance().PlaySe("levelup");
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_LEVELUP);
 	pages.push_back({ "[DEBUG] ふしぎなアメを つかった！", nick + "は レベル" + std::to_string(r.newLevel) + "に あがった！" });
 	for (int id : r.learnedMoves)
 	{
@@ -1240,7 +1242,7 @@ void PauseScene::DebugRareCandy(void)
 		const int toId = evo->toId;
 		if (MonsterGrowth::Evolve(*data_, *mon, toId))
 		{
-			SoundManager::GetInstance().PlaySe("levelup");
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_LEVELUP);
 			pages.push_back({ "おや…？ " + nick + "の ようすが…！", "おめでとう！ " + nick + "は " + data_->GetMonster(toId)->name + "に しんかした！" });
 
 			// 進化後の種族が このレベルで 覚える技
@@ -2089,7 +2091,8 @@ void PauseScene::DrawOption(void)
 	DrawWindow(SX(120), SY(110), SX(520), SY(370));
 	DrawFormatString(SX(150), SY(130), BLACK, "オプション");
 
-	const SoundManager& sound = SoundManager::GetInstance();
+	const AudioManager* sound = AudioManager::GetInstance();
+	const GameConfig& config = GameConfig::GetInstance();
 	const char* labels[OPTION_COUNT] = { "BGM の おおきさ", "こうかおんの おおきさ", "もじの はやさ", "わざの エフェクト" };
 	for (int i = 0; i < OPTION_COUNT; i++)
 	{
@@ -2103,7 +2106,7 @@ void PauseScene::DrawOption(void)
 		if (i <= 1)
 		{
 			// 音量：10段階のメーター
-			const int value = (i == 0) ? sound.GetBgmVolume() : sound.GetSeVolume();
+			const int value = (i == 0) ? sound->GetBgmVolume() : sound->GetSeVolume();
 			for (int k = 0; k < 10; k++)
 			{
 				const int bx = SX(340 + k * 16);
@@ -2115,16 +2118,16 @@ void PauseScene::DrawOption(void)
 		else if (i == 2)
 		{
 			// 文字の はやさ：えらんでいる ものを 色つきで
-			for (int k = 0; k < SoundManager::TEXT_SPEED_COUNT; k++)
+			for (int k = 0; k < GameConfig::TEXT_SPEED_COUNT; k++)
 			{
-				const bool on = (k == sound.GetTextSpeed());
+				const bool on = (k == config.GetTextSpeed());
 				DrawFormatString(SX(340 + k * 58), y, on ? ORANGE : GRAY, "%s", TEXT_SPEED_LABELS[k]);
 			}
 		}
 		else
 		{
 			// 技の エフェクト：みる／みない
-			const bool on = sound.IsMoveEffectOn();
+			const bool on = config.IsMoveEffectOn();
 			DrawFormatString(SX(340), y, on ? ORANGE : GRAY, "みる");
 			DrawFormatString(SX(398), y, on ? GRAY : ORANGE, "みない");
 		}

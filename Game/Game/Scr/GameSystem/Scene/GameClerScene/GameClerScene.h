@@ -6,6 +6,14 @@ class GameClearScene : public SceneBase
 {
 public:
 
+	// 自動セーブの結果（画面の下に表示する）
+	enum class SaveResult
+	{
+		NONE,		// セーブしていない（表示しない）
+		SAVED,		// セーブできた
+		FAILED,		// セーブできなかった（空きスロットがない など）
+	};
+
 	GameClearScene(void);			// コンストラクタ
 	~GameClearScene(void) override;	// デストラクタ
 
@@ -21,4 +29,10 @@ public:
 private:
 
 	int timer_ = 0;
+	SaveResult saveResult_ = SaveResult::NONE;
+
+public:
+
+	// 自動セーブの結果を渡す（PushScene のあとに呼ぶ。Init で消されないように）
+	void SetSaveResult(SaveResult result) { saveResult_ = result; }
 };

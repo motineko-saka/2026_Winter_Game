@@ -108,6 +108,7 @@ private:
 	// セーブスロット
 	int loadSlot_ = -1;			// 始めるときに読み込むスロット（-1 なら「はじめから」）
 	int currentSlot_ = -1;		// 今のプレイの保存先スロット（-1 なら、最初のセーブで空きスロットを使う）
+	bool pendingFirstClear_ = false;	// 最初のパレスをクリアした → 台本が終わったら ゲームクリア画面を出す
 	int playFrames_ = 0;		// プレイ時間（フレーム数。60で割ると秒）
 
 	Player* player_ = nullptr;

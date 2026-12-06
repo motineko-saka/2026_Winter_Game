@@ -100,6 +100,10 @@ class Map:
             self.stamp(gridv, x, y)
             door = [(x + 2, y + 2), (x + 3, y + 2)]
             self.palace = (x, y)
+        elif kind.startswith('house:'):
+            # 入れる 家（house:中の ステージID）
+            self.stamp(gridv, x, y)
+            door = [(x + 1, y + 2)]
         else:
             raise ValueError(kind)
         for (dx, dy) in door:
@@ -386,6 +390,20 @@ def grand_city():
     m.building('chapel', 13, 24)
     m.building('shop', 40, 26)
     m.sign(2, 22, 'grand_city', ['ここは グランドシティ', 'リュウシ地方 いちばんの 都会の街'])
+    # マナーの せんせいの 家（赤い屋根）と りょうりにんの 家（青い屋根）。中は ステージ13・14
+    m.path(36, 35, 45, 35, PAVE)
+    m.building('house:13', 36, 32, HOUSE_R)
+    m.building('house:14', 40, 32, HOUSE_B)
+    # 町の 人の 立つ ところ（Event.csv の ID → マス）。ふさがないように keep に する
+    m.npcs = {
+        '11': (26, 15),     # おとこのこ（宮殿の 門の ちかく）
+        '12': (43, 28),     # おんなのこ（ショップの となり）
+        '19': (17, 28),     # ふじん（聖堂の となり）
+        '20': (23, 24),     # ほこらの もりびと（竜の 像の となり）
+        '30': (24, 25),     # 竜の 像（しらべると もりびとの 話）
+    }
+    for (x, y) in m.npcs.values():
+        m.keep[y][x] = True
     towers = [grid('tower_blue'), grid('tower_beige')]
     m.lots(towers + [OFFICE], 30, area=(1, 10, 54, 38), gap=0, ground_ok=(GRASS,))   # 中庭には たてない
     m.lots(towers, 10, area=(1, 31, 54, 38), gap=0, face_road=False)
@@ -450,6 +468,11 @@ def kamishiro():
 
 def finish_kamishiro(m):
     m.h, m.w = len(m.g), len(m.g[0])
+    # はじめて きたときの ナレーション（もとの town2_arrive は グランドシティへ うつした）
+    write_text('Data/Story/kamishiro_arrive.txt',
+               '// カミシロタウンに はじめて きたとき（1回だけ）\n#ナレーション\n'
+               'カミシロタウンに ついた！\\nここは 竜の しんわが のこる 神話の土地。\n')
+    m.events.append((0, 0, 'AUTO', '', 'Data/Story/kamishiro_arrive.txt', 1, ''))
     m.exits.append(('S', 15, 2, 'land'))
     return m
 
@@ -878,6 +901,8 @@ def main():
                 add(copy_interior(CHAPEL_SRC, cs, t.key + '_chapel', ''))
                 door_warp(t, door, cs, [(9, 9), (10, 9)], [(9, 10), (10, 10)])
                 inner.setdefault('chapel', []).append(cs)
+            elif kind.startswith('house:'):
+                door_warp(t, door, int(kind.split(':')[1]), [(9, 8)], [(9, 9)])
             elif kind == 'shop':
                 ss = 70 + i
                 add(copy_interior(SHOP_SRC, ss, t.key + '_shop', ''))
@@ -986,7 +1011,7 @@ def write_all(maps, inner, palace_sid, palace_color):
     write_lines(MAPDIR + 'StageList.csv', out)
 
     # ---- WarpList ----
-    drop = {(0, 1), (1, 0), (1, 2), (2, 1), (2, 3), (3, 2), (3, 4), (4, 3), (3, 5), (5, 3)}
+    drop = {(3, 13), (13, 3), (3, 14), (14, 3), (0, 1), (1, 0), (1, 2), (2, 1), (2, 3), (3, 2), (3, 4), (4, 3), (3, 5), (5, 3)}
     wl = read_lines(MAPDIR + 'WarpList.csv', cut_region=True)
     out = []
     for line in wl:
@@ -1011,7 +1036,10 @@ def write_all(maps, inner, palace_sid, palace_color):
     moved = {
         '9': (16,) + maps[16].guard[0], '10': (16,) + maps[16].guard[1],   # パレスの みはり → グランドシティの 門
         '17': (24, gx[0], 2), '18': (24, gx[1], 2),     # 大宮殿の 門番 → せきしょの町
+        '13': (16, 0, 0),                               # 2番めの 町に ついた ナレーション → グランドシティ
     }
+    for eid_, (x, y) in maps[16].npcs.items():           # カミシロタウンに いた 人 → グランドシティ（ストーリーの じゅんばん）
+        moved[eid_] = (16, x, y)
     out, originals = [], {}
     for line in ev:
         c = line.split(',')

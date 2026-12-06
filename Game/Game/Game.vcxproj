@@ -167,7 +167,9 @@
     <ClCompile Include="Scr\GameSystem\Scene\SceneManager.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\ShopScene\ShopScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\TitleScene\TitleScene.cpp" />
-    <ClCompile Include="Scr\AppSystem\Sound\SoundManager.cpp" />
+    <ClCompile Include="Scr\AppSystem\Audio\AudioManager.cpp" />
+    <ClCompile Include="Scr\AppSystem\Audio\SoundTable.cpp" />
+    <ClCompile Include="Scr\AppSystem\Config\GameConfig.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterDex.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\DexScene\DexScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Palace\PalaceData.cpp" />
@@ -179,7 +181,9 @@
     <ClCompile Include="Scr\Utility\Utility.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Scr\AppSystem\Sound\SoundManager.h" />
+    <ClInclude Include="Scr\AppSystem\Audio\AudioManager.h" />
+    <ClInclude Include="Scr\AppSystem\Audio\SoundTable.h" />
+    <ClInclude Include="Scr\AppSystem\Config\GameConfig.h" />
     <ClInclude Include="Scr\GameSystem\Scene\BattleTransition\BattleTransitionScene.h" />
     <ClInclude Include="Scr\GameSystem\UI\StatRadar.h" />
     <ClInclude Include="Scr\GameSystem\Scene\NameInputScene\NameInputScene.h" />

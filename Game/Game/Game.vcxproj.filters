@@ -75,7 +75,13 @@
     <ClCompile Include="Scr\AppSystem\Camera\Camera2D.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Scr\AppSystem\Sound\SoundManager.cpp">
+    <ClCompile Include="Scr\AppSystem\Audio\AudioManager.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Scr\AppSystem\Audio\SoundTable.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Scr\AppSystem\Config\GameConfig.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterDex.cpp">
@@ -233,7 +239,13 @@
     <ClInclude Include="Scr\AppSystem\Camera\Camera2D.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Scr\AppSystem\Sound\SoundManager.h">
+    <ClInclude Include="Scr\AppSystem\Audio\AudioManager.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Scr\AppSystem\Audio\SoundTable.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Scr\AppSystem\Config\GameConfig.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterDex.h">

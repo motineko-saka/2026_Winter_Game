@@ -125,7 +125,7 @@ void SaveSlotScene::Update(void)
 
 void SaveSlotScene::UpdateSelect(void)
 {
-	if (Trg(KEY_INPUT_ESCAPE))
+	if (Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK))	// BackSpace（パッドの B）でも もどる
 	{
 		SceneManager::GetInstance()->PopScene();
 		return;
@@ -177,7 +177,7 @@ void SaveSlotScene::UpdateConfirm(void)
 		confirmYes_ = !confirmYes_;
 	}
 
-	if (Trg(KEY_INPUT_ESCAPE))
+	if (Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK))
 	{
 		state_ = State::SELECT;
 		return;
