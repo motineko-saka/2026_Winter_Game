@@ -4,7 +4,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <fstream>
+#include <map>
 #include <DxLib.h>
+#include "../../Object/Stage/StageManager.h"
 #include "../SceneManager.h"
 #include "../PauseScene/PauseScene.h"
 #include "../NameInputScene/NameInputScene.h"
@@ -162,9 +165,81 @@ namespace
 	}
 }
 
+namespace
+{
+	// バトル背景の決まり（マップID → 背景画像）
+	const char* BATTLE_BG_CSV = "Data/CSVData/BattleBackground.csv";
+	const int BATTLE_BG_DEFAULT_ID = -1;	// CSV で マップIDを -1 にした行 ＝ 書いていないマップの背景
+
+	// BattleBackground.csv を読む（最初の1回だけ。あとは覚えておく）
+	const std::map<int, std::string>& GetBattleBackgrounds(void)
+	{
+		static std::map<int, std::string> table;
+		static bool loaded = false;
+		if (loaded)
+		{
+			return table;
+		}
+		loaded = true;
+
+		std::ifstream ifs(BATTLE_BG_CSV);
+		std::string line;
+		while (std::getline(ifs, line))
+		{
+			if (!line.empty() && line.back() == '\r')
+			{
+				line.pop_back();
+			}
+			if (line.empty() || line[0] == '#')
+			{
+				continue;	// 空行・コメント
+			}
+			const size_t comma = line.find(',');
+			if (comma == std::string::npos)
+			{
+				continue;
+			}
+			std::string path = line.substr(comma + 1);
+			const size_t comma2 = path.find(',');	// 3列目より うしろ（メモなど）は つかわない
+			if (comma2 != std::string::npos)
+			{
+				path = path.substr(0, comma2);
+			}
+			try
+			{
+				table[std::stoi(line.substr(0, comma))] = path;
+			}
+			catch (const std::exception&)
+			{
+				// 数字になっていない行は 読み飛ばす
+			}
+		}
+		return table;
+	}
+}
+
 BattleScene::BattleScene(void)
 	: rng_(std::random_device{}())
 {
+}
+
+void BattleScene::LoadBackground(void)
+{
+	bgLoaded_ = true;
+	bgHandle_ = -1;
+
+	const std::map<int, std::string>& table = GetBattleBackgrounds();
+	const int stageId = (StageManager::GetInstance() != nullptr) ? StageManager::GetInstance()->GetCurrentStageId() : BATTLE_BG_DEFAULT_ID;
+
+	auto it = table.find(stageId);
+	if (it == table.end())
+	{
+		it = table.find(BATTLE_BG_DEFAULT_ID);	// 書いていないマップは ふつうの背景
+	}
+	if (it != table.end())
+	{
+		bgHandle_ = LoadMonsterImage(it->second);	// 読めなかったら -1（いままでの 単色の背景になる）
+	}
 }
 
 BattleScene::~BattleScene(void)
@@ -420,8 +495,19 @@ void BattleScene::Draw(void)
 	// 現在の描画先サイズを取得（画面サイズ変更にも追従）
 	GetDrawScreenSize(&screenW_, &screenH_);
 
-	// 背景（画面全体）
-	DrawBox(0, 0, screenW_, screenH_, GetColor(190, 230, 190), TRUE);
+	// 背景（画面全体）。マップに合わせた画像。なければ いままでの 単色
+	if (!bgLoaded_)
+	{
+		LoadBackground();
+	}
+	if (bgHandle_ != -1)
+	{
+		DrawExtendGraph(0, 0, screenW_, screenH_, bgHandle_, FALSE);
+	}
+	else
+	{
+		DrawBox(0, 0, screenW_, screenH_, GetColor(190, 230, 190), TRUE);
+	}
 
 	// 進化中は専用の画面
 	if (evolveState_ != EvolveState::NONE)
@@ -561,6 +647,8 @@ void BattleScene::Release(void)
 	sendOut_ = {};
 	moveAnim_ = {};
 	images_.clear();
+	bgHandle_ = -1;			// 画像は images_ といっしょに消えている
+	bgLoaded_ = false;
 	steps_.clear();
 	learnQueue_.clear();
 	learnMons_.clear();

@@ -33,6 +33,8 @@ struct TrainerMasterData
 	int prize;						// 勝ったときの賞金
 	std::string introMessage;		// 勝負を仕掛けてくるときのセリフ（空なら出さない）
 	std::string defeatMessage;		// 負けたときのセリフ（空なら出さない）
+	std::string rematchMessage;		// 倒したあとに話しかけたときの「再戦する？」のセリフ（空ならふつうのセリフ）
+	std::string rematchDeclineMessage;	// 再戦で「いいえ」を選んだときのセリフ（空ならふつうのセリフ）
 	std::vector<TrainerPartyEntry> party;	// 出してくるモンスター（先頭から順に）
 };
 

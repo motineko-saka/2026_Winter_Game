@@ -1,11 +1,22 @@
 データチェックの けっか
-エラー 3件 ／ 注意 12件
+エラー 14件 ／ 注意 12件
   エラー … このままだと 動かない・読み込まれない
   注意   … 動くけれど たぶん まちがい（わざとなら そのままで よい）
 
 [エラー] Data/CSVData/MonsterMaster.csv 16行目：ヒヨグレイスの アイコン画像「Data/Image/Monster/15/015_flont.png」が 見つかりません
 [エラー] Data/CSVData/MonsterMaster.csv 16行目：ヒヨグレイスの 正面画像「Data/Image/Monster/15/015_flont.png」が 見つかりません
 [エラー] Data/CSVData/MonsterMaster.csv 16行目：ヒヨグレイスの 背面画像「Data/Image/Monster/15/015_back.png」が 見つかりません
+[エラー] Data/CSVData/Trainer.csv 15行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 16行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 17行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 18行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 19行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 20行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 21行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 22行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 23行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 24行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
+[エラー] Data/CSVData/Trainer.csv 25行目：列が 多すぎます（セリフに 半角の , が 入っていませんか？）
 [注意]   Data/CSVData/MonsterMaster.csv 122行目：フラスパー：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 123行目：ズッチ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 152行目：まなみ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）

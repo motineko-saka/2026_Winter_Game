@@ -1,0 +1,75 @@
+# バトルの背景（マップID,背景画像,メモ）
+# いまいる マップで 背景が きまる。マップIDが -1 の行は「ここに 書いていない マップ」の背景
+# 画像は 1280x720（ほかの大きさでも 画面いっぱいに のばす）。Tools/make_battle_bg.py で 作りなおせる
+#   草むら：Data/Image/Battle/bg_grass.png　屋内：bg_indoor.png　砂漠：bg_desert.png　海：bg_sea.png
+-1,Data/Image/Battle/bg_grass.png,書いていない マップ
+# ---- 草むら ----
+0,Data/Image/Battle/bg_grass.png,シモウミタウン
+1,Data/Image/Battle/bg_grass.png,1ばんどうろ
+2,Data/Image/Battle/bg_grass.png,2ばんどうろ
+3,Data/Image/Battle/bg_grass.png,カミシロタウン
+16,Data/Image/Battle/bg_grass.png,グランドシティ
+18,Data/Image/Battle/bg_grass.png,サニーシティ
+20,Data/Image/Battle/bg_grass.png,イヨカゼシティ
+21,Data/Image/Battle/bg_grass.png,ブレイドタウン
+22,Data/Image/Battle/bg_grass.png,ワルツタウン
+23,Data/Image/Battle/bg_grass.png,セトカシティ
+24,Data/Image/Battle/bg_grass.png,せきしょの町
+30,Data/Image/Battle/bg_grass.png,3ばんどうろ
+31,Data/Image/Battle/bg_grass.png,4ばんどうろ
+34,Data/Image/Battle/bg_grass.png,7ばんどうろ
+35,Data/Image/Battle/bg_grass.png,8ばんどうろ
+36,Data/Image/Battle/bg_grass.png,9ばんどうろ
+37,Data/Image/Battle/bg_grass.png,10ばんどうろ
+38,Data/Image/Battle/bg_grass.png,11ばんどうろ
+39,Data/Image/Battle/bg_grass.png,12ばんどうろ
+40,Data/Image/Battle/bg_grass.png,13ばんどうろ
+41,Data/Image/Battle/bg_grass.png,14ばんどうろ
+42,Data/Image/Battle/bg_grass.png,15ばんどうろ
+43,Data/Image/Battle/bg_grass.png,グランドロード
+# ---- 砂漠 ----
+17,Data/Image/Battle/bg_desert.png,サラウンドタウン
+32,Data/Image/Battle/bg_desert.png,5ばんどうろ
+33,Data/Image/Battle/bg_desert.png,6ばんどうろ
+# ---- 海 ----
+19,Data/Image/Battle/bg_sea.png,トモノタウン
+44,Data/Image/Battle/bg_sea.png,1すいどう
+45,Data/Image/Battle/bg_sea.png,2すいどう
+# ---- 屋内（家・宮殿・聖堂・お店） ----
+4,Data/Image/Battle/bg_indoor.png,グランドシティの宮殿
+5,Data/Image/Battle/bg_indoor.png,大宮殿（グランド・パレス）
+6,Data/Image/Battle/bg_indoor.png,06_home_1f
+7,Data/Image/Battle/bg_indoor.png,07_lab
+8,Data/Image/Battle/bg_indoor.png,黒宝の聖堂
+9,Data/Image/Battle/bg_indoor.png,09_kamishiro_shop
+10,Data/Image/Battle/bg_indoor.png,10_shimoumi_house_elder
+11,Data/Image/Battle/bg_indoor.png,11_shimoumi_house_sister
+12,Data/Image/Battle/bg_indoor.png,12_shimoumi_house_boy
+13,Data/Image/Battle/bg_indoor.png,13_kamishiro_house_teacher
+14,Data/Image/Battle/bg_indoor.png,14_kamishiro_house_cook
+15,Data/Image/Battle/bg_indoor.png,15_home_2f
+50,Data/Image/Battle/bg_indoor.png,サラウンドの宮殿
+51,Data/Image/Battle/bg_indoor.png,サニーの宮殿
+52,Data/Image/Battle/bg_indoor.png,トモノの宮殿
+53,Data/Image/Battle/bg_indoor.png,イヨカゼの宮殿
+54,Data/Image/Battle/bg_indoor.png,ブレイドの宮殿
+55,Data/Image/Battle/bg_indoor.png,ワルツの宮殿
+56,Data/Image/Battle/bg_indoor.png,セトカの宮殿
+60,Data/Image/Battle/bg_indoor.png,60_grand_city_chapel
+61,Data/Image/Battle/bg_indoor.png,61_saround_town_chapel
+62,Data/Image/Battle/bg_indoor.png,62_sunny_city_chapel
+63,Data/Image/Battle/bg_indoor.png,63_tomono_town_chapel
+64,Data/Image/Battle/bg_indoor.png,64_iyokaze_city_chapel
+65,Data/Image/Battle/bg_indoor.png,65_blade_town_chapel
+66,Data/Image/Battle/bg_indoor.png,66_waltz_town_chapel
+67,Data/Image/Battle/bg_indoor.png,67_setoka_city_chapel
+68,Data/Image/Battle/bg_indoor.png,68_gate_town_chapel
+70,Data/Image/Battle/bg_indoor.png,70_grand_city_shop
+71,Data/Image/Battle/bg_indoor.png,71_saround_town_shop
+72,Data/Image/Battle/bg_indoor.png,72_sunny_city_shop
+73,Data/Image/Battle/bg_indoor.png,73_tomono_town_shop
+74,Data/Image/Battle/bg_indoor.png,74_iyokaze_city_shop
+75,Data/Image/Battle/bg_indoor.png,75_blade_town_shop
+76,Data/Image/Battle/bg_indoor.png,76_waltz_town_shop
+77,Data/Image/Battle/bg_indoor.png,77_setoka_city_shop
+78,Data/Image/Battle/bg_indoor.png,78_gate_town_shop

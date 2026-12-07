@@ -118,6 +118,8 @@ bool TrainerData::LoadTrainers(const std::string& path)
 			t.prize = r[3].empty() ? 0 : std::stoi(r[3]);
 			t.introMessage = r[4];
 			t.defeatMessage = r[5];
+			t.rematchMessage = (r.size() > 7) ? r[7] : "";			// 8列目（なくてもよい）
+			t.rematchDeclineMessage = (r.size() > 8) ? r[8] : "";	// 9列目（なくてもよい）
 
 			for (const std::string& entry : SplitBy(r[6], '|'))
 			{

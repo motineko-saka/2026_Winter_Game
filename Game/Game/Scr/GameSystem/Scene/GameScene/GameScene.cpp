@@ -60,11 +60,6 @@ namespace
 	// ※GrandPalace.csv の統率者（グランドマスター）がいればそちらが優先。これは CSV が無いときの予備
 	const int CLEAR_TRAINER_ID = 105;
 
-	// ---------- 一旦のゲームクリア（体験版） ----------
-	// このパレス（Palace.csv の パレスID）の主に勝ったら、ロザリオの演出のあとに ゲームクリア画面を出す
-	// 0 にすると、この一旦のクリアは出なくなる（大宮殿の統率者に勝ったときだけクリア）
-	const int FIRST_CLEAR_PALACE_ID = 1;
-
 	// ---------- はじめからのときの持ち物 ----------
 	// true にすると、テスト用に Item.csv の ID 1〜20 を5個ずつ持たせる（デバッグ用）
 	const bool DEBUG_GIVE_ALL_ITEMS = false;
@@ -360,6 +355,27 @@ namespace
 		case TrainerDir::RIGHT:	dx = 1;		break;
 		}
 	}
+
+	// (fromX, fromY) のマスから、となりの (toX, toY) のマスを見る向き
+	// 同じマスのときは false（向きを変えない）
+	bool DirToward(int fromX, int fromY, int toX, int toY, TrainerDir& dir)
+	{
+		const int dx = toX - fromX;
+		const int dy = toY - fromY;
+		if (dx == 0 && dy == 0)
+		{
+			return false;
+		}
+		if (std::abs(dx) >= std::abs(dy))
+		{
+			dir = (dx > 0) ? TrainerDir::RIGHT : TrainerDir::LEFT;
+		}
+		else
+		{
+			dir = (dy > 0) ? TrainerDir::DOWN : TrainerDir::UP;
+		}
+		return true;
+	}
 }
 
 GameScene::GameScene(void)
@@ -397,6 +413,8 @@ void GameScene::Init(void)
 	shopData_.Init();
 	flags_.Clear();
 	autoFired_.clear();
+	eventFacing_.clear();
+	trainerFacing_.clear();
 	lastEventTileX_ = -1;
 	lastEventTileY_ = -1;
 	defeatedTrainers_.clear();
@@ -406,7 +424,7 @@ void GameScene::Init(void)
 	trainerTileOverride_.clear();
 	trainerEventPhase_ = TrainerEventPhase::NONE;
 	currentSlot_ = -1;
-	pendingFirstClear_ = false;
+	pendingRematchId_ = -1;
 	playFrames_ = 0;
 
 	healStageId_ = -1;
@@ -494,19 +512,22 @@ void GameScene::Update(void)
 	// プレイ時間
 	playFrames_++;
 
-	// 最初のパレスの主に勝ったあと、ロザリオの演出（台本）が終わってこの画面に戻ってきたら ゲームクリア画面へ
-	// ※CheckBattleResult より前に見るので、台本を積んだのと同じフレームでは出ない
-	if (pendingFirstClear_)
+	// 再戦の確認で「はい」を選んだら、台本が終わってこの画面に戻ってきたところで勝負を始める
+	if (pendingRematchId_ >= 0)
 	{
-		pendingFirstClear_ = false;
-
-		// クリアした状態で自動セーブ（次に「つづきから」で始めると、パレス1の主を倒したところから）
-		const bool saved = SaveGame();
-
-		auto clear = std::make_shared<GameClearScene>();
-		SceneManager::GetInstance()->PushScene(clear);
-		clear->SetSaveResult(saved ? GameClearScene::SaveResult::SAVED : GameClearScene::SaveResult::FAILED);
-		return;
+		const int rematchId = pendingRematchId_;
+		pendingRematchId_ = -1;
+		if (battle_ == nullptr && monsterParty_.HasAlive())
+		{
+			for (const TrainerSpawn& s : trainerData_.GetSpawns())
+			{
+				if (s.trainerId == rematchId && s.stageId == StageManager::GetInstance()->GetCurrentStageId())
+				{
+					StartTrainerBattle(s);
+					return;
+				}
+			}
+		}
 	}
 
 	// バトルが終わっていたら、結果を受け取って処理する
@@ -622,6 +643,14 @@ void GameScene::Update(void)
 
 		// 新しいマップに来たので、AUTO イベントと TOUCH の判定をやり直す
 		autoFired_.clear();
+
+		// 話しかけて こちらを向いた人は、元の向きに戻す
+		eventFacing_.clear();
+		trainerFacing_.clear();
+
+		// 見つけて歩いてきたトレーナーは、マップを移動したら元の立ち位置に戻す
+		trainerTileOverride_.clear();
+		RebuildTrainerBlocks();
 		lastEventTileX_ = -1;
 		lastEventTileY_ = -1;
 	}
@@ -795,7 +824,16 @@ void GameScene::StartStory(const std::string& scriptPath, const std::string& scr
 // 台本から呼ばれる、フィールド側のコマンド
 bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::string>& args)
 {
-	(void)args;
+	// @rematch トレーナーID：台本が終わったら、そのトレーナーと もう一度 勝負する（再戦の確認で「はい」）
+	if (name == "rematch")
+	{
+		if (args.empty())
+		{
+			return false;
+		}
+		pendingRematchId_ = std::atoi(args[0].c_str());
+		return true;
+	}
 
 	// @stepback：入ってきた方向へ1マス押し戻す（モンスターを もらう前に町の外へ出ようとしたときなど）
 	if (name == "stepback")
@@ -874,8 +912,15 @@ void GameScene::CheckBattleResult(void)
 	battle_ = nullptr;
 	battleTrainerId_ = -1;
 
-	// トレーナーに勝ったら、倒した記録をつけて賞金を受け取る
-	if (result == BattleScene::Result::WIN && trainerId >= 0)
+	// 前に倒したトレーナーとの再戦か（再戦では、ロザリオや クリアなどの「はじめて勝ったとき」の処理をしない）
+	const bool isRematch = (trainerId >= 0 && defeatedTrainers_.count(trainerId) > 0);
+
+	// トレーナーに勝ったら、倒した記録をつけて賞金を受け取る（再戦でも 賞金は もらえる）
+	if (result == BattleScene::Result::WIN && trainerId >= 0 && isRematch)
+	{
+		money_ += prize;
+	}
+	else if (result == BattleScene::Result::WIN && trainerId >= 0)
 	{
 		defeatedTrainers_.insert(trainerId);
 		money_ += prize;
@@ -892,12 +937,6 @@ void GameScene::CheckBattleResult(void)
 			{
 				StartStory(palace->winScript);		// 「ロザリオを てにいれた！」などの演出
 			}
-
-			// 最初のパレスをクリアしたら、一旦のゲームクリア（演出が終わってから出す）
-			if (FIRST_CLEAR_PALACE_ID > 0 && palace->id == FIRST_CLEAR_PALACE_ID)
-			{
-				pendingFirstClear_ = true;
-			}
 		}
 
 		// 統率者（グランドマスター）に勝ったら、ゲームクリアへ
@@ -913,7 +952,8 @@ void GameScene::CheckBattleResult(void)
 	if (result == BattleScene::Result::LOSE)
 	{
 		// 大宮殿で負けたら、守護者の四柱の勝ちを取り消す（最初から挑戦し直し）
-		if (trainerId >= 0 && palaceData_.IsGrandPalaceTrainer(trainerId))
+		// ※再戦で負けたときは取り消さない
+		if (trainerId >= 0 && !isRematch && palaceData_.IsGrandPalaceTrainer(trainerId))
 		{
 			for (int id : palaceData_.GetGrandPalaceTrainerIds())
 			{
@@ -1393,7 +1433,7 @@ bool GameScene::CheckTrainerTalk(void)
 
 	for (const TrainerSpawn& s : trainerData_.GetSpawns())
 	{
-		if (s.stageId != stageId || defeatedTrainers_.count(s.trainerId) > 0)
+		if (s.stageId != stageId)
 		{
 			continue;
 		}
@@ -1404,11 +1444,50 @@ bool GameScene::CheckTrainerTalk(void)
 		// 上下左右のとなり（イベントの ACTION と同じ判定）
 		if (std::abs(px - ox) + std::abs(py - oy) == 1)
 		{
+			// 話しかけられたら、プレイヤーのほうを向く
+			TrainerDir face;
+			if (DirToward(ox, oy, px, py, face))
+			{
+				trainerFacing_[s.trainerId] = face;
+			}
+
+			// もう倒したトレーナー：再戦するか きいてから勝負
+			if (defeatedTrainers_.count(s.trainerId) > 0)
+			{
+				StartStory("", BuildRematchScript(s.trainerId));
+				return true;
+			}
+
 			StartTrainerBattle(s);
 			return true;
 		}
 	}
 	return false;
+}
+
+std::string GameScene::BuildRematchScript(int trainerId) const
+{
+	// ノベルの台本と同じ書き方：セリフ → @choice はい／いいえ → はいなら @rematch
+	// セリフは Trainer.csv の 8列目（再戦する？）・9列目（いいえ のとき）。空なら下の ふつうのセリフ
+	const TrainerMasterData* trainer = trainerData_.GetTrainer(trainerId);
+	const std::string speaker = (trainer != nullptr && !trainer->name.empty()) ? trainer->name : "トレーナー";
+	const std::string ask = (trainer != nullptr && !trainer->rematchMessage.empty())
+		? trainer->rematchMessage : "もういちど しょうぶ する？";
+	const std::string decline = (trainer != nullptr && !trainer->rematchDeclineMessage.empty())
+		? trainer->rematchDeclineMessage : "そうか。また いつでも かかってきな！";
+
+	std::string s;
+	s += "#" + speaker + "\n";
+	s += ask + "\n";
+	s += "@choice \"はい\" yes \"いいえ\" no\n";
+	s += "*yes\n";
+	s += "@rematch " + std::to_string(trainerId) + "\n";
+	s += "@jump fin\n";
+	s += "*no\n";
+	s += "#" + speaker + "\n";
+	s += decline + "\n";
+	s += "*fin\n";
+	return s;
 }
 
 void GameScene::RebuildTrainerBlocks(void)
@@ -1475,10 +1554,11 @@ void GameScene::DrawTrainers(void)
 		const TrainerMasterData* trainer = trainerData_.GetTrainer(s.trainerId);
 		const TrainerSprite& sprite = GetTrainerSprite((trainer != nullptr) ? trainer->imagePath : "");
 		const bool walking = isEventTrainer && trainerEventPhase_ == TrainerEventPhase::WALK;
-		const int img = PickFrame(sprite.frames[static_cast<int>(s.dir)], walking, eventWalked_);
+		const TrainerDir facing = isEventTrainer ? s.dir : GetTrainerFacing(s);	// 歩いてくる演出中は、歩く向き
+		const int img = PickFrame(sprite.frames[static_cast<int>(facing)], walking, eventWalked_);
 		if (img >= 0)
 		{
-			DrawTrainerImage(img, x, y, csx, csy, sprite.mirror[static_cast<int>(s.dir)]);
+			DrawTrainerImage(img, x, y, csx, csy, sprite.mirror[static_cast<int>(facing)]);
 		}
 		else
 		{
@@ -1488,7 +1568,7 @@ void GameScene::DrawTrainers(void)
 
 			int mx = x + csx / 2;
 			int my = y + csy / 2;
-			switch (s.dir)
+			switch (facing)
 			{
 			case TrainerDir::UP:	my = y + 8;			break;
 			case TrainerDir::DOWN:	my = y + csy - 8;	break;
@@ -1617,6 +1697,12 @@ bool GameScene::CheckEvents(void)
 
 		if (fire)
 		{
+			// 話しかけたときは、その人が プレイヤーのほうを向く（となりのマスから話したときだけ）
+			TrainerDir face;
+			if (e.trigger == EventTrigger::ACTION && DirToward(e.tileX, e.tileY, px, py, face))
+			{
+				eventFacing_[e.id] = face;
+			}
 			RunEvent(e);
 			return true;
 		}
@@ -1638,11 +1724,26 @@ void GameScene::DrawEvents(void)
 			continue;
 		}
 
-		// 立ち絵（下向き）を出す。なければ、ある向きのものを使う
+		// 立ち絵を出す。ふだんは下向き、話しかけたあとは プレイヤーのほうを向く
+		// その向きの絵がなければ、下向き → ある向きのもの の順に使う
+		TrainerDir facing = TrainerDir::DOWN;
+		auto faceIt = eventFacing_.find(e.id);
+		if (faceIt != eventFacing_.end())
+		{
+			facing = faceIt->second;
+		}
+
 		const TrainerSprite& sprite = GetTrainerSprite(e.image);
-		int img = PickFrame(sprite.frames[static_cast<int>(TrainerDir::DOWN)], false, 0);
+		int dirIndex = static_cast<int>(facing);
+		int img = PickFrame(sprite.frames[dirIndex], false, 0);
+		if (img < 0)
+		{
+			dirIndex = static_cast<int>(TrainerDir::DOWN);
+			img = PickFrame(sprite.frames[dirIndex], false, 0);
+		}
 		for (size_t d = 0; d < sprite.frames.size() && img < 0; d++)
 		{
+			dirIndex = static_cast<int>(d);
 			img = PickFrame(sprite.frames[d], false, 0);
 		}
 		if (img < 0)
@@ -1652,7 +1753,7 @@ void GameScene::DrawEvents(void)
 
 		const int x = Camera2D::GetInstance()->WorldToScreenX(e.tileX * csx);
 		const int y = Camera2D::GetInstance()->WorldToScreenY(e.tileY * csy + e.imageOffsetY);	// Event.csv の 上下ずらし
-		DrawTrainerImage(img, x, y, csx, csy, false);
+		DrawTrainerImage(img, x, y, csx, csy, sprite.mirror[dirIndex]);	// 左向きを右向きの反転で作っているときは反転
 	}
 }
 
@@ -1666,6 +1767,12 @@ const TrainerSprite& GameScene::GetTrainerSprite(const std::string& spec)
 
 	// 失敗した向きは空のまま（仮の四角で表示される）。失敗も覚えておき、毎フレーム読み直さない
 	return trainerImages_[spec] = LoadTrainerSprite(spec);
+}
+
+TrainerDir GameScene::GetTrainerFacing(const TrainerSpawn& spawn) const
+{
+	auto it = trainerFacing_.find(spawn.trainerId);
+	return (it != trainerFacing_.end()) ? it->second : spawn.dir;
 }
 
 void GameScene::GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY) const

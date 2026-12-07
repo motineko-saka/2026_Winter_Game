@@ -62,6 +62,7 @@ private:
 	void FinishTrainerEvent(void);							// 演出が終わったので、トレーナー戦を始める
 	void GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY) const;	// トレーナーが今立っているマス
 	void StartTrainerBattle(const TrainerSpawn& spawn);		// トレーナー戦を始める
+	std::string BuildRematchScript(int trainerId) const;	// 倒したトレーナーに話しかけたときの「再戦する？ はい／いいえ」の台本
 	bool CheckTrainerTalk(void);			// 隣のトレーナーに話しかけたら勝負（視線0のトレーナーはこれでしか始まらない）
 	bool CheckTrainerSight(void);							// プレイヤーがトレーナーに見つかったか（見つかったら戦闘開始）
 	void RebuildTrainerBlocks(void);						// トレーナーと、画像つきイベントが立っているマスを通行不可にする
@@ -108,7 +109,7 @@ private:
 	// セーブスロット
 	int loadSlot_ = -1;			// 始めるときに読み込むスロット（-1 なら「はじめから」）
 	int currentSlot_ = -1;		// 今のプレイの保存先スロット（-1 なら、最初のセーブで空きスロットを使う）
-	bool pendingFirstClear_ = false;	// 最初のパレスをクリアした → 台本が終わったら ゲームクリア画面を出す
+	int pendingRematchId_ = -1;		// 再戦で「はい」を選んだトレーナーのID（台本が終わったら勝負を始める。なければ -1）
 	int playFrames_ = 0;		// プレイ時間（フレーム数。60で割ると秒）
 
 	Player* player_ = nullptr;
@@ -132,6 +133,8 @@ private:
 	int battleTrainerId_ = -1;						// 戦闘中のトレーナーのID（野生なら-1）
 	int lastStageId_ = -1;							// 通行不可マスを設定したステージ
 	std::map<std::string, TrainerSprite> trainerImages_;		// 画像の指定→向きごとの画像のキャッシュ
+	std::map<int, TrainerDir> trainerFacing_;		// 話しかけられて プレイヤーのほうを向いたトレーナー（ID→向き）。マップを出ると元の向きに戻る
+	TrainerDir GetTrainerFacing(const TrainerSpawn& spawn) const;	// トレーナーの今の向き（見た目だけ。視線の判定は元の向きのまま）
 
 	// トレーナーに見つかったときの演出
 	enum class TrainerEventPhase
@@ -173,6 +176,7 @@ private:
 	// マップ上のイベント
 	EventData eventData_;
 	std::set<int> autoFired_;			// このマップ訪問中に、もう動いた AUTO イベントのID
+	std::map<int, TrainerDir> eventFacing_;	// 話しかけられて プレイヤーのほうを向いた人（イベントID→向き）。マップを出ると下向きに戻る
 	int lastEventTileX_ = -1;			// 前回調べたときのプレイヤーのマス（TOUCH の判定用）
 	int lastEventTileY_ = -1;
 	float prevFramePosX_ = 0.0f;		// 前のフレームのプレイヤー位置（@stepback 用）

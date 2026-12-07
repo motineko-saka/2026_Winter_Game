@@ -337,6 +337,12 @@ private:
 
 	// ---------- 補助 ----------
 	int LoadMonsterImage(const std::string& path);	// パスから画像を読み込む（同じパスはキャッシュを返す）
+
+	// ---------- 背景 ----------
+	// いまいるマップ（StageManager の今のステージ）に合わせて、BattleBackground.csv の画像を使う
+	int bgHandle_ = -1;			// 背景画像（images_ のキャッシュに入るので、ここでは消さない）
+	bool bgLoaded_ = false;		// 背景を もう読んだか（最初の Draw で読む）
+	void LoadBackground(void);
 	int LoadTrainerPortrait(const std::string& spec);	// Trainer.csv の画像指定から、トレーナーの立ち絵（下向き・立ち）を1枚読み込む
 	void DrawTrainerPortrait(void) const;					// トレーナーの立ち絵を、相手モンスターの位置に描く
 	std::string Name(int side) const;
