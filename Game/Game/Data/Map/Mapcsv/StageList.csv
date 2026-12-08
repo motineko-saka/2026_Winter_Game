@@ -1,71 +1,89 @@
 #マップID,地面csv,オブジェクトcsv,マップチップ画像,一つのチップのサイズのX,一つのチップのサイズのY,マップチップ画像のXの数,マップチップ画像のYの数,地名
 # ファイル名の決まり：「マップIDを2桁_場所の名前.csv」（地面）と「…_obj.csv」（上に重ねる建物・家具など）
 #   例：00_shimoumi_town.csv ／ 00_shimoumi_town_obj.csv　（名前はローマ字。日本語の地名は いちばん右の列）
-0,Data/Map/Mapcsv/00_shimoumi_town.csv,Data/Map/Mapcsv/00_shimoumi_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,シモウミタウン
-1,Data/Map/Mapcsv/01_route1.csv,,Data/Image/Map/mapchip1.png,64,64,10,73,1ばんどうろ
-2,Data/Map/Mapcsv/02_route2.csv,,Data/Image/Map/mapchip1.png,64,64,10,73,2ばんどうろ
-3,Data/Map/Mapcsv/03_kamishiro_town.csv,Data/Map/Mapcsv/03_kamishiro_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,カミシロタウン
-4,Data/Map/Mapcsv/04_kamishiro_palace.csv,Data/Map/Mapcsv/04_kamishiro_palace_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,グランドシティの宮殿
-5,Data/Map/Mapcsv/05_grand_palace.csv,Data/Map/Mapcsv/05_grand_palace_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,大宮殿（グランド・パレス）
+0,Data/Map/Mapcsv/00_shimoumi_town.csv,Data/Map/Mapcsv/00_shimoumi_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,シモウミタウン
+1,Data/Map/Mapcsv/01_route1.csv,,Data/Image/Map/mapchip1.png,64,64,10,146,1ばんどうろ
+2,Data/Map/Mapcsv/02_route2.csv,,Data/Image/Map/mapchip1.png,64,64,10,146,2ばんどうろ
+3,Data/Map/Mapcsv/03_kamishiro_town.csv,Data/Map/Mapcsv/03_kamishiro_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,カミシロタウン
+4,Data/Map/Mapcsv/04_kamishiro_palace.csv,Data/Map/Mapcsv/04_kamishiro_palace_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,グランドシティの宮殿
+5,Data/Map/Mapcsv/05_grand_palace.csv,Data/Map/Mapcsv/05_grand_palace_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,大宮殿（グランド・パレス）
 # ---- 建物の中（6～14）。地名が空なら、入っても地名は出ない ----
-6,Data/Map/Mapcsv/06_home_1f.csv,Data/Map/Mapcsv/06_home_1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-7,Data/Map/Mapcsv/07_lab.csv,Data/Map/Mapcsv/07_lab_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-8,Data/Map/Mapcsv/08_kamishiro_chapel.csv,Data/Map/Mapcsv/08_kamishiro_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,黒宝の聖堂
-9,Data/Map/Mapcsv/09_kamishiro_shop.csv,Data/Map/Mapcsv/09_kamishiro_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-10,Data/Map/Mapcsv/10_shimoumi_house_elder.csv,Data/Map/Mapcsv/10_shimoumi_house_elder_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-11,Data/Map/Mapcsv/11_shimoumi_house_sister.csv,Data/Map/Mapcsv/11_shimoumi_house_sister_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-12,Data/Map/Mapcsv/12_shimoumi_house_boy.csv,Data/Map/Mapcsv/12_shimoumi_house_boy_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-13,Data/Map/Mapcsv/13_kamishiro_house_teacher.csv,Data/Map/Mapcsv/13_kamishiro_house_teacher_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-14,Data/Map/Mapcsv/14_kamishiro_house_cook.csv,Data/Map/Mapcsv/14_kamishiro_house_cook_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-15,Data/Map/Mapcsv/15_home_2f.csv,Data/Map/Mapcsv/15_home_2f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
+6,Data/Map/Mapcsv/06_home_1f.csv,Data/Map/Mapcsv/06_home_1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+7,Data/Map/Mapcsv/07_lab.csv,Data/Map/Mapcsv/07_lab_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+8,Data/Map/Mapcsv/08_kamishiro_chapel.csv,Data/Map/Mapcsv/08_kamishiro_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,黒宝の聖堂
+9,Data/Map/Mapcsv/09_kamishiro_shop.csv,Data/Map/Mapcsv/09_kamishiro_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+10,Data/Map/Mapcsv/10_shimoumi_house_elder.csv,Data/Map/Mapcsv/10_shimoumi_house_elder_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+11,Data/Map/Mapcsv/11_shimoumi_house_sister.csv,Data/Map/Mapcsv/11_shimoumi_house_sister_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+12,Data/Map/Mapcsv/12_shimoumi_house_boy.csv,Data/Map/Mapcsv/12_shimoumi_house_boy_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+13,Data/Map/Mapcsv/13_kamishiro_house_teacher.csv,Data/Map/Mapcsv/13_kamishiro_house_teacher_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+14,Data/Map/Mapcsv/14_kamishiro_house_cook.csv,Data/Map/Mapcsv/14_kamishiro_house_cook_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+15,Data/Map/Mapcsv/15_home_2f.csv,Data/Map/Mapcsv/15_home_2f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
 # ---- リュウシ地方（Tools/make_region_maps.py で 作った マップ） ----
-16,Data/Map/Mapcsv/16_grand_city.csv,Data/Map/Mapcsv/16_grand_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,グランドシティ
-17,Data/Map/Mapcsv/17_saround_town.csv,Data/Map/Mapcsv/17_saround_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,サラウンドタウン
-18,Data/Map/Mapcsv/18_sunny_city.csv,Data/Map/Mapcsv/18_sunny_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,サニーシティ
-19,Data/Map/Mapcsv/19_tomono_town.csv,Data/Map/Mapcsv/19_tomono_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,トモノタウン
-20,Data/Map/Mapcsv/20_iyokaze_city.csv,Data/Map/Mapcsv/20_iyokaze_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,イヨカゼシティ
-21,Data/Map/Mapcsv/21_blade_town.csv,Data/Map/Mapcsv/21_blade_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,ブレイドタウン
-22,Data/Map/Mapcsv/22_waltz_town.csv,Data/Map/Mapcsv/22_waltz_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,ワルツタウン
-23,Data/Map/Mapcsv/23_setoka_city.csv,Data/Map/Mapcsv/23_setoka_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,セトカシティ
-24,Data/Map/Mapcsv/24_gate_town.csv,Data/Map/Mapcsv/24_gate_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,せきしょの町
-30,Data/Map/Mapcsv/30_route3.csv,Data/Map/Mapcsv/30_route3_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,3ばんどうろ
-31,Data/Map/Mapcsv/31_route4.csv,Data/Map/Mapcsv/31_route4_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,4ばんどうろ
-32,Data/Map/Mapcsv/32_route5.csv,Data/Map/Mapcsv/32_route5_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,5ばんどうろ
-33,Data/Map/Mapcsv/33_route6.csv,Data/Map/Mapcsv/33_route6_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,6ばんどうろ
-34,Data/Map/Mapcsv/34_route7.csv,Data/Map/Mapcsv/34_route7_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,7ばんどうろ
-35,Data/Map/Mapcsv/35_route8.csv,Data/Map/Mapcsv/35_route8_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,8ばんどうろ
-36,Data/Map/Mapcsv/36_route9.csv,Data/Map/Mapcsv/36_route9_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,9ばんどうろ
-37,Data/Map/Mapcsv/37_route10.csv,Data/Map/Mapcsv/37_route10_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,10ばんどうろ
-38,Data/Map/Mapcsv/38_route11.csv,Data/Map/Mapcsv/38_route11_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,11ばんどうろ
-39,Data/Map/Mapcsv/39_route12.csv,Data/Map/Mapcsv/39_route12_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,12ばんどうろ
-40,Data/Map/Mapcsv/40_route13.csv,Data/Map/Mapcsv/40_route13_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,13ばんどうろ
-41,Data/Map/Mapcsv/41_route14.csv,Data/Map/Mapcsv/41_route14_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,14ばんどうろ
-42,Data/Map/Mapcsv/42_route15.csv,Data/Map/Mapcsv/42_route15_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,15ばんどうろ
-43,Data/Map/Mapcsv/43_grand_road.csv,Data/Map/Mapcsv/43_grand_road_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,グランドロード
-44,Data/Map/Mapcsv/44_suido1.csv,Data/Map/Mapcsv/44_suido1_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,1すいどう
-45,Data/Map/Mapcsv/45_suido2.csv,Data/Map/Mapcsv/45_suido2_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,2すいどう
-50,Data/Map/Mapcsv/50_palace_sound.csv,Data/Map/Mapcsv/50_palace_sound_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,サラウンドの宮殿
-51,Data/Map/Mapcsv/51_palace_sunny.csv,Data/Map/Mapcsv/51_palace_sunny_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,サニーの宮殿
-52,Data/Map/Mapcsv/52_palace_tomono.csv,Data/Map/Mapcsv/52_palace_tomono_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,トモノの宮殿
-53,Data/Map/Mapcsv/53_palace_iyokaze.csv,Data/Map/Mapcsv/53_palace_iyokaze_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,イヨカゼの宮殿
-54,Data/Map/Mapcsv/54_palace_blade.csv,Data/Map/Mapcsv/54_palace_blade_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,ブレイドの宮殿
-55,Data/Map/Mapcsv/55_palace_waltz.csv,Data/Map/Mapcsv/55_palace_waltz_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,ワルツの宮殿
-56,Data/Map/Mapcsv/56_palace_setoka.csv,Data/Map/Mapcsv/56_palace_setoka_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,セトカの宮殿
-60,Data/Map/Mapcsv/60_grand_city_chapel.csv,Data/Map/Mapcsv/60_grand_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-61,Data/Map/Mapcsv/61_saround_town_chapel.csv,Data/Map/Mapcsv/61_saround_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-62,Data/Map/Mapcsv/62_sunny_city_chapel.csv,Data/Map/Mapcsv/62_sunny_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-63,Data/Map/Mapcsv/63_tomono_town_chapel.csv,Data/Map/Mapcsv/63_tomono_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-64,Data/Map/Mapcsv/64_iyokaze_city_chapel.csv,Data/Map/Mapcsv/64_iyokaze_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-65,Data/Map/Mapcsv/65_blade_town_chapel.csv,Data/Map/Mapcsv/65_blade_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-66,Data/Map/Mapcsv/66_waltz_town_chapel.csv,Data/Map/Mapcsv/66_waltz_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-67,Data/Map/Mapcsv/67_setoka_city_chapel.csv,Data/Map/Mapcsv/67_setoka_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-68,Data/Map/Mapcsv/68_gate_town_chapel.csv,Data/Map/Mapcsv/68_gate_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-70,Data/Map/Mapcsv/70_grand_city_shop.csv,Data/Map/Mapcsv/70_grand_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-71,Data/Map/Mapcsv/71_saround_town_shop.csv,Data/Map/Mapcsv/71_saround_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-72,Data/Map/Mapcsv/72_sunny_city_shop.csv,Data/Map/Mapcsv/72_sunny_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-73,Data/Map/Mapcsv/73_tomono_town_shop.csv,Data/Map/Mapcsv/73_tomono_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-74,Data/Map/Mapcsv/74_iyokaze_city_shop.csv,Data/Map/Mapcsv/74_iyokaze_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-75,Data/Map/Mapcsv/75_blade_town_shop.csv,Data/Map/Mapcsv/75_blade_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-76,Data/Map/Mapcsv/76_waltz_town_shop.csv,Data/Map/Mapcsv/76_waltz_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-77,Data/Map/Mapcsv/77_setoka_city_shop.csv,Data/Map/Mapcsv/77_setoka_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
-78,Data/Map/Mapcsv/78_gate_town_shop.csv,Data/Map/Mapcsv/78_gate_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,73,
+16,Data/Map/Mapcsv/16_grand_city.csv,Data/Map/Mapcsv/16_grand_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,グランドシティ
+17,Data/Map/Mapcsv/17_saround_town.csv,Data/Map/Mapcsv/17_saround_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,サラウンドタウン
+18,Data/Map/Mapcsv/18_sunny_city.csv,Data/Map/Mapcsv/18_sunny_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,サニーシティ
+19,Data/Map/Mapcsv/19_tomono_town.csv,Data/Map/Mapcsv/19_tomono_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,トモノタウン
+20,Data/Map/Mapcsv/20_iyokaze_city.csv,Data/Map/Mapcsv/20_iyokaze_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,イヨカゼシティ
+21,Data/Map/Mapcsv/21_blade_town.csv,Data/Map/Mapcsv/21_blade_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,ブレイドタウン
+22,Data/Map/Mapcsv/22_waltz_town.csv,Data/Map/Mapcsv/22_waltz_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,ワルツタウン
+23,Data/Map/Mapcsv/23_setoka_city.csv,Data/Map/Mapcsv/23_setoka_city_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,セトカシティ
+24,Data/Map/Mapcsv/24_gate_town.csv,Data/Map/Mapcsv/24_gate_town_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,せきしょの町
+30,Data/Map/Mapcsv/30_route3.csv,Data/Map/Mapcsv/30_route3_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,3ばんどうろ
+31,Data/Map/Mapcsv/31_route4.csv,Data/Map/Mapcsv/31_route4_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,4ばんどうろ
+32,Data/Map/Mapcsv/32_route5.csv,Data/Map/Mapcsv/32_route5_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,5ばんどうろ
+33,Data/Map/Mapcsv/33_route6.csv,Data/Map/Mapcsv/33_route6_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,6ばんどうろ
+34,Data/Map/Mapcsv/34_route7.csv,Data/Map/Mapcsv/34_route7_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,7ばんどうろ
+35,Data/Map/Mapcsv/35_route8.csv,Data/Map/Mapcsv/35_route8_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,8ばんどうろ
+36,Data/Map/Mapcsv/36_route9.csv,Data/Map/Mapcsv/36_route9_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,9ばんどうろ
+37,Data/Map/Mapcsv/37_route10.csv,Data/Map/Mapcsv/37_route10_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,10ばんどうろ
+38,Data/Map/Mapcsv/38_route11.csv,Data/Map/Mapcsv/38_route11_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,11ばんどうろ
+39,Data/Map/Mapcsv/39_route12.csv,Data/Map/Mapcsv/39_route12_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,12ばんどうろ
+40,Data/Map/Mapcsv/40_route13.csv,Data/Map/Mapcsv/40_route13_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,13ばんどうろ
+41,Data/Map/Mapcsv/41_route14.csv,Data/Map/Mapcsv/41_route14_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,14ばんどうろ
+42,Data/Map/Mapcsv/42_route15.csv,Data/Map/Mapcsv/42_route15_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,15ばんどうろ
+43,Data/Map/Mapcsv/43_grand_road.csv,Data/Map/Mapcsv/43_grand_road_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,グランドロード
+44,Data/Map/Mapcsv/44_suido1.csv,Data/Map/Mapcsv/44_suido1_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,1すいどう
+45,Data/Map/Mapcsv/45_suido2.csv,Data/Map/Mapcsv/45_suido2_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,2すいどう
+50,Data/Map/Mapcsv/50_palace_sound.csv,Data/Map/Mapcsv/50_palace_sound_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,サラウンドの宮殿
+51,Data/Map/Mapcsv/51_palace_sunny.csv,Data/Map/Mapcsv/51_palace_sunny_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,サニーの宮殿
+52,Data/Map/Mapcsv/52_palace_tomono.csv,Data/Map/Mapcsv/52_palace_tomono_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,トモノの宮殿
+53,Data/Map/Mapcsv/53_palace_iyokaze.csv,Data/Map/Mapcsv/53_palace_iyokaze_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,イヨカゼの宮殿
+54,Data/Map/Mapcsv/54_palace_blade.csv,Data/Map/Mapcsv/54_palace_blade_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,ブレイドの宮殿
+55,Data/Map/Mapcsv/55_palace_waltz.csv,Data/Map/Mapcsv/55_palace_waltz_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,ワルツの宮殿
+56,Data/Map/Mapcsv/56_palace_setoka.csv,Data/Map/Mapcsv/56_palace_setoka_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,セトカの宮殿
+60,Data/Map/Mapcsv/60_grand_city_chapel.csv,Data/Map/Mapcsv/60_grand_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+61,Data/Map/Mapcsv/61_saround_town_chapel.csv,Data/Map/Mapcsv/61_saround_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+62,Data/Map/Mapcsv/62_sunny_city_chapel.csv,Data/Map/Mapcsv/62_sunny_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+63,Data/Map/Mapcsv/63_tomono_town_chapel.csv,Data/Map/Mapcsv/63_tomono_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+64,Data/Map/Mapcsv/64_iyokaze_city_chapel.csv,Data/Map/Mapcsv/64_iyokaze_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+65,Data/Map/Mapcsv/65_blade_town_chapel.csv,Data/Map/Mapcsv/65_blade_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+66,Data/Map/Mapcsv/66_waltz_town_chapel.csv,Data/Map/Mapcsv/66_waltz_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+67,Data/Map/Mapcsv/67_setoka_city_chapel.csv,Data/Map/Mapcsv/67_setoka_city_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+68,Data/Map/Mapcsv/68_gate_town_chapel.csv,Data/Map/Mapcsv/68_gate_town_chapel_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+70,Data/Map/Mapcsv/70_grand_city_shop.csv,Data/Map/Mapcsv/70_grand_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+71,Data/Map/Mapcsv/71_saround_town_shop.csv,Data/Map/Mapcsv/71_saround_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+72,Data/Map/Mapcsv/72_sunny_city_shop.csv,Data/Map/Mapcsv/72_sunny_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+73,Data/Map/Mapcsv/73_tomono_town_shop.csv,Data/Map/Mapcsv/73_tomono_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+74,Data/Map/Mapcsv/74_iyokaze_city_shop.csv,Data/Map/Mapcsv/74_iyokaze_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+75,Data/Map/Mapcsv/75_blade_town_shop.csv,Data/Map/Mapcsv/75_blade_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+76,Data/Map/Mapcsv/76_waltz_town_shop.csv,Data/Map/Mapcsv/76_waltz_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+77,Data/Map/Mapcsv/77_setoka_city_shop.csv,Data/Map/Mapcsv/77_setoka_city_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+78,Data/Map/Mapcsv/78_gate_town_shop.csv,Data/Map/Mapcsv/78_gate_town_shop_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+# ---- 砂漠の 遺跡・ピラミッド（Tools/make_desert_dungeon.py） ----
+46,Data/Map/Mapcsv/46_pyramid_1f.csv,Data/Map/Mapcsv/46_pyramid_1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,ピラミッド 1F
+47,Data/Map/Mapcsv/47_pyramid_b1f.csv,Data/Map/Mapcsv/47_pyramid_b1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,ピラミッド B1F
+48,Data/Map/Mapcsv/48_pyramid_deep.csv,Data/Map/Mapcsv/48_pyramid_deep_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,ピラミッドの おく
+# ---- こもれびの もり（Tools/make_forest.py） ----
+25,Data/Map/Mapcsv/25_forest_gate_w.csv,Data/Map/Mapcsv/25_forest_gate_w_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+26,Data/Map/Mapcsv/26_komorebi_forest.csv,Data/Map/Mapcsv/26_komorebi_forest_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,こもれびの もり
+27,Data/Map/Mapcsv/27_forest_gate_e.csv,Data/Map/Mapcsv/27_forest_gate_e_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,
+# ---- 洞窟・雪山・おばけやしき・チャンピオンロード（Tools/make_dungeons.py） ----
+28,Data/Map/Mapcsv/28_iwane_cave_1f.csv,Data/Map/Mapcsv/28_iwane_cave_1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,イワネの どうくつ
+29,Data/Map/Mapcsv/29_iwane_cave_b1f.csv,Data/Map/Mapcsv/29_iwane_cave_b1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,イワネの どうくつ B1F
+49,Data/Map/Mapcsv/49_shirogane_snowfield.csv,Data/Map/Mapcsv/49_shirogane_snowfield_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,しろがね雪原
+57,Data/Map/Mapcsv/57_ice_cave.csv,Data/Map/Mapcsv/57_ice_cave_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,こおりの どうくつ
+58,Data/Map/Mapcsv/58_ice_cave_deep.csv,Data/Map/Mapcsv/58_ice_cave_deep_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,こおりの どうくつの おく
+59,Data/Map/Mapcsv/59_mayoi_mansion_1f.csv,Data/Map/Mapcsv/59_mayoi_mansion_1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,まよいやしき
+69,Data/Map/Mapcsv/69_mayoi_mansion_2f.csv,Data/Map/Mapcsv/69_mayoi_mansion_2f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,まよいやしき 2F
+79,Data/Map/Mapcsv/79_victory_road_1f.csv,Data/Map/Mapcsv/79_victory_road_1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,チャンピオンロード
+80,Data/Map/Mapcsv/80_victory_road_2f.csv,Data/Map/Mapcsv/80_victory_road_2f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,146,チャンピオンロード 2F

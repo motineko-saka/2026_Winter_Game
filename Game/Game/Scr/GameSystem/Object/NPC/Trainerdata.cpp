@@ -168,6 +168,17 @@ bool TrainerData::LoadSpawns(const std::string& path)
 			s.tileY = std::stoi(r[2]);
 			s.trainerId = std::stoi(r[3]);
 			s.sight = std::stoi(r[5]);
+			// 7列目（省略可）：LOOK / WALK:マス数 / WANDER:はんい
+			if (r.size() > 6 && !r[6].empty())
+			{
+				const std::string mv = r[6];
+				const size_t colon = mv.find(':');
+				const std::string kind = mv.substr(0, colon);
+				const int range = (colon != std::string::npos) ? std::stoi(mv.substr(colon + 1)) : 0;
+				if (kind == "LOOK")			{ s.move = 1; }
+				else if (kind == "WALK")	{ s.move = 2; s.moveRange = (range > 0) ? range : 2; }
+				else if (kind == "WANDER")	{ s.move = 3; s.moveRange = (range > 0) ? range : 2; }
+			}
 			if (ParseDir(r[4], s.dir))
 			{
 				spawns_.push_back(s);

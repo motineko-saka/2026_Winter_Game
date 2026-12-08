@@ -1135,7 +1135,7 @@ void DataChecker::CheckTrainers(void)
 			Error(at, "トレーナーID " + std::to_string(id) + " が 2回 出てきます");
 		}
 		trainers_.insert(id);
-		if (r.cells.size() > 7)
+		if (r.cells.size() > 9)	// 8・9列めは 再戦の セリフ（なくても よい）
 		{
 			Error(at, "列が 多すぎます（セリフに 半角の , が 入っていませんか？）");
 		}
@@ -1195,6 +1195,19 @@ void DataChecker::CheckTrainerSpawns(void)
 		if (DIRECTIONS.count(Cell(r.cells, 4)) == 0)
 		{
 			Error(at, "向き「" + Cell(r.cells, 4) + "」は ありません（UP, DOWN, LEFT, RIGHT）");
+		}
+		// 7列め（省略可）：うごきかた LOOK / WALK:マス数 / WANDER:はんい
+		const std::string mv = Cell(r.cells, 6);
+		if (!mv.empty())
+		{
+			const size_t colon = mv.find(':');
+			const std::string kind = mv.substr(0, colon);
+			int range = 0;
+			const bool rangeOk = (colon == std::string::npos) || (ParseInt(mv.substr(colon + 1), range) && range > 0);
+			if ((kind != "LOOK" && kind != "WALK" && kind != "WANDER") || !rangeOk)
+			{
+				Error(at, "うごきかた「" + mv + "」は ありません（LOOK / WALK:マス数 / WANDER:はんい）");
+			}
 		}
 	}
 }

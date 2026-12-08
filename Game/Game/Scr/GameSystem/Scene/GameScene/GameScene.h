@@ -134,7 +134,25 @@ private:
 	int lastStageId_ = -1;							// 通行不可マスを設定したステージ
 	std::map<std::string, TrainerSprite> trainerImages_;		// 画像の指定→向きごとの画像のキャッシュ
 	std::map<int, TrainerDir> trainerFacing_;		// 話しかけられて プレイヤーのほうを向いたトレーナー（ID→向き）。マップを出ると元の向きに戻る
-	TrainerDir GetTrainerFacing(const TrainerSpawn& spawn) const;	// トレーナーの今の向き（見た目だけ。視線の判定は元の向きのまま）
+	TrainerDir GetTrainerFacing(const TrainerSpawn& spawn) const;
+	TrainerDir GetTrainerSightDir(const TrainerSpawn& spawn) const;	// 視線の 向き（うごく トレーナーは いまの 向き）
+
+	// うごく トレーナー（TrainerSpawn.csv の 7列目）。マップを でると もとの マスに もどる
+	struct TrainerMove
+	{
+		int homeX = 0;					// もとの マス
+		int homeY = 0;
+		int fromX = 0;					// 歩きはじめの マス（歩いている あいだだけ）
+		int fromY = 0;
+		TrainerDir dir = TrainerDir::DOWN;	// いまの 向き（視線も この 向き）
+		bool moving = false;			// 1マス 歩いている とちゅう
+		int walked = 0;					// 歩いた ピクセル
+		int wait = 0;					// つぎに うごくまでの フレーム
+		bool back = false;				// WALK：もどる とちゅう
+	};
+	std::map<int, TrainerMove> trainerMoves_;		// トレーナーID → うごき
+	void UpdateTrainerMoves(void);					// うごく トレーナーを すこし すすめる
+	static const int TRAINER_MOVE_SPEED = 2;		// ふだん 歩く はやさ（1フレームの ピクセル）	// トレーナーの今の向き（見た目だけ。視線の判定は元の向きのまま）
 
 	// トレーナーに見つかったときの演出
 	enum class TrainerEventPhase

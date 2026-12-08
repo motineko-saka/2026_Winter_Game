@@ -56,6 +56,8 @@ struct TrainerSpawn
 	int trainerId;		// TrainerMasterData の id
 	TrainerDir dir;		// 向き（この方向にまっすぐ見える）
 	int sight;			// 何マス先まで見えるか
+	int move = 0;		// うごきかた（7列目・省略可）：0 うごかない / 1 LOOK あたりを見まわす / 2 WALK:n いったり きたり / 3 WANDER:r うろうろ
+	int moveRange = 0;	// WALK は 進む マス数、WANDER は もとの マスから はなれて よい マス数
 };
 
 // トレーナーのデータを管理するクラス（ItemData と同じ作り）

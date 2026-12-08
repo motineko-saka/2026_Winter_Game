@@ -185,6 +185,9 @@ private:
 	// 道のオートタイル：地面レイヤーのうち、道のチップを「まわりに合わせた形」に置きかえたもの（描画だけに使う）
 	// 通行判定・エンカウント・デバッグ表示は、これまでどおり CSV の番号（currentMap.groundTiles）を使う
 	std::vector<int> drawGroundTiles_;
+	// 地面の 上に 重ねて 描く チップ（水の 岸など。-1 なら なし）。水は アニメの まま、その 上に 岸を 描く
+	std::vector<int> overlayTiles_;
+	std::vector<int> overlayTiles2_;	// 2まいめ（水の 岸は 草の 岸と 砂の 岸を べつべつに 重ねる）
 	void BuildAutoTiles(void);
 
 	// 動くチップ

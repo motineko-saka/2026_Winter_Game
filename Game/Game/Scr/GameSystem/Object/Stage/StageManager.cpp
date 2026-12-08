@@ -41,6 +41,25 @@ namespace
 	const int BRIDGE_V_BASE = 354;
 	const int BRIDGE_VARIANTS = 4;
 
+	// ---------- 見た目を なおす 追加チップ（Tools/make_edge_chips.py で 作る） ----------
+	const int PAVE_ROAD = 730;			// 石だたみの 道 → 740～786（まわりに 縁石）
+	const int DUNE_ROAD = 731;			// 砂の 上の 道 → 790～836（ふちが やわらかい）
+	const int PAVE_BASE = 740;
+	const int DUNE_BASE = 790;
+	const int WHEAT = 368;				// はたけ → 840～886（まわりに 土の ふち）
+	const int WHEAT_BASE = 840;
+	const int SHORE_GRASS_BASE = 890;	// 水の 上に 重ねる 草の 岸
+	const int SHORE_SAND_BASE = 940;	// 水の 上に 重ねる 砂の 岸
+	// 追加の かべ：どれを ぬっても、町の かべと 同じ しくみで 形が きまる（同じ 種類の かべ どうしで つながる）
+	//   1050 さがん（遺跡・ピラミッド） 1200 どうくつの いわ  1250 がけ（草地）  1300 ゆきの がけ  1350 こおりの かべ
+	const int EXTRA_WALL_BASES[] = { 1050, 1200, 1250, 1300, 1350 };
+	// 岸を つける 水
+	const int WATER_CHIPS[] = { 6, 7, 8 };
+	// 水と つながる（岸を 描かない）チップ：水・浜・桟橋・はしご
+	const int WATER_LIKE[] = { 6, 7, 8, 16, 17, 18, 27, 28, 9, 19, 26, 29 };
+	// となりが これなら 砂の 岸に する（道・砂地）
+	const int SANDY[] = { 0, 1, 2, 10, 11, 12, 20, 21, 22, 3, 4, 5, 13, 14, 15, 23, 24, 25, 731, 367 };
+
 	// となりの マスの ビット（そのマスが 道と つながるなら 1）
 	enum : int
 	{
@@ -57,12 +76,24 @@ namespace
 	bool IsSandGrass(int chip) { return Contains(SAND_GRASS, chip); }
 	bool IsSandConcrete(int chip) { return Contains(SAND_CONCRETE, chip); }
 	bool IsWall(int chip) { return chip >= WALL_BASE && chip < WALL_BASE + AUTO_TILE_COUNT; }
+	// 追加の かべなら その 先頭の 番号、ちがえば -1
+	int ExtraWallBase(int chip)
+	{
+		for (int base : EXTRA_WALL_BASES)
+		{
+			if (chip >= base && chip < base + AUTO_TILE_COUNT) return base;
+		}
+		return -1;
+	}
 	bool IsBridgeH(int chip) { return chip >= BRIDGE_H_BASE && chip < BRIDGE_H_BASE + BRIDGE_VARIANTS; }
 	bool IsBridgeV(int chip) { return chip >= BRIDGE_V_BASE && chip < BRIDGE_V_BASE + BRIDGE_VARIANTS; }
 	bool ConnectsToRoad(int chip)
 	{
-		return IsSandGrass(chip) || IsSandConcrete(chip) || Contains(CONNECT_CHIPS, chip) || IsBridgeH(chip) || IsBridgeV(chip);
+		return IsSandGrass(chip) || IsSandConcrete(chip) || chip == PAVE_ROAD || chip == DUNE_ROAD
+			|| Contains(CONNECT_CHIPS, chip) || IsBridgeH(chip) || IsBridgeV(chip);
 	}
+	// マップの外（-2）・水・浜・橋は 水と つながっている あつかい
+	bool IsWaterLike(int chip) { return chip == -2 || Contains(WATER_LIKE, chip) || IsBridgeH(chip) || IsBridgeV(chip); }
 
 	// 橋の てすり：side1（北か西）・side2（南か東）に てすりが あるか → 4まいの 何番目か
 	int BridgeVariant(bool side1, bool side2)
@@ -194,6 +225,21 @@ void StageManager::Draw()
 							handle,
 							true);
 					}
+				}
+			}
+
+			// 水の 岸など、地面の 上に 重ねる チップ
+			for (const std::vector<int>* layer : { &overlayTiles_, &overlayTiles2_ })
+			{
+				if (index >= layer->size()) continue;
+				const int over = (*layer)[index];
+				if (over >= 0 && over < static_cast<int>(mapChipHandle_.size()) && mapChipHandle_[over] != -1)
+				{
+					DrawGraph(
+						Camera2D::GetInstance()->WorldToScreenX(px),
+						Camera2D::GetInstance()->WorldToScreenY(py),
+						mapChipHandle_[over],
+						true);
 				}
 			}
 
@@ -598,6 +644,8 @@ bool StageManager::GetChipNos(float worldX, float worldY, int& outTileX, int& ou
 void StageManager::BuildAutoTiles(void)
 {
 	drawGroundTiles_ = currentMap.groundTiles;
+	overlayTiles_.clear();
+	overlayTiles2_.clear();
 
 	const int w = currentMap.width;
 	const int h = currentMap.height;
@@ -611,6 +659,9 @@ void StageManager::BuildAutoTiles(void)
 	const bool hasRoad = chipCount >= AUTO_TILE_CONCRETE_BASE + AUTO_TILE_COUNT;
 	const bool hasWall = chipCount >= WALL_BASE + AUTO_TILE_COUNT;
 	const bool hasBridge = chipCount >= BRIDGE_V_BASE + BRIDGE_VARIANTS;
+	const bool hasExtra = chipCount >= SHORE_SAND_BASE + AUTO_TILE_COUNT;	// 追加チップ（730番～）が あるか
+	overlayTiles_.assign(static_cast<size_t>(w) * h, -1);
+	overlayTiles2_.assign(static_cast<size_t>(w) * h, -1);
 
 	// マップの外は -2（「つながっている」あつかいに するため、ふつうの チップと 区別する）
 	auto chipAt = [&](int x, int y) {
@@ -647,8 +698,49 @@ void StageManager::BuildAutoTiles(void)
 				continue;
 			}
 
+			// 追加チップ：石だたみ・砂の 道・はたけ・水の 岸
+			if (hasExtra)
+			{
+				// connected(n) が true の となりと つながる 形の 番号
+				auto maskOf = [&](auto connected) {
+					int m = 0;
+					for (const Dir& d : DIRS)
+					{
+						if (connected(chipAt(x + d.dx, y + d.dy))) m |= d.bit;
+					}
+					return m;
+				};
+				if (chip == PAVE_ROAD)
+				{
+					out = PAVE_BASE + AutoTileIndex(maskOf([](int n) { return n == -2 || ConnectsToRoad(n) || IsWall(n); }));
+					continue;
+				}
+				if (chip == DUNE_ROAD)
+				{
+					out = DUNE_BASE + AutoTileIndex(maskOf([](int n) { return n == -2 || ConnectsToRoad(n); }));
+					continue;
+				}
+				if (chip == WHEAT)
+				{
+					out = WHEAT_BASE + AutoTileIndex(maskOf([](int n) { return n == -2 || n == WHEAT; }));
+					continue;
+				}
+				if (Contains(WATER_CHIPS, chip))
+				{
+					// 岸は 向きごとに となりに あわせる：草の となりは 草の 岸、道・砂地の となりは 砂の 岸
+					// （草の 岸と 砂の 岸を べつべつに 作って 重ねる。とうめいな ところは 水が 見える）
+					const int mg = maskOf([](int n) { return IsWaterLike(n) || Contains(SANDY, n); });
+					const int ms = maskOf([](int n) { return IsWaterLike(n) || !Contains(SANDY, n); });
+					if (mg != 0xFF) overlayTiles_[y * w + x] = SHORE_GRASS_BASE + AutoTileIndex(mg);
+					if (ms != 0xFF) overlayTiles2_[y * w + x] = SHORE_SAND_BASE + AutoTileIndex(ms);
+					continue;	// 水は アニメの まま 描く（置きかえない）
+				}
+			}
+
 			// 道と 壁：まわり 8マスで 47まいから えらぶ
-			const bool wall = hasWall && IsWall(chip);
+			const int extraBase = ExtraWallBase(chip);
+			const bool ruin = (extraBase >= 0) && (chipCount >= extraBase + AUTO_TILE_COUNT);
+			const bool wall = (hasWall && IsWall(chip)) || ruin;
 			const bool grass = hasRoad && IsSandGrass(chip);
 			const bool concrete = hasRoad && IsSandConcrete(chip);
 			if (!wall && !grass && !concrete)
@@ -661,13 +753,13 @@ void StageManager::BuildAutoTiles(void)
 			{
 				const int n = chipAt(x + d.dx, y + d.dy);
 				// マップの外は つながっている あつかい（はしに ふちを 描かない）
-				const bool connected = (n == -2) || (wall ? IsWall(n) : ConnectsToRoad(n));
+				const bool connected = (n == -2) || (wall ? (ruin ? ExtraWallBase(n) == extraBase : IsWall(n)) : ConnectsToRoad(n));
 				if (connected)
 				{
 					mask |= d.bit;
 				}
 			}
-			const int base = wall ? WALL_BASE : (grass ? AUTO_TILE_GRASS_BASE : AUTO_TILE_CONCRETE_BASE);
+			const int base = ruin ? extraBase : (wall ? WALL_BASE : (grass ? AUTO_TILE_GRASS_BASE : AUTO_TILE_CONCRETE_BASE));
 			out = base + AutoTileIndex(mask);
 		}
 	}

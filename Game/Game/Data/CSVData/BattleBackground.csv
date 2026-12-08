@@ -73,3 +73,19 @@
 76,Data/Image/Battle/bg_indoor.png,76_waltz_town_shop
 77,Data/Image/Battle/bg_indoor.png,77_setoka_city_shop
 78,Data/Image/Battle/bg_indoor.png,78_gate_town_shop
+# ---- 砂漠の 遺跡・ピラミッド（Tools/make_desert_dungeon.py） ----
+46,Data/Image/Battle/bg_indoor.png,ピラミッド 1F
+47,Data/Image/Battle/bg_indoor.png,ピラミッド B1F
+48,Data/Image/Battle/bg_indoor.png,ピラミッドの おく
+# ---- こもれびの もり（Tools/make_forest.py） ----
+26,Data/Image/Battle/bg_grass.png,こもれびの もり
+# ---- 洞窟・雪山・おばけやしき・チャンピオンロード（Tools/make_dungeons.py） ----
+28,Data/Image/Battle/bg_indoor.png,イワネの どうくつ
+29,Data/Image/Battle/bg_indoor.png,イワネの どうくつ B1F
+49,Data/Image/Battle/bg_grass.png,しろがね雪原
+57,Data/Image/Battle/bg_indoor.png,こおりの どうくつ
+58,Data/Image/Battle/bg_indoor.png,こおりの どうくつの おく
+59,Data/Image/Battle/bg_indoor.png,まよいやしき
+69,Data/Image/Battle/bg_indoor.png,まよいやしき 2F
+79,Data/Image/Battle/bg_indoor.png,チャンピオンロード
+80,Data/Image/Battle/bg_indoor.png,チャンピオンロード 2F

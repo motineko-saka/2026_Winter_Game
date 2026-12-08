@@ -13,7 +13,13 @@ ROWS = CHIPS['rows']
 GRASS, TALL, FLOWER, FLAT, LGRASS = 40, 41, 42, 30, 31
 SAND, CSAND = 11, 14                 # 道（草のふち／コンクリートのふち）。形は ゲームが 自動で きめる
 WATER, SHORE = 7, 16
-PAVE = 33                            # 石だたみ（都会の 道）
+PAVE = 730                           # 石だたみ（都会の 道）。縁石は ゲームが 自動で つける（Tools/make_edge_chips.py）
+DUNE_ROAD = 731                      # 砂の 上の 道（ふちが やわらかい）
+DTALL = 732                          # さばくの 草むら（かれ草）
+PINE1 = 737                          # 1マスの 松（138・148 は 2マスで 1本）
+TALL_PINE = [[138], [148]]           # 2マスの 松
+SAND_CHIPS = {0, 1, 2, 10, 11, 12, 20, 21, 22}
+CSAND_CHIPS = {3, 4, 5, 13, 14, 15, 23, 24, 25}
 WALL = 300
 BRIDGE_H, BRIDGE_V = 350, 354
 TREE, BUSH, PINE_S, PINE = 158, 159, 138, 148
@@ -208,7 +214,7 @@ class Map:
                 placed += 1
         return placed
 
-    def patches(self, chip, count, wmin=3, wmax=6, hmin=2, hmax=4, area=None, ground_ok=(GRASS,)):
+    def patches(self, chip, count, wmin=3, wmax=6, hmin=2, hmax=4, area=None, ground_ok=(GRASS,), trim=True):
         """草むら・花畑などの 地面の かたまり"""
         x0, y0, x1, y1 = area or (2, 2, self.w - 3, self.h - 3)
         placed = 0
@@ -229,12 +235,18 @@ class Map:
             for yy in range(y, y + h):
                 for xx in range(x, x + w):
                     corner = (xx in (x, x + w - 1)) and (yy in (y, y + h - 1))
-                    if corner and self.rng.random() < 0.6:
+                    if trim and corner and self.rng.random() < 0.6:
                         continue
                     self.g[yy][xx] = chip
             placed += 1
 
     def write(self):
+        # 道の ふち：砂地の マップは 砂の 道（ふちが やわらかい）、ほかは 草の ふち（石の ふちは 草の 上で 岩に 見えるので 使わない）
+        dune = any(v == C['dune'] for row in self.g for v in row)
+        for row in self.g:
+            for x, v in enumerate(row):
+                if v in CSAND_CHIPS or (dune and v in SAND_CHIPS):
+                    row[x] = DUNE_ROAD if dune else SAND
         base = '%02d_%s' % (self.sid, self.key)
         gpath, opath = MAPDIR + base + '.csv', MAPDIR + base + '_obj.csv'
         write_csv(gpath, self.g)
@@ -316,25 +328,26 @@ def make_route(m, hub, theme, grass_patches=6):
                     m.g[y][x] = t['ground']
     base = t.get('ground', GRASS)
     if t.get('fields'):
-        m.patches(t['fields'], 3, 2, 5, 2, 3, ground_ok=(base,))
-    m.patches(TALL, grass_patches, 3, 7, 2, 4, ground_ok=(base,))
-    m.patches(FLOWER, 2, 2, 4, 2, 2, ground_ok=(base,))
+        m.patches(t['fields'], 3, 3, 5, 2, 3, ground_ok=(base,), trim=False)   # はたけは きれいな 長方形
+    m.patches(t.get('tall', TALL), grass_patches, 3, 7, 2, 4, ground_ok=(base,))
+    if base == GRASS:                                  # 砂の 上には 花畑を つくらない
+        m.patches(FLOWER, 2, 2, 4, 2, 2, ground_ok=(base,))
     m.border_objs(t['border'], 1)
     m.scatter(t['decor'], t.get('decor_n', 10), ground_ok=(base,))
     if m.sid in ROUTE_SIGN:
         pass
 
 THEMES = {
-    'plain':   {'border': [TREE, TREE, BUSH], 'decor': [TREE, BUSH, PINE_S]},
+    'plain':   {'border': [TREE, TREE, BUSH], 'decor': [TREE, BUSH, PINE1]},
     'myth':    {'border': [TREE, C['autumn']], 'decor': [C['autumn'], TREE, grid('dragon')], 'decor_n': 8},
-    'desert':  {'border': [C['cactus']], 'decor': [C['cactus'], grid('palm')], 'ground': C['dune'], 'decor_n': 12},
+    'desert':  {'border': [C['cactus']], 'decor': [C['cactus'], grid('palm')], 'ground': C['dune'], 'tall': DTALL, 'decor_n': 12},
     'sunny':   {'border': [TREE, C['peach']], 'decor': [C['sunflower'], C['peach'], C['sunflower']], 'decor_n': 14},
     'coast':   {'border': [TREE, BUSH], 'decor': [grid('palm'), BUSH, TREE]},
     'bamboo':  {'border': [C['bamboo'], C['bamboo'], C['sakura']], 'decor': [C['bamboo'], C['sakura'], C['bamboo']], 'decor_n': 14},
     'festive': {'border': [TREE, C['autumn']], 'decor': [C['lantern'], C['autumn'], TREE], 'decor_n': 10},
     'food':    {'border': [TREE, C['mikan']], 'decor': [C['mikan'], TREE], 'fields': C['wheat'], 'decor_n': 8},
     'heal':    {'border': [TREE, C['mikan']], 'decor': [C['mikan'], C['mikan'], TREE], 'decor_n': 10},
-    'grand':   {'border': [PINE, PINE, PINE_S], 'decor': [PINE, STATUE], 'decor_n': 6},
+    'grand':   {'border': [PINE1], 'decor': [TALL_PINE, STATUE], 'decor_n': 6},
 }
 ROUTE_SIGN = set()
 
@@ -347,9 +360,8 @@ def sea_map(m, islands=3):
         x, y = m.rng.randint(3, m.w - w - 3), m.rng.randint(4, m.h - h - 6)
         m.fill(x, y, x + w - 1, y + h - 1, SAND)
         if m.rng.random() < 0.8:
-            m.o[y][x + w // 2] = C['palm'][1][0] if y > 0 else -1
-            if y - 1 >= 0:
-                m.o[y - 1][x + w // 2] = C['palm'][0][0]
+            m.o[y + 1][x + w // 2] = C['palm'][1][0]          # 島は 2マス以上 あるので 木ぜんぶが 砂の 上
+            m.o[y][x + w // 2] = C['palm'][0][0]
 
 # =====================================================================
 #                              町
@@ -382,6 +394,7 @@ def grand_city():
     m.path(1, 29, 54, 30, PAVE)
     m.path(8, 10, 9, 38, PAVE)
     m.path(46, 10, 47, 38, PAVE)
+    m.path(1, 37, 54, 38, PAVE)                        # 南の 通り（ビルは この 通りに 面して たてる）
     m.path(27, 22, 28, 28, PAVE)
     m.path(22, 23, 33, 27, PAVE)                       # ひろば
     m.stamp(FOUNTAIN, 27, 24, force=True)
@@ -406,7 +419,7 @@ def grand_city():
         m.keep[y][x] = True
     towers = [grid('tower_blue'), grid('tower_beige')]
     m.lots(towers + [OFFICE], 30, area=(1, 10, 54, 38), gap=0, ground_ok=(GRASS,))   # 中庭には たてない
-    m.lots(towers, 10, area=(1, 31, 54, 38), gap=0, face_road=False)
+    m.lots(towers, 10, area=(1, 31, 54, 36), gap=0)
     for x in range(4, 54, 4):
         for y in (18, 22, 10, 13):
             m.put(LAMP, x, y)
@@ -736,7 +749,7 @@ def gate_town():
     m.stamp(FOUNTAIN, 26, 17)
     m.sign(15, 17, 'gate_town', ['ここは せきしょの町（なまえ みてい）', 'この さき グランドロード'])
     m.lots(HOUSES, 6, area=(1, 1, 34, 26))
-    m.scatter([PINE, TREE], 12, area=(1, 1, 34, 26))
+    m.scatter([TALL_PINE, TREE], 12, area=(1, 1, 34, 26))
     return m
 
 # =====================================================================
@@ -795,7 +808,7 @@ def main():
         return add(m)
 
     R3 = route(30, 'route3', '3ばんどうろ', 48, 24, [('W', 10), ('S', 8), ('S', 16), ('N', 26), ('S', 40), ('E', 10)], 'plain', hub=(23, 10), patches=8)
-    R4 = route(31, 'route4', '4ばんどうろ', 24, 32, [('S', 10), ('N', 11, 2)], 'myth', hub=(10, 14))
+    R4 = route(31, 'route4', '4ばんどうろ', 24, 32, [('S', 10), ('N', 10)], 'myth', hub=(10, 14))
     R5 = route(32, 'route5', '5ばんどうろ', 32, 24, [('W', 10), ('N', 26)], 'desert', hub=(26, 10))
     R6 = route(33, 'route6', '6ばんどうろ', 24, 32, [('S', 10), ('N', 10)], 'desert', hub=(10, 14))
     R7 = route(34, 'route7', '7ばんどうろ', 24, 24, [('N', 10), ('S', 10)], 'sunny', hub=(10, 10))
@@ -826,11 +839,11 @@ def main():
     S2.path(10, 19, 12, 23)
     S2.border_objs([TREE, BUSH])
     R11 = route(38, 'route11', '11ばんどうろ', 56, 24, [('W', 10), ('S', 12), ('N', 28), ('N', 38), ('E', 10)], 'heal', hub=(26, 10), patches=10)
-    R12 = route(39, 'route12', '12ばんどうろ', 24, 32, [('N', 10), ('S', 10)], 'bamboo', hub=(10, 14))
+    R12 = route(39, 'route12', '12ばんどうろ', 24, 32, [('N', 10), ('S', 10), ('E', 14)], 'bamboo', hub=(10, 14))   # 東は しろがね雪原
     R13 = route(40, 'route13', '13ばんどうろ', 24, 32, [('N', 10), ('S', 10)], 'festive', hub=(10, 14))
     R14 = route(41, 'route14', '14ばんどうろ', 40, 24, [('W', 10), ('N', 8), ('E', 10)], 'food', hub=(18, 10), patches=7)
     R15 = route(42, 'route15', '15ばんどうろ', 24, 32, [('N', 10), ('S', 10)], 'sunny', hub=(10, 14))
-    GR = route(43, 'grand_road', 'グランドロード', 24, 40, [('S', 10), ('N', 11, 2)], 'grand', hub=(10, 18), patches=8)
+    GR = route(43, 'grand_road', 'グランドロード', 24, 40, [('S', 10), ('N', 10)], 'grand', hub=(10, 18), patches=8)
     for y in range(0, 40):                             # 石だたみの 大通り
         for x in range(10, 13):
             if GR.road[y][x]:
@@ -843,7 +856,7 @@ def main():
     R1, R2 = 1, 2
     connect(R3, 'W', 10, Stub(R2, 32, 22), 'E', 10)
     connect(R3, 'N', 26, R4, 'S', 10)
-    connect(R4, 'N', 11, T['kamishiro_town'], 'S', 15, 2)
+    # 4ばんどうろ ⇔ カミシロタウン は イワネの どうくつを とおる（Tools/make_dungeons.py が つなぐ）
     connect(R3, 'E', 10, R5, 'W', 10)
     connect(R5, 'N', 26, R6, 'S', 10)
     connect(R6, 'N', 10, T['saround_town'], 'S', 22)
@@ -867,16 +880,13 @@ def main():
     connect(T['setoka_city'], 'E', 17, R14, 'W', 10)
     connect(R14, 'E', 10, T['gate_town'], 'W', 13)
     connect(T['gate_town'], 'N', 17, GR, 'S', 10)
-    connect(Stub(1, 32, 32), 'E', 17, T['grand_city'], 'W', 19)
+    # 1ばんどうろ ⇔ グランドシティ は こもれびの もりを とおる（Tools/make_forest.py が つなぐ）
     connect(T['grand_city'], 'E', 19, Stub(2, 32, 22), 'W', 8)
     connect(T['shimoumi_town'], 'S', 4, S1, 'N', 4)
     connect(T['shimoumi_town'], 'E', 17, Stub(1, 32, 32), 'W', 17)
     connect(S1, 'E', 14, T['iyokaze_city'], 'W', 17)
     # グランドロード → 大宮殿（いまの ステージ5）
-    for i, x in enumerate((11, 12)):
-        WARPS.append((43, x, 0, 5, 10 + i, 24))
-    for i, x in enumerate((10, 11)):
-        WARPS.append((5, x, 25, 43, 11 + i, 1))
+    # グランドロード ⇔ 大宮殿 は チャンピオンロードを とおる（Tools/make_dungeons.py が つなぐ）
 
     # ---- 建物の 中 ----
     inner = {}
@@ -941,21 +951,21 @@ def write_lines(path, lines):
     with open(path, 'wb') as f:
         f.write(('\r\n'.join(lines) + '\r\n').encode('cp932'))
 
-ENCOUNTERS = {   # ステージ → (出やすさ%, レベル下, レベル上, [(モンスター, 重み)])
-    30: (10, 8, 12, [(10, 40), (13, 40), (1, 5), (4, 5), (7, 5)]),
-    31: (10, 10, 14, [(13, 40), (10, 30), (2, 3), (7, 5)]),
-    32: (10, 12, 16, [(4, 40), (10, 30), (5, 3)]),
-    33: (12, 14, 18, [(4, 40), (11, 30), (5, 5)]),
-    34: (10, 12, 16, [(13, 40), (1, 20), (14, 5)]),
-    35: (10, 14, 18, [(7, 40), (13, 30), (8, 3)]),
-    36: (10, 16, 20, [(7, 30), (11, 30), (14, 20)]),
-    37: (10, 16, 20, [(7, 40), (8, 10), (13, 30)]),
-    38: (12, 18, 23, [(11, 40), (14, 40), (2, 5), (5, 5), (8, 5)]),
-    39: (12, 20, 25, [(14, 40), (11, 30), (2, 10)]),
-    40: (12, 22, 27, [(11, 40), (5, 10), (14, 30)]),
-    41: (12, 24, 30, [(11, 30), (14, 30), (5, 10), (8, 10), (2, 10)]),
-    42: (12, 20, 25, [(14, 40), (11, 30), (2, 10)]),
-    43: (15, 35, 45, [(12, 30), (15, 30), (3, 10), (6, 10), (9, 10)]),
+ENCOUNTERS = {   # ステージ → (出やすさ%, レベル下, レベル上, [(モンスター, 重み) か (モンスター, 重み, レベル下, レベル上)])
+    30: (10, 8, 12, [(16, 20), (13, 15), (10, 12), (18, 12), (81, 12), (104, 10), (39, 8), (42, 5), (14, 5, 12, 14), (1, 2), (4, 2), (7, 2)]),
+    31: (10, 10, 14, [(29, 22), (46, 15), (44, 12), (31, 12), (89, 12), (13, 10), (48, 4)]),
+    32: (10, 12, 16, [(18, 20), (85, 18), (23, 12), (26, 12), (87, 10), (19, 5, 16, 17), (4, 5), (64, 3)]),
+    33: (12, 14, 18, [(35, 18), (87, 15), (19, 15, 16, 18), (23, 10), (67, 10), (26, 10), (27, 4, 18, 19), (64, 4)]),
+    34: (10, 12, 16, [(33, 20), (76, 18), (81, 12), (99, 12), (62, 10), (14, 10), (91, 5), (1, 3), (77, 3, 16, 17)]),
+    35: (10, 14, 18, [(71, 20), (69, 20), (101, 12), (74, 12), (94, 10), (54, 8), (7, 5), (73, 3)]),
+    36: (10, 16, 20, [(54, 18), (71, 15), (101, 12), (94, 12), (74, 10), (11, 10, 18, 20), (55, 6, 18, 20)]),
+    37: (10, 16, 20, [(69, 25), (54, 15), (83, 12), (71, 12), (14, 10), (7, 5), (73, 4), (70, 1, 22, 24)]),
+    38: (12, 18, 23, [(77, 15), (91, 12), (42, 12), (11, 12), (14, 12), (17, 12, 18, 22), (79, 10), (33, 8), (81, 8), (34, 8, 20, 23)]),
+    39: (12, 20, 25, [(60, 15), (57, 15), (46, 10), (104, 10), (14, 10), (58, 5), (105, 3, 26, 27), (103, 1)]),
+    40: (12, 22, 27, [(50, 15), (108, 10), (29, 10), (111, 10), (11, 10), (91, 8), (42, 8), (14, 8), (30, 5, 26, 27), (93, 3), (107, 2), (106, 1)]),
+    41: (12, 24, 30, [(21, 15), (17, 12), (80, 10), (27, 10), (88, 10), (11, 10), (67, 8), (22, 4), (68, 3, 28, 30), (86, 3, 28, 30), (15, 3, 26, 30), (5, 2)]),
+    42: (12, 20, 25, [(99, 15), (34, 12), (77, 12), (62, 10), (83, 10), (37, 10), (14, 10), (96, 8), (2, 2)]),
+    43: (15, 35, 45, [(12, 6), (15, 6), (20, 5), (28, 5, 36, 45), (36, 5), (38, 5), (45, 5), (51, 5), (53, 5), (61, 5), (72, 5), (75, 5), (84, 5), (90, 5), (100, 5), (110, 5), (112, 5, 36, 45), (41, 4), (43, 4), (92, 4), (95, 4), (102, 4), (59, 3, 38, 45), (25, 3, 38, 45), (97, 3), (32, 3), (49, 3), (65, 3), (56, 3, 36, 45), (78, 3), (63, 3), (47, 2), (3, 2), (6, 2), (9, 2), (98, 1), (113, 1)]),
 }
 
 NEW_BLOCK = []
@@ -1078,8 +1088,11 @@ def write_all(maps, inner, palace_sid, palace_color):
     el = [l for l in read_lines('Data/CSVData/EncounterList.csv', cut_region=True) if not (l.split(',')[0].strip().isdigit() and int(l.split(',')[0]) >= 30)]
     el.append('# ---- リュウシ地方の 道路（Tools/make_region_maps.py） ----,,,,,,')
     for sid, (rate, lo, hi, mons) in sorted(ENCOUNTERS.items()):
-        for mon, wgt in mons:
-            el.append('%d,%d,%d,%d,%d,%d,%d' % (sid, TALL, rate, mon, lo, hi, wgt))
+        enc_chip = DTALL if any(DTALL in row for row in maps[sid].g) else TALL   # さばくは かれ草で 出る
+        for ent in mons:
+            mon, wgt = ent[0], ent[1]
+            a, b = (ent[2], ent[3]) if len(ent) > 3 else (lo, hi)   # モンスターごとの レベル指定（省略可）
+            el.append('%d,%d,%d,%d,%d,%d,%d' % (sid, enc_chip, rate, mon, a, b, wgt))
     write_lines('Data/CSVData/EncounterList.csv', el)
 
     # ---- BlockList ----
@@ -1127,4 +1140,12 @@ def write_all(maps, inner, palace_sid, palace_color):
 
 if __name__ == '__main__':
     write_all(*main())
+    import make_desert_dungeon               # 5・6ばんどうろを 遺跡の 迷路に・ピラミッドを 作る
+    make_desert_dungeon.main()
+    import make_forest                       # 1ばんどうろ と グランドシティの あいだの もり
+    make_forest.main()
+    import make_dungeons                     # 洞窟・雪山・おばけやしき・チャンピオンロード
+    make_dungeons.main()
+    import make_route_trainers               # 道路の トレーナー（いちばん さいご：マップが ぜんぶ できてから おく）
+    make_route_trainers.main()
     print('done')

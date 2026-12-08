@@ -422,6 +422,7 @@ void GameScene::Init(void)
 	lastStageId_ = -1;
 	money_ = 0;
 	trainerTileOverride_.clear();
+	trainerMoves_.clear();
 	trainerEventPhase_ = TrainerEventPhase::NONE;
 	currentSlot_ = -1;
 	pendingRematchId_ = -1;
@@ -612,6 +613,9 @@ void GameScene::Update(void)
 
 	player_->Update();
 
+	// うごく トレーナー（あたりを 見まわす・いったり きたり・うろうろ）
+	UpdateTrainerMoves();
+
 	// 足もとを 知らせる（草むらに ふみこんだら ガサガサ ゆれる）
 	StageManager::GetInstance()->NotifyStep(static_cast<float>(player_->GetWorldPosX()), static_cast<float>(player_->GetWorldPosY() + 12));
 
@@ -648,8 +652,9 @@ void GameScene::Update(void)
 		eventFacing_.clear();
 		trainerFacing_.clear();
 
-		// 見つけて歩いてきたトレーナーは、マップを移動したら元の立ち位置に戻す
+		// 見つけて歩いてきたトレーナーは、マップを移動したら元の立ち位置に戻す（うごく トレーナーも）
 		trainerTileOverride_.clear();
+		trainerMoves_.clear();
 		RebuildTrainerBlocks();
 		lastEventTileX_ = -1;
 		lastEventTileY_ = -1;
@@ -1376,9 +1381,10 @@ bool GameScene::CheckTrainerSight(void)
 		int oy = s.tileY;
 		GetTrainerTile(s, ox, oy);
 
+		const TrainerDir sightDir = GetTrainerSightDir(s);	// うごく トレーナーは いま 向いている ほう
 		int dx = 0;
 		int dy = 0;
-		switch (s.dir)
+		switch (sightDir)
 		{
 		case TrainerDir::UP:	dy = -1;	break;
 		case TrainerDir::DOWN:	dy = 1;		break;
@@ -1395,7 +1401,15 @@ bool GameScene::CheckTrainerSight(void)
 			if (tx == px && ty == py)
 			{
 				// 見つかった！「！」を出して、プレイヤーの前まで歩いてから勝負を始める
-				StartTrainerEvent(s, ox, oy, k - 1);
+				TrainerSpawn seen = s;
+				seen.dir = sightDir;
+				auto mv = trainerMoves_.find(s.trainerId);
+				if (mv != trainerMoves_.end())
+				{
+					mv->second.moving = false;		// 歩いている とちゅうなら その マスで 止まる
+					mv->second.walked = 0;
+				}
+				StartTrainerEvent(seen, ox, oy, k - 1);
 				return true;
 			}
 
@@ -1448,7 +1462,16 @@ bool GameScene::CheckTrainerTalk(void)
 			TrainerDir face;
 			if (DirToward(ox, oy, px, py, face))
 			{
-				trainerFacing_[s.trainerId] = face;
+				auto mv = trainerMoves_.find(s.trainerId);
+				if (mv != trainerMoves_.end())
+				{
+					mv->second.dir = face;			// うごく トレーナーは しばらく こちらを 向いて 止まる
+					mv->second.wait = 180;
+				}
+				else
+				{
+					trainerFacing_[s.trainerId] = face;
+				}
 			}
 
 			// もう倒したトレーナー：再戦するか きいてから勝負
@@ -1503,6 +1526,11 @@ void GameScene::RebuildTrainerBlocks(void)
 			int ty = s.tileY;
 			GetTrainerTile(s, tx, ty);
 			tiles.push_back(std::make_pair(tx, ty));
+			auto mv = trainerMoves_.find(s.trainerId);
+			if (mv != trainerMoves_.end() && mv->second.moving)
+			{
+				tiles.push_back(std::make_pair(mv->second.fromX, mv->second.fromY));
+			}
 		}
 	}
 
@@ -1539,13 +1567,25 @@ void GameScene::DrawTrainers(void)
 		int offX = 0;
 		int offY = 0;
 		const bool isEventTrainer = (trainerEventPhase_ != TrainerEventPhase::NONE && s.trainerId == eventSpawn_.trainerId);
+		auto mv = trainerMoves_.find(s.trainerId);
+		const bool stepping = !isEventTrainer && mv != trainerMoves_.end() && mv->second.moving;
 		if (isEventTrainer)
 		{
 			int dx = 0;
 			int dy = 0;
-			DirToVector(s.dir, dx, dy);
+			DirToVector(eventSpawn_.dir, dx, dy);
 			offX = dx * eventWalked_;
 			offY = dy * eventWalked_;
+		}
+		else if (stepping)
+		{
+			// うごく トレーナー：行き先の マスから、のこりの ぶんだけ もどして 描く
+			int dx = 0;
+			int dy = 0;
+			DirToVector(mv->second.dir, dx, dy);
+			const int dist = (dx != 0) ? csx : csy;
+			offX = -dx * (dist - mv->second.walked);
+			offY = -dy * (dist - mv->second.walked);
 		}
 
 		const int x = Camera2D::GetInstance()->WorldToScreenX(tileX * csx + offX);
@@ -1553,9 +1593,9 @@ void GameScene::DrawTrainers(void)
 
 		const TrainerMasterData* trainer = trainerData_.GetTrainer(s.trainerId);
 		const TrainerSprite& sprite = GetTrainerSprite((trainer != nullptr) ? trainer->imagePath : "");
-		const bool walking = isEventTrainer && trainerEventPhase_ == TrainerEventPhase::WALK;
-		const TrainerDir facing = isEventTrainer ? s.dir : GetTrainerFacing(s);	// 歩いてくる演出中は、歩く向き
-		const int img = PickFrame(sprite.frames[static_cast<int>(facing)], walking, eventWalked_);
+		const bool walking = (isEventTrainer && trainerEventPhase_ == TrainerEventPhase::WALK) || stepping;
+		const TrainerDir facing = isEventTrainer ? eventSpawn_.dir : GetTrainerFacing(s);	// 歩いてくる演出中は、歩く向き
+		const int img = PickFrame(sprite.frames[static_cast<int>(facing)], walking, stepping ? mv->second.walked : eventWalked_);
 		if (img >= 0)
 		{
 			DrawTrainerImage(img, x, y, csx, csy, sprite.mirror[static_cast<int>(facing)]);
@@ -1772,7 +1812,131 @@ const TrainerSprite& GameScene::GetTrainerSprite(const std::string& spec)
 TrainerDir GameScene::GetTrainerFacing(const TrainerSpawn& spawn) const
 {
 	auto it = trainerFacing_.find(spawn.trainerId);
-	return (it != trainerFacing_.end()) ? it->second : spawn.dir;
+	if (it != trainerFacing_.end())
+	{
+		return it->second;
+	}
+	return GetTrainerSightDir(spawn);
+}
+
+TrainerDir GameScene::GetTrainerSightDir(const TrainerSpawn& spawn) const
+{
+	auto mv = trainerMoves_.find(spawn.trainerId);
+	return (mv != trainerMoves_.end()) ? mv->second.dir : spawn.dir;
+}
+
+// うごく トレーナー：LOOK は ときどき 向きを かえる。WALK は 向いている ほうへ n マス いって もどる。
+// WANDER は もとの マスから r マス いないを うろうろ。プレイヤーの いる マスと その となりには 入らない
+void GameScene::UpdateTrainerMoves(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0)
+	{
+		return;
+	}
+	const int stageId = sm->GetCurrentStageId();
+	const int px = static_cast<int>(player_->GetWorldPosX()) / csx;
+	const int py = static_cast<int>(player_->GetWorldPosY()) / csy;
+
+	for (const TrainerSpawn& s : trainerData_.GetSpawns())
+	{
+		if (s.stageId != stageId || s.move == 0)
+		{
+			continue;
+		}
+		auto found = trainerMoves_.find(s.trainerId);
+		if (found == trainerMoves_.end())
+		{
+			TrainerMove m;
+			GetTrainerTile(s, m.homeX, m.homeY);
+			m.dir = s.dir;
+			m.wait = 30 + GetRand(90);
+			found = trainerMoves_.insert(std::make_pair(s.trainerId, m)).first;
+		}
+		TrainerMove& m = found->second;
+
+		// 1マス 歩いている とちゅう
+		if (m.moving)
+		{
+			m.walked += TRAINER_MOVE_SPEED;
+			const int dist = (m.dir == TrainerDir::LEFT || m.dir == TrainerDir::RIGHT) ? csx : csy;
+			if (m.walked >= dist)
+			{
+				m.moving = false;
+				m.walked = 0;
+				m.wait = 40 + GetRand(80);
+			}
+			continue;
+		}
+		if (--m.wait > 0)
+		{
+			continue;
+		}
+
+		// LOOK：ほかの 向きを 見る
+		if (s.move == 1)
+		{
+			const TrainerDir dirs[4] = { TrainerDir::UP, TrainerDir::DOWN, TrainerDir::LEFT, TrainerDir::RIGHT };
+			TrainerDir next = dirs[GetRand(3)];
+			if (next == m.dir)
+			{
+				next = s.dir;
+			}
+			m.dir = next;
+			m.wait = 70 + GetRand(110);
+			continue;
+		}
+
+		int cx = m.homeX;
+		int cy = m.homeY;
+		GetTrainerTile(s, cx, cy);
+		TrainerDir want = m.dir;
+		if (s.move == 2)
+		{
+			// WALK：もとの 向きに そって いったり きたり
+			int fx = 0;
+			int fy = 0;
+			DirToVector(s.dir, fx, fy);
+			const int along = (cx - m.homeX) * fx + (cy - m.homeY) * fy;
+			if (!m.back && along >= s.moveRange) m.back = true;
+			if (m.back && along <= 0) m.back = false;
+			const TrainerDir opposite = (s.dir == TrainerDir::UP) ? TrainerDir::DOWN : (s.dir == TrainerDir::DOWN) ? TrainerDir::UP
+				: (s.dir == TrainerDir::LEFT) ? TrainerDir::RIGHT : TrainerDir::LEFT;
+			want = m.back ? opposite : s.dir;
+		}
+		else
+		{
+			const TrainerDir dirs[4] = { TrainerDir::UP, TrainerDir::DOWN, TrainerDir::LEFT, TrainerDir::RIGHT };
+			want = dirs[GetRand(3)];
+		}
+		int dx = 0;
+		int dy = 0;
+		DirToVector(want, dx, dy);
+		const int tx = cx + dx;
+		const int ty = cy + dy;
+		m.dir = want;
+
+		bool ok = (std::abs(tx - px) > 1 || std::abs(ty - py) > 1);	// プレイヤーの ちかくには 入らない
+		if (s.move == 3)
+		{
+			ok = ok && (std::abs(tx - m.homeX) + std::abs(ty - m.homeY) <= s.moveRange);
+		}
+		ok = ok && !sm->IsBlocked(static_cast<float>(tx * csx + csx / 2), static_cast<float>(ty * csy + csy / 2));
+		if (!ok)
+		{
+			if (s.move == 2) m.back = !m.back;		// ふさがって いたら ひきかえす
+			m.wait = 30 + GetRand(60);
+			continue;
+		}
+		m.fromX = cx;
+		m.fromY = cy;
+		m.moving = true;
+		m.walked = 0;
+		trainerTileOverride_[s.trainerId] = std::make_pair(tx, ty);
+		RebuildTrainerBlocks();
+	}
 }
 
 void GameScene::GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY) const

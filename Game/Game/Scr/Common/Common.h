@@ -9,7 +9,7 @@ struct Image
     int handle = -1;        // 画像ハンドル
 
     Vector2F pos;           // 座標
-    float scale = 1.0f;     // 拡大率
+    float scale = 2.0f;     // 拡大率
     float angle = 0.0f;     // 角度
 
     int width = 0;          // 横幅
