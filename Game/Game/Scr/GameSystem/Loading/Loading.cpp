@@ -2,6 +2,7 @@
 #include "Loading.h"
 
 #include "../../AppSystem/Application/Application.h"
+#include "../UI/UiSkin.h"
 
 // ç≈í·Ç≈Ç‡ÉçÅ[ÉhâÊñ Çï\é¶Ç∑ÇÈéûä‘
 static constexpr int MIN_LOAD_TIME = 30;	// 60fps(1ïb) * x
@@ -56,14 +57,19 @@ void Loading::Update(void)
 // ï`âÊ
 void Loading::Draw(void)
 {
+	// çïÇ¢ îwåiÇ…ÅAÇ≠ÇÈÇ≠ÇÈ Ç‹ÇÌÇÈ ã‡ÇÃ êØ
 	DrawBox(
 		0,
 		0,
 		Application::SCREEN_SIZE_X,
 		Application::SCREEN_SIZE_Y,
-		0xFFFFFF,
+		0x000000,
 		true
 	);
+	const int sx = Application::SCREEN_SIZE_X - 210;
+	const int sy = Application::SCREEN_SIZE_Y - 56;
+	UiSkin::DrawSparkle(sx, sy, 0.7, loadTimer_ * 0.08);
+	DrawString(sx + 26, sy - UiSkin::FontSize() / 2, "Now Loading...", UiSkin::TEXT_SUB);
 
 	DrawRotaGraphF(
 		pos_.x, pos_.y,	// ç¿ïW

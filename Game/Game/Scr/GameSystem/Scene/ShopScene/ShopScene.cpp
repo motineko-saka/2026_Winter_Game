@@ -9,6 +9,7 @@
 #include "../../Object/Item/ItemData.h"
 #include "../../Object/Item/Inventory.h"
 #include "../SceneManager.h"
+#include "../../UI/UiSkin.h"
 
 namespace
 {
@@ -465,8 +466,8 @@ void ShopScene::DrawScreen(Mode mode)
 	DrawWindow(SX(20), SY(20), SX(620), SY(460));
 
 	const bool selling = (mode == Mode::SELL_LIST || mode == Mode::SELL_COUNT);
-	DrawFormatString(SX(36), SY(30), BLACK, selling ? "ショップ（うる）" : "ショップ");
-	DrawFormatString(SX(440), SY(30), BLACK, "おかね %d 円", (money_ != nullptr) ? *money_ : 0);
+	UiSkin::DrawTitle(SX(36), SY(30), selling ? "ショップ（うる）" : "ショップ");
+	DrawFormatString(SX(440), SY(30), UiSkin::GOLD, "おかね %d 円", (money_ != nullptr) ? *money_ : 0);
 
 	switch (mode)
 	{
@@ -494,24 +495,22 @@ void ShopScene::DrawScreen(Mode mode)
 
 void ShopScene::DrawWindow(int x1, int y1, int x2, int y2)
 {
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 235);
-	DrawBox(x1, y1, x2, y2, WHITE, true);
-	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-	DrawBox(x1, y1, x2, y2, BLACK, false);
+	UiSkin::DrawWindow(x1, y1, x2, y2);
 }
 
 void ShopScene::DrawMenu(void)
 {
 	// 左に「かう／うる／やめる」
-	DrawWindow(SX(36), SY(70), SX(220), SY(70 + 20 + MENU_COUNT * 38));
+	UiSkin::DrawSubWindow(SX(36), SY(70), SX(220), SY(70 + 20 + MENU_COUNT * 38));
 	for (int i = 0; i < MENU_COUNT; i++)
 	{
 		const int y = SY(84 + i * 38);
 		if (i == menuCursor_)
 		{
-			DrawFormatString(SX(50), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(66), y, SX(212));
+			UiSkin::DrawCursor(SX(50), y);
 		}
-		DrawFormatString(SX(76), y, BLACK, "%s", MENU_LABELS[i]);
+		DrawFormatString(SX(76), y, UiSkin::TEXT, "%s", MENU_LABELS[i]);
 	}
 
 	// 下にお店の人のことば（メッセージ表示中は、あとで MESSAGE 側が描く）
@@ -525,7 +524,7 @@ void ShopScene::DrawItemList(const std::vector<int>& list, int cursor, bool sell
 {
 	if (list.empty())
 	{
-		DrawFormatString(SX(60), SY(80), GRAY, "なにも ありません");
+		DrawFormatString(SX(60), SY(80), UiSkin::TEXT_SUB, "なにも ありません");
 		return;
 	}
 
@@ -548,11 +547,12 @@ void ShopScene::DrawItemList(const std::vector<int>& list, int cursor, bool sell
 
 		// 買えない（お金が足りない）／売れないものは灰色
 		const bool enabled = sell ? (GetSellPrice(id) > 0) : (*money_ >= item->price);
-		const unsigned int color = enabled ? BLACK : GRAY;
+		const unsigned int color = enabled ? UiSkin::TEXT : UiSkin::TEXT_OFF;
 
 		if (index == cursor)
 		{
-			DrawFormatString(SX(40), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(580));
+			UiSkin::DrawCursor(SX(40), y);
 		}
 		DrawFormatString(SX(64), y, color, "%s", item->name.c_str());
 		DrawFormatString(SX(330), y, color, "もっている %2d", inventory_->GetCount(id));
@@ -566,7 +566,7 @@ void ShopScene::DrawItemList(const std::vector<int>& list, int cursor, bool sell
 			}
 			else
 			{
-				DrawFormatString(SX(500), y, GRAY, "うれない");
+				DrawFormatString(SX(500), y, UiSkin::TEXT_SUB, "うれない");
 			}
 		}
 		else
@@ -577,11 +577,11 @@ void ShopScene::DrawItemList(const std::vector<int>& list, int cursor, bool sell
 
 	if (top > 0)
 	{
-		DrawFormatString(SX(590), SY(56), GRAY, "▲");
+		UiSkin::DrawScrollArrow(SX(590), SY(56), true);
 	}
 	if (top + LIST_VISIBLE < total)
 	{
-		DrawFormatString(SX(590), SY(62 + LIST_VISIBLE * LIST_ROW_H - 20), GRAY, "▼");
+		UiSkin::DrawScrollArrow(SX(590), SY(62 + LIST_VISIBLE * LIST_ROW_H - 20), false);
 	}
 
 	DrawDescription(list[cursor]);
@@ -598,19 +598,19 @@ void ShopScene::DrawCountWindow(bool sell)
 	const int unit = sell ? GetSellPrice(selectedItemId_) : item->price;
 
 	DrawWindow(SX(300), SY(170), SX(600), SY(290));
-	DrawFormatString(SX(316), SY(182), BLACK, "%s", item->name.c_str());
-	DrawFormatString(SX(316), SY(214), BLACK, "%s   x %d", sell ? "うる" : "かう", count_);
-	DrawFormatString(SX(316), SY(246), BLACK, "ごうけい %d 円", unit * count_);
-	DrawFormatString(SX(316), SY(268), GRAY, "上下:1  左右:10  Enter:けってい");
+	DrawFormatString(SX(316), SY(182), UiSkin::TEXT, "%s", item->name.c_str());
+	DrawFormatString(SX(316), SY(214), UiSkin::TEXT, "%s   x %d", sell ? "うる" : "かう", count_);
+	DrawFormatString(SX(316), SY(246), UiSkin::TEXT, "ごうけい %d 円", unit * count_);
+	DrawFormatString(SX(316), SY(268), UiSkin::TEXT_SUB, "上下:1  左右:10  Enter:けってい");
 }
 
 void ShopScene::DrawDescription(int itemId)
 {
 	const ItemMasterData* item = items_->GetItem(itemId);
-	DrawBox(SX(36), SY(350), SX(604), SY(440), BLACK, false);
+	UiSkin::DrawSubWindow(SX(32), SY(346), SX(608), SY(444));
 	if (item != nullptr)
 	{
-		DrawFormatString(SX(48), SY(362), BLACK, "%s", item->description.c_str());
+		DrawFormatString(SX(48), SY(362), UiSkin::TEXT, "%s", item->description.c_str());
 	}
 }
 
@@ -620,7 +620,7 @@ void ShopScene::DrawMessage(void)
 
 	for (size_t i = 0; i < msg_.size(); i++)
 	{
-		DrawFormatString(SX(40), SY(376) + static_cast<int>(i) * SY(28), BLACK, "%s", msg_[i].c_str());
+		DrawFormatString(SX(40), SY(376) + static_cast<int>(i) * SY(28), UiSkin::TEXT, "%s", msg_[i].c_str());
 	}
 }
 

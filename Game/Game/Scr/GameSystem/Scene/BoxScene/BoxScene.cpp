@@ -1,5 +1,6 @@
 ﻿#include "BoxScene.h"
 #include "../../UI/StatRadar.h"
+#include "../../UI/UiSkin.h"
 #include "../../../AppSystem/Audio/AudioManager.h"
 
 #include <algorithm>
@@ -164,7 +165,7 @@ void BoxScene::Draw(void)
 	}
 
 	DrawWindow(SX(20), SY(20), SX(620), SY(460));
-	DrawFormatString(SX(36), SY(28), BLACK, "ボックス");
+	UiSkin::DrawTitle(SX(36), SY(28), "ボックス");
 
 	DrawPartyPanel();
 	DrawBoxPanel();
@@ -585,37 +586,21 @@ const MonsterInstance* BoxScene::GetCursorMonster(void) const
 
 void BoxScene::DrawWindow(int x1, int y1, int x2, int y2)
 {
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 235);
-	DrawBox(x1, y1, x2, y2, WHITE, true);
-	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-	DrawBox(x1, y1, x2, y2, BLACK, false);
+	UiSkin::DrawWindow(x1, y1, x2, y2);
 }
 
 void BoxScene::DrawHpBar(int x, int y, int w, int h, float ratio)
 {
-	ratio = std::max(0.0f, std::min(1.0f, ratio));
-
-	DrawBox(x, y, x + w, y + h, 0x444444, true);
-
-	unsigned int color = 0x33BB33;			// 緑
-	if (ratio <= 0.2f)
-	{
-		color = 0xDD3333;					// 赤
-	}
-	else if (ratio <= 0.5f)
-	{
-		color = 0xDDBB22;					// 黄
-	}
-	DrawBox(x, y, x + static_cast<int>(w * ratio), y + h, color, true);
-	DrawBox(x, y, x + w, y + h, BLACK, false);
+	// 宝石いろの ゲージ（緑→黄→赤）
+	UiSkin::DrawHpBar(x, y, w, h, ratio);
 }
 
 void BoxScene::DrawPartyPanel(void)
 {
 	const int x1 = SX(32);
 	const int y1 = SY(52);
-	DrawWindow(x1, y1, SX(262), SY(350));
-	DrawFormatString(x1 + SX(8), y1 + SY(4), BLACK, "てもち  %d / %d", party_->GetCount(), MonsterParty::PARTY_MAX);
+	UiSkin::DrawSubWindow(x1, y1, SX(262), SY(350));
+	DrawFormatString(x1 + SX(10), y1 + SY(7), UiSkin::TEXT, "てもち  %d / %d", party_->GetCount(), MonsterParty::PARTY_MAX);
 
 	const bool cursorVisible = (panel_ == Panel::PARTY) || (mode_ == Mode::SWAP_SELECT);
 	const int cursor = (mode_ == Mode::SWAP_SELECT) ? swapCursor_ : partyCursor_;
@@ -626,13 +611,14 @@ void BoxScene::DrawPartyPanel(void)
 		const MonsterInstance* mon = party_->Get(i);
 		if (mon == nullptr)
 		{
-			DrawFormatString(x1 + SX(40), y + SY(8), GRAY, "---");
+			DrawFormatString(x1 + SX(40), y + SY(8), UiSkin::TEXT_SUB, "---");
 			continue;
 		}
 
 		if (cursorVisible && i == cursor)
 		{
-			DrawFormatString(x1 + SX(6), y + SY(8), ORANGE, ">");
+			UiSkin::DrawSelect(x1 + SX(4), y, SX(258), y + SY(PARTY_ROW_H - 4));
+			UiSkin::DrawCursor(x1 + SX(6), y + SY(8));
 		}
 
 		const MonsterMasterData* master = data_->GetMonster(mon->monsterId);
@@ -644,11 +630,11 @@ void BoxScene::DrawPartyPanel(void)
 		const int maxHp = std::max(1, MonsterParty::GetMaxHp(*data_, *mon));
 		const int hp = std::max(0, mon->currentHp);
 
-		DrawFormatString(x1 + SX(72), y + SY(2), BLACK, "%s  Lv%d", NameOf(*mon).c_str(), mon->level);
+		DrawFormatString(x1 + SX(72), y + SY(2), UiSkin::TEXT, "%s  Lv%d", NameOf(*mon).c_str(), mon->level);
 		DrawHpBar(x1 + SX(72), y + SY(24), SX(130), SY(8), static_cast<float>(hp) / static_cast<float>(maxHp));
 		if (hp <= 0)
 		{
-			DrawFormatString(x1 + SX(150), y + SY(2), RED, "ひんし");
+			DrawFormatString(x1 + SX(150), y + SY(2), UiSkin::ALERT, "ひんし");
 		}
 	}
 }
@@ -657,11 +643,11 @@ void BoxScene::DrawBoxPanel(void)
 {
 	const int x1 = SX(274);
 	const int y1 = SY(52);
-	DrawWindow(x1, y1, SX(608), SY(350));
+	UiSkin::DrawSubWindow(x1, y1, SX(608), SY(350));
 
-	DrawFormatString(x1 + SX(8), y1 + SY(4), BLACK, "< %s >  %d / %d",
+	DrawFormatString(x1 + SX(10), y1 + SY(7), UiSkin::TEXT, "< %s >  %d / %d",
 		box_->GetBoxName(boxIndex_).c_str(), box_->GetCount(boxIndex_), MonsterBox::SLOT_COUNT);
-	DrawFormatString(x1 + SX(250), y1 + SY(4), GRAY, "Q / E");
+	DrawFormatString(x1 + SX(250), y1 + SY(7), UiSkin::TEXT_SUB, "Q / E");
 
 	const int gridX = x1 + SX(8);
 	const int gridY = y1 + SY(30);
@@ -674,7 +660,8 @@ void BoxScene::DrawBoxPanel(void)
 		const int cw = SX(CELL_SIZE);
 		const int ch = SY(CELL_SIZE);
 
-		DrawBox(cx, cy, cx + cw, cy + ch, 0xCCCCCC, false);
+		const bool selected = cursorVisible && i == boxCursor_;
+		UiSkin::DrawFrame(selected ? UiSkin::Frame::CELL_SEL : UiSkin::Frame::CELL, cx + 1, cy + 1, cx + cw - 1, cy + ch - 1);
 
 		const MonsterInstance* mon = box_->Get(boxIndex_, i);
 		if (mon != nullptr)
@@ -689,15 +676,9 @@ void BoxScene::DrawBoxPanel(void)
 			if (mon->currentHp <= 0)
 			{
 				SetDrawBlendMode(DX_BLENDMODE_ALPHA, 110);
-				DrawBox(cx + 1, cy + 1, cx + cw - 1, cy + ch - 1, BLACK, true);
+				DrawBox(cx + 3, cy + 3, cx + cw - 3, cy + ch - 3, BLACK, true);
 				SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 			}
-		}
-
-		if (cursorVisible && i == boxCursor_)
-		{
-			DrawBox(cx, cy, cx + cw, cy + ch, ORANGE, false);
-			DrawBox(cx + 1, cy + 1, cx + cw - 1, cy + ch - 1, ORANGE, false);
 		}
 	}
 }
@@ -706,12 +687,12 @@ void BoxScene::DrawInfoPanel(void)
 {
 	const int x1 = SX(32);
 	const int y1 = SY(358);
-	DrawWindow(x1, y1, SX(608), SY(448));
+	UiSkin::DrawSubWindow(x1, y1, SX(608), SY(448));
 
 	const MonsterInstance* mon = GetCursorMonster();
 	if (mon == nullptr)
 	{
-		DrawFormatString(x1 + SX(12), y1 + SY(10), GRAY, "モンスターを えらんでください");
+		DrawFormatString(x1 + SX(12), y1 + SY(10), UiSkin::TEXT_SUB, "モンスターを えらんでください");
 	}
 	else
 	{
@@ -724,41 +705,41 @@ void BoxScene::DrawInfoPanel(void)
 		const int maxHp = std::max(1, MonsterParty::GetMaxHp(*data_, *mon));
 		const int hp = std::max(0, mon->currentHp);
 
-		DrawFormatString(x1 + SX(80), y1 + SY(8), BLACK, "%s   Lv%d", NameOf(*mon).c_str(), mon->level);
+		DrawFormatString(x1 + SX(80), y1 + SY(8), UiSkin::TEXT, "%s   Lv%d", NameOf(*mon).c_str(), mon->level);
 
 		if (master != nullptr)
 		{
 			if (master->type2 != ElementType::NONE)
 			{
-				DrawFormatString(x1 + SX(80), y1 + SY(36), BLACK, "タイプ %s / %s", TypeName(master->type1), TypeName(master->type2));
+				DrawFormatString(x1 + SX(80), y1 + SY(36), UiSkin::TEXT, "タイプ %s / %s", TypeName(master->type1), TypeName(master->type2));
 			}
 			else
 			{
-				DrawFormatString(x1 + SX(80), y1 + SY(36), BLACK, "タイプ %s", TypeName(master->type1));
+				DrawFormatString(x1 + SX(80), y1 + SY(36), UiSkin::TEXT, "タイプ %s", TypeName(master->type1));
 			}
 		}
 
 		if (hp <= 0)
 		{
-			DrawFormatString(x1 + SX(330), y1 + SY(8), RED, "ひんし");
+			DrawFormatString(x1 + SX(330), y1 + SY(8), UiSkin::ALERT, "ひんし");
 		}
 		else
 		{
-			DrawFormatString(x1 + SX(330), y1 + SY(8), BLACK, "HP %d / %d", hp, maxHp);
+			DrawFormatString(x1 + SX(330), y1 + SY(8), UiSkin::TEXT, "HP %d / %d", hp, maxHp);
 		}
 
 		const char* ailment = AilmentName(mon->ailment);
 		if (ailment[0] != '\0')
 		{
-			DrawFormatString(x1 + SX(330), y1 + SY(36), RED, "%s", ailment);
+			DrawFormatString(x1 + SX(330), y1 + SY(36), UiSkin::ALERT, "%s", ailment);
 		}
 
 		// 個体値（0〜31）の 6角形グラフ。31（さいこう）の 能力は ラベルの 色が かわる
-		DrawFormatString(x1 + SX(410), y1 + SY(34), GRAY, "こたいち");
-		StatRadar::Draw(x1 + SX(503), y1 + SY(45), SY(24), mon->iv, MonsterParty::IV_MAX, 0x3388DD, StatRadar::Labels::SHORT);
+		DrawFormatString(x1 + SX(410), y1 + SY(34), UiSkin::TEXT_SUB, "こたいち");
+		StatRadar::Draw(x1 + SX(503), y1 + SY(45), SY(24), mon->iv, MonsterParty::IV_MAX, 0xE8B84A, StatRadar::Labels::SHORT);
 	}
 
-	DrawFormatString(x1 + SX(12), y1 + SY(68), GRAY, "Enter:けってい  ESC:とじる  Q/E:ボックスきりかえ");
+	DrawFormatString(x1 + SX(12), y1 + SY(68), UiSkin::TEXT_SUB, "Enter:けってい  ESC:とじる  Q/E:ボックスきりかえ");
 }
 
 void BoxScene::DrawActionWindow(void)
@@ -773,9 +754,10 @@ void BoxScene::DrawActionWindow(void)
 		const int y = y1 + SY(12 + i * 34);
 		if (i == actionCursor_)
 		{
-			DrawFormatString(x1 + SX(10), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(x1 + SX(24), y, x1 + SX(180));
+			UiSkin::DrawCursor(x1 + SX(10), y);
 		}
-		DrawFormatString(x1 + SX(32), y, BLACK, "%s", ACTION_LABELS[static_cast<int>(actions_[i])]);
+		DrawFormatString(x1 + SX(32), y, UiSkin::TEXT, "%s", ACTION_LABELS[static_cast<int>(actions_[i])]);
 	}
 }
 
@@ -785,8 +767,8 @@ void BoxScene::DrawConfirmWindow(void)
 	const std::string name = (mon != nullptr) ? NameOf(*mon) : std::string();
 
 	DrawWindow(SX(150), SY(170), SX(490), SY(290));
-	DrawFormatString(SX(170), SY(184), BLACK, "%s を にがしますか？", name.c_str());
-	DrawFormatString(SX(170), SY(212), RED, "にがすと もとには もどりません。");
+	DrawFormatString(SX(170), SY(184), UiSkin::TEXT, "%s を にがしますか？", name.c_str());
+	DrawFormatString(SX(170), SY(212), UiSkin::ALERT, "にがすと もとには もどりません。");
 
 	const char* labels[2] = { "はい", "いいえ" };
 	for (int i = 0; i < 2; i++)
@@ -794,9 +776,9 @@ void BoxScene::DrawConfirmWindow(void)
 		const int x = SX(210 + i * 140);
 		if (i == confirmCursor_)
 		{
-			DrawFormatString(x - SX(22), SY(252), ORANGE, ">");
+			UiSkin::DrawCursor(x - SX(22), SY(252));
 		}
-		DrawFormatString(x, SY(252), BLACK, "%s", labels[i]);
+		DrawFormatString(x, SY(252), UiSkin::TEXT, "%s", labels[i]);
 	}
 }
 
@@ -806,7 +788,7 @@ void BoxScene::DrawMessage(void)
 
 	for (size_t i = 0; i < msg_.size(); i++)
 	{
-		DrawFormatString(SX(40), SY(376) + static_cast<int>(i) * SY(28), BLACK, "%s", msg_[i].c_str());
+		DrawFormatString(SX(40), SY(376) + static_cast<int>(i) * SY(28), UiSkin::TEXT, "%s", msg_[i].c_str());
 	}
 }
 

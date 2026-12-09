@@ -9,6 +9,7 @@
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../../AppSystem/Audio/AudioManager.h"
 #include "../../../Utility/Utility.h"
+#include "../../UI/UiSkin.h"
 
 namespace
 {
@@ -449,7 +450,7 @@ void MapScene::Draw(void)
 		{
 			DrawExtendGraph(SX(0), SY(0), SX(IMAGE_W), SY(IMAGE_H), map_handle_, TRUE);
 		}
-		DrawFormatString(40, SH - 60, WHITE, "FlyMap.csv が よみこめません　ESC：もどる");
+		DrawFormatString(40, SH - 60, UiSkin::TEXT, "FlyMap.csv が よみこめません　ESC：もどる");
 		return;
 	}
 
@@ -476,13 +477,11 @@ void MapScene::Draw(void)
 	}
 
 	// 上：タイトル
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 170);
-	DrawBox(0, 0, SW, 44, BLACK, TRUE);
-	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-	DrawFormatString(20, 14, WHITE, "リュウシ地方");
+	UiSkin::DrawTopBar(0, 0, SW, 50);
+	UiSkin::DrawTitle(20, 14, "リュウシ地方");
 	if (current_ >= 0)
 	{
-		DrawFormatString(200, 14, GetColor(255, 220, 120), "いま いる ところ： %s", places_[current_].name.c_str());
+		DrawFormatString(250, 14, UiSkin::GOLD, "いま いる ところ： %s", places_[current_].name.c_str());
 	}
 	if (debugAll_)
 	{
@@ -490,25 +489,22 @@ void MapScene::Draw(void)
 	}
 
 	// 下：えらんでいる 場所
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 200);
-	DrawBox(20, SH - PANEL_H - 12, SW - 20, SH - 12, BLACK, TRUE);
-	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-	DrawBox(20, SH - PANEL_H - 12, SW - 20, SH - 12, WHITE, FALSE);
+	UiSkin::DrawWindow(20, SH - PANEL_H - 12, SW - 20, SH - 12, false);
 	const bool visited = IsVisited(sel);
-	DrawFormatString(40, SH - PANEL_H, WHITE, "%s", visited || debugAll_ ? sel.name.c_str() : "？？？");
+	DrawFormatString(40, SH - PANEL_H, UiSkin::TEXT, "%s", visited || debugAll_ ? sel.name.c_str() : "？？？");
 	const char* status = "";
 	if (current_ == cursor_) status = "いま いる ところ";
 	else if (CanFly(sel)) status = "Enter：ここへ とぶ";
 	else if (!visited) status = "まだ いったことが ない";
 	else status = "ここへは とべない";
-	DrawFormatString(360, SH - PANEL_H, CanFly(sel) ? GetColor(255, 230, 120) : GetColor(170, 170, 170), "%s", status);
+	DrawFormatString(360, SH - PANEL_H, CanFly(sel) ? UiSkin::GOLD : UiSkin::TEXT_SUB, "%s", status);
 	if (messageTimer_ > 0)
 	{
-		DrawFormatString(40, SH - PANEL_H + 34, GetColor(255, 160, 160), "%s", message_.c_str());
+		DrawFormatString(40, SH - PANEL_H + 34, UiSkin::ALERT, "%s", message_.c_str());
 	}
 	else
 	{
-		DrawFormatString(40, SH - PANEL_H + 34, GetColor(170, 170, 170), "↑↓←→：えらぶ　Enter：とぶ　ESC／M：もどる");
+		DrawFormatString(40, SH - PANEL_H + 34, UiSkin::TEXT_SUB, "↑↓←→：えらぶ　Enter：とぶ　ESC／M：もどる");
 	}
 
 	// 「とびますか？」
@@ -516,20 +512,18 @@ void MapScene::Draw(void)
 	{
 		const int x1 = SW / 2 - 220;
 		const int y1 = SH / 2 - 70;
-		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 230);
-		DrawBox(x1, y1, x1 + 440, y1 + 140, BLACK, TRUE);
-		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-		DrawBox(x1, y1, x1 + 440, y1 + 140, WHITE, FALSE);
-		DrawFormatString(x1 + 30, y1 + 26, WHITE, "%s へ とびますか？", sel.name.c_str());
+		UiSkin::DrawWindow(x1, y1, x1 + 440, y1 + 140, false);
+		DrawFormatString(x1 + 30, y1 + 26, UiSkin::TEXT, "%s へ とびますか？", sel.name.c_str());
 		const char* labels[2] = { "はい", "いいえ" };
 		for (int i = 0; i < 2; i++)
 		{
 			const int x = x1 + 110 + i * 160;
 			if (i == confirmCursor_)
 			{
-				DrawFormatString(x - 24, y1 + 86, GetColor(255, 170, 40), ">");
+				UiSkin::DrawSelectRow(x - 12, y1 + 86, x + 90);
+				UiSkin::DrawCursor(x - 30, y1 + 86);
 			}
-			DrawFormatString(x, y1 + 86, WHITE, "%s", labels[i]);
+			DrawFormatString(x, y1 + 86, (i == confirmCursor_) ? UiSkin::GOLD : UiSkin::TEXT, "%s", labels[i]);
 		}
 	}
 }

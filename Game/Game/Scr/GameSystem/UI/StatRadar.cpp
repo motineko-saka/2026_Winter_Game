@@ -3,6 +3,7 @@
 #include <cmath>
 #include <string>
 #include <DxLib.h>
+#include "UiSkin.h"
 
 namespace
 {
@@ -30,8 +31,8 @@ void StatRadar::Draw(int cx, int cy, int radius, const std::array<int, STAT_COUN
 	{
 		return;
 	}
-	const unsigned int gridColor = 0xBBBBBB;
-	const unsigned int axisColor = 0xDDDDDD;
+	const unsigned int gridColor = 0xC9A04A;	// 外わく：金
+	const unsigned int axisColor = 0x5E4A30;	// 目もり：くすんだ 金
 
 	// 目もり（外わく と 1/3・2/3 の 6角形）
 	for (int ring = 1; ring <= 3; ring++)
@@ -85,7 +86,9 @@ void StatRadar::Draw(int cx, int cy, int radius, const std::array<int, STAT_COUN
 	{
 		return;
 	}
-	const int fontH = GetFontSize();
+	// 小さい グラフ（SHORT）は 小さい 文字で
+	const int font = (labels == Labels::SHORT) ? UiSkin::SmallFont() : -1;
+	const int fontH = (font >= 0) ? GetFontSizeToHandle(font) : GetFontSize();
 	const int gap = std::max(4, fontH / 3);
 	for (int k = 0; k < STAT_COUNT; k++)
 	{
@@ -93,7 +96,9 @@ void StatRadar::Draw(int cx, int cy, int radius, const std::array<int, STAT_COUN
 		const std::string text = (labels == Labels::SHORT)
 			? std::string(SHORT_NAMES[stat]) + std::to_string(values[stat])
 			: std::string(FULL_NAMES[stat]) + " " + std::to_string(values[stat]);
-		const int w = GetDrawStringWidth(text.c_str(), static_cast<int>(text.size()));
+		const int w = (font >= 0)
+			? GetDrawStringWidthToHandle(text.c_str(), static_cast<int>(text.size()), font)
+			: GetDrawStringWidth(text.c_str(), static_cast<int>(text.size()));
 
 		double dx, dy;
 		Dir(k, dx, dy);
@@ -118,6 +123,14 @@ void StatRadar::Draw(int cx, int cy, int radius, const std::array<int, STAT_COUN
 			y = ay;				// 下
 		}
 		const bool full = (values[stat] >= maxValue);
-		DrawString(x, y, text.c_str(), full ? 0xCC4400 : 0x000000);	// 最大なら 色を かえる
+		const unsigned int color = full ? UiSkin::GOLD : UiSkin::TEXT;	// 最大なら 金色
+		if (font >= 0)
+		{
+			DrawStringToHandle(x, y, text.c_str(), color, font);
+		}
+		else
+		{
+			DrawString(x, y, text.c_str(), color);
+		}
 	}
 }

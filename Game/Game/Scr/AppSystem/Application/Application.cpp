@@ -10,6 +10,7 @@
 #include "../Camera/Camera2D.h"
 #include "../../GameSystem/Scene/SceneManager.h"
 #include "../../GameSystem/Tools/DataChecker.h"
+#include "../../GameSystem/UI/UiSkin.h"
 
 Application* Application::instance_ = nullptr;
 
@@ -57,6 +58,9 @@ void Application::Init(void)
 
 	// 背景色を白に設定
 	SetBackgroundColor(0, 255, 255);
+
+	// UI スキン（フォントと まど・カーソルなどの 画像）
+	UiSkin::Init();
 
 	// キー制御初期化
 	SetUseDirectInputFlag(true);
@@ -127,6 +131,9 @@ void Application::Release(void)
 
 	// フレームレート解放
 	delete fps_;
+
+	// UI スキン解放（DxLib_End より前に）
+	UiSkin::Release();
 
 	// サウンド解放（DxLib_End より前に）
 	AudioManager::GetInstance()->DeleteAll();

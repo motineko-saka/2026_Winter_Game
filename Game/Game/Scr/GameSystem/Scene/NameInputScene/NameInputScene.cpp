@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <DxLib.h>
 #include "../SceneManager.h"
+#include "../../UI/UiSkin.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../../AppSystem/Audio/AudioManager.h"
 
@@ -322,24 +323,22 @@ void NameInputScene::Draw(void)
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 
 	// わく
-	DrawBox(SX(40), SY(24), SX(600), SY(456), WHITE, TRUE);
-	DrawBox(SX(40), SY(24), SX(600), SY(456), BLACK, FALSE);
+	UiSkin::DrawWindow(SX(40), SY(24), SX(600), SY(456));
 
 	// 題 と 入力中の 名前
-	DrawString(SX(70), SY(42), title_.c_str(), BLACK);
-	DrawBox(SX(160), SY(72), SX(480), SY(110), 0xF4F4F4, TRUE);
-	DrawBox(SX(160), SY(72), SX(480), SY(110), GRAY, FALSE);
+	UiSkin::DrawTitle(SX(70), SY(42), title_);
+	UiSkin::DrawFrame(UiSkin::Frame::CELL_SEL, SX(160), SY(72), SX(480), SY(110));
 	const std::string text = NameText();
-	DrawString(SX(176), SY(84), text.c_str(), BLACK);
+	DrawString(SX(176), SY(84), text.c_str(), UiSkin::TEXT);
 	if ((blink_ / 20) % 2 == 0 && NameBytes() < MAX_BYTES)
 	{
 		const int tw = GetDrawStringWidth(text.c_str(), static_cast<int>(text.size()));
-		DrawString(SX(176) + tw, SY(84), "＿", ORANGE);
+		DrawString(SX(176) + tw, SY(84), "＿", UiSkin::GOLD);
 	}
 	if (!defaultName_.empty())
 	{
 		const std::string note = "（空のまま けってい すると「" + defaultName_ + "」のまま）";
-		DrawString(SX(176), SY(116), note.c_str(), GRAY);
+		DrawString(SX(176), SY(116), note.c_str(), UiSkin::TEXT_SUB);
 	}
 
 	// 文字盤
@@ -349,11 +348,14 @@ void NameInputScene::Draw(void)
 		{
 			const int x = SX(GRID_X + col * CELL_W);
 			const int y = SY(GRID_Y + row * CELL_H);
-			if (row == cursorY_ && col == cursorX_)
+			const std::string cell = CellText(page_, row, col);
+			const bool selected = (row == cursorY_ && col == cursorX_);
+			if (selected || !cell.empty())
 			{
-				DrawBox(x - SX(4), y - SY(4), x + SX(CELL_W - 14), y + SY(CELL_H - 10), ORANGE, FALSE);
+				UiSkin::DrawFrame(selected ? UiSkin::Frame::CELL_SEL : UiSkin::Frame::CELL,
+					x - SX(4), y - SY(4), x + SX(CELL_W - 14), y + SY(CELL_H - 10));
 			}
-			DrawString(x + SX(6), y, CellText(page_, row, col).c_str(), BLACK);
+			DrawString(x + SX(6), y, cell.c_str(), selected ? UiSkin::GOLD : UiSkin::TEXT);
 		}
 	}
 
@@ -364,10 +366,14 @@ void NameInputScene::Draw(void)
 		const int x = SX(GRID_X + i * CELL_W * 2);
 		const bool selected = (cursorY_ == COMMAND_ROW && cursorX_ / 2 == i);
 		const bool currentPage = (i == page_);
-		DrawBox(x - SX(4), by - SY(4), x + SX(CELL_W * 2 - 14), by + SY(22), currentPage ? 0xFFE8C8 : 0xF0F0F0, TRUE);
-		DrawBox(x - SX(4), by - SY(4), x + SX(CELL_W * 2 - 14), by + SY(22), selected ? ORANGE : GRAY, FALSE);
-		DrawString(x + SX(4), by, COMMAND_LABELS[i], BLACK);
+		UiSkin::DrawFrame(selected ? UiSkin::Frame::CARD_SEL : UiSkin::Frame::CARD,
+			x - SX(4), by - SY(4), x + SX(CELL_W * 2 - 14), by + SY(22));
+		if (currentPage)
+		{
+			UiSkin::DrawFrame(UiSkin::Frame::MARK, x - SX(1), by - SY(2), x + SX(CELL_W * 2 - 17), by + SY(20));
+		}
+		DrawString(x + SX(4), by, COMMAND_LABELS[i], (selected || currentPage) ? UiSkin::GOLD : UiSkin::TEXT);
 	}
 
-	DrawString(SX(70), SY(430), "Enter：えらぶ　BackSpace：1文字 けす　ESC：やめる", GRAY);
+	DrawString(SX(70), SY(430), "Enter：えらぶ　BackSpace：1文字 けす　ESC：やめる", UiSkin::TEXT_SUB);
 }

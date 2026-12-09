@@ -11,6 +11,7 @@
 #pragma once
 
 #include "DxLib.h"
+#include "../../UI/UiSkin.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -44,9 +45,9 @@ namespace Novel {
 		int autoWaitMs = 800;
 		int autoPerCharMs = 50;
 
-		int boxMargin = 10, boxHeight = 0, boxPadding = 14;
+		int boxMargin = 10, boxHeight = 0, boxPadding = 24;
 		int boxRGB = 0x000000, boxAlpha = 170;   // alpha: 0-255
-		int textRGB = 0xFFFFFF, nameRGB = 0xFFE08A, choiceSelRGB = 0xFFE08A;
+		int textRGB = 0xF4EADB, nameRGB = 0xF0C866, choiceSelRGB = 0xF0C866;   // cream text / gold name (UiSkin colors)
 
 		int bgmVolume = 100, seVolume = 100;
 
@@ -662,19 +663,18 @@ namespace Novel {
 
 		void DrawMessage() const {
 			int bx, by, bw, bh; BoxRect(bx, by, bw, bh);
-			DrawBlendBox(bx, by, bx + bw, by + bh);
+			UiSkin::DrawMessageWindow(bx, by, bx + bw, by + bh);   // black velvet + gold frame
 			const int tx = bx + cfg.boxPadding, ty = by + cfg.boxPadding;
-			if (!speaker_.empty()) {
-				const int nh = LineH() + 6, nw = StrW(speaker_) + 24;
-				DrawBlendBox(bx, by - nh - 4, bx + nw, by - 4);
-				Str(bx + 12, by - nh - 4 + 3, speaker_, cfg.nameRGB);
+			if (!speaker_.empty()) {   // crimson name plate
+				const int nh = LineH() + 10, nw = StrW(speaker_) + 40;
+				UiSkin::DrawPlate(bx + 12, by - nh - 2, bx + 12 + nw, by - 2);
+				Str(bx + 32, by - nh - 2 + (nh - FontPx()) / 2, speaker_, cfg.nameRGB);
 			}
 			const int n = std::min((int)shown_, (int)chars_.size());
 			for (int i = 0; i < n; ++i) Str(tx + chars_[i].x, ty + chars_[i].y, chars_[i].ch, cfg.textRGB);
 
-			if (state_ == State::WaitClick && ((idleMs_ / 400) % 2 == 0)) {
-				const int ix = bx + bw - 24, iy = by + bh - 22;
-				DrawTriangle(ix, iy, ix + 12, iy, ix + 6, iy + 8, Col(cfg.textRGB), TRUE);
+			if (state_ == State::WaitClick) {   // bobbing ruby heart
+				UiSkin::DrawNextMark(bx + bw - 52, by + bh - 48);
 			}
 			if (auto_) Str(bx + bw - 60, by + 2, "AUTO", cfg.nameRGB);
 		}
@@ -696,7 +696,7 @@ namespace Novel {
 			const int n = (int)choices_.size();
 			for (int i = 0; i < n; ++i) {
 				int x, y, w, h; ChoiceRect(i, n, x, y, w, h);
-				DrawBlendBox(x, y, x + w, y + h);
+				UiSkin::DrawFrame(i == choiceSel_ ? UiSkin::Frame::CARD_SEL : UiSkin::Frame::CARD, x, y, x + w, y + h);
 				const int col = (i == choiceSel_) ? cfg.choiceSelRGB : cfg.textRGB;
 				if (choiceCards_) {
 					const int pad = 8, textH = LineH() + 10;
@@ -710,14 +710,13 @@ namespace Novel {
 					}
 					const std::string& t = choices_[i].text;
 					Str(x + (w - StrW(t)) / 2, y + h - textH + 4, t, col);
-					if (i == choiceSel_) { DrawBox(x, y, x + w, y + h, Col(cfg.choiceSelRGB), FALSE); DrawBox(x + 1, y + 1, x + w - 1, y + h - 1, Col(cfg.choiceSelRGB), FALSE); }
-					else {   // dim the unselected cards
+					if (i != choiceSel_) {   // dim the unselected cards
 						SetDrawBlendMode(DX_BLENDMODE_ALPHA, 90); DrawBox(x, y, x + w, y + h, 0, TRUE); SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 					}
 					continue;
 				}
-				if (i == choiceSel_) DrawBox(x, y, x + w, y + h, Col(cfg.choiceSelRGB), FALSE);
-				Str(x + (w - StrW(choices_[i].text)) / 2, y + 8, choices_[i].text, col);
+				if (i == choiceSel_) UiSkin::DrawCursor(x + 20, y + (h - FontPx()) / 2);
+				Str(x + (w - StrW(choices_[i].text)) / 2, y + (h - FontPx()) / 2, choices_[i].text, col);
 			}
 		}
 
@@ -734,8 +733,7 @@ namespace Novel {
 				const int dw = (int)(gw * sc), dh = (int)(gh * sc);
 				const int cxw = W * 44 / 100, cyw = H * 34 / 100;   // a little left of center (a "right" chara can stand beside it)
 				const int pad = size / 10;
-				DrawBox(cxw - size / 2 - pad, cyw - size / 2 - pad, cxw + size / 2 + pad, cyw + size / 2 + pad, GetColor(250, 250, 245), TRUE);
-				DrawBox(cxw - size / 2 - pad, cyw - size / 2 - pad, cxw + size / 2 + pad, cyw + size / 2 + pad, GetColor(60, 60, 60), FALSE);
+				UiSkin::DrawWindow(cxw - size / 2 - pad, cyw - size / 2 - pad, cxw + size / 2 + pad, cyw + size / 2 + pad, false);   // framed picture
 				const int prevMode = GetDrawMode();
 				SetDrawMode(DX_DRAWMODE_NEAREST);
 				DrawExtendGraph(cxw - dw / 2, cyw - dh / 2, cxw - dw / 2 + dw, cyw - dh / 2 + dh, c.handle, TRUE);

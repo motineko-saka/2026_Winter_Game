@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <DxLib.h>
 #include "../SceneManager.h"
+#include "../../UI/UiSkin.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 
 namespace
@@ -225,20 +226,20 @@ void SaveSlotScene::Draw(void)
 	int sh = 0;
 	GetDrawScreenSize(&sw, &sh);
 
-	const int white = GetColor(255, 255, 255);
-	const int gray = GetColor(150, 150, 150);
-	const int yellow = GetColor(255, 230, 120);
+	const unsigned int white = UiSkin::TEXT;
+	const unsigned int gray = UiSkin::TEXT_SUB;
+	const unsigned int yellow = UiSkin::GOLD;
 
-	// 背景
-	DrawBox(0, 0, sw, sh, GetColor(20, 24, 40), true);
+	// 背景（黒と深紅の ダマスク）
+	UiSkin::DrawMenuBackground();
 
 	// タイトル
 	const char* title = (mode_ == Mode::LOAD) ? "つづきから　（セーブデータを えらぶ）" : "セーブ　（ほぞんさきを えらぶ）";
-	DrawFormatString(MARGIN_X, 24, white, "%s", title);
+	UiSkin::DrawTitle(MARGIN_X, 26, title);
 
 	const int pageCount = (SaveSystem::SLOT_COUNT + VISIBLE_ROWS - 1) / VISIBLE_ROWS;
 	const int page = top_ / VISIBLE_ROWS + 1;
-	DrawFormatString(sw - MARGIN_X - 140, 24, gray, "%d / %d ページ", page, pageCount);
+	DrawFormatString(sw - MARGIN_X - 140, 26, gray, "%d / %d ページ", page, pageCount);
 
 	// スロット一覧
 	for (int row = 0; row < VISIBLE_ROWS; row++)
@@ -254,8 +255,7 @@ void SaveSlotScene::Draw(void)
 		const int y2 = y1 + ROW_HEIGHT - 8;
 		const bool selected = (slot == cursor_);
 
-		DrawBox(MARGIN_X, y1, sw - MARGIN_X, y2, selected ? GetColor(60, 70, 120) : GetColor(35, 40, 65), true);
-		DrawBox(MARGIN_X, y1, sw - MARGIN_X, y2, selected ? yellow : gray, false);
+		UiSkin::DrawFrame(selected ? UiSkin::Frame::CARD_SEL : UiSkin::Frame::CARD, MARGIN_X, y1, sw - MARGIN_X, y2);
 
 		DrawFormatString(MARGIN_X + 16, y1 + 10, selected ? yellow : white, "スロット %03d", slot + 1);
 
@@ -275,10 +275,10 @@ void SaveSlotScene::Draw(void)
 	}
 
 	// 操作説明・メッセージ
-	DrawFormatString(MARGIN_X, sh - 60, gray, "↑↓:えらぶ　←→:ページ　Enter/Z:けってい　Delete:さくじょ　Esc:もどる");
+	DrawFormatString(MARGIN_X, sh - 74, gray, "↑↓:えらぶ　←→:ページ　Enter/Z:けってい　Delete:さくじょ　Esc:もどる");
 	if (messageTimer_ > 0)
 	{
-		DrawFormatString(MARGIN_X, sh - 36, yellow, "%s", message_);
+		DrawFormatString(MARGIN_X, sh - 48, yellow, "%s", message_);
 	}
 
 	// 確認ダイアログ
@@ -288,14 +288,17 @@ void SaveSlotScene::Draw(void)
 		const int bx2 = sw / 2 + 200;
 		const int by1 = sh / 2 - 70;
 		const int by2 = sh / 2 + 70;
-		DrawBox(bx1, by1, bx2, by2, GetColor(0, 0, 0), true);
-		DrawBox(bx1, by1, bx2, by2, white, false);
+		UiSkin::DrawWindow(bx1, by1, bx2, by2);
 
 		const char* text = (state_ == State::CONFIRM_OVERWRITE)
 			? "このスロットに うわがきしますか？"
 			: "このセーブデータを さくじょしますか？";
 		DrawFormatString(bx1 + 24, by1 + 28, white, "%s", text);
-		DrawFormatString(bx1 + 90, by1 + 90, confirmYes_ ? yellow : gray, "%s はい", confirmYes_ ? ">" : "　");
-		DrawFormatString(bx1 + 230, by1 + 90, confirmYes_ ? gray : yellow, "%s いいえ", confirmYes_ ? "　" : ">");
+		const int yesX = bx1 + 110;
+		const int noX = bx1 + 250;
+		UiSkin::DrawSelectRow((confirmYes_ ? yesX : noX) - 8, by1 + 90, (confirmYes_ ? yesX : noX) + 90);
+		UiSkin::DrawCursor((confirmYes_ ? yesX : noX) - 24, by1 + 90);
+		DrawFormatString(yesX, by1 + 90, confirmYes_ ? yellow : gray, "はい");
+		DrawFormatString(noX, by1 + 90, confirmYes_ ? gray : yellow, "いいえ");
 	}
 }

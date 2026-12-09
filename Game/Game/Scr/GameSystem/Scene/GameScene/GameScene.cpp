@@ -22,6 +22,7 @@
 #include "../BattleTransition/BattleTransitionScene.h"
 #include "../../../Common/DebugView.h"
 #include "../../Object/Stage/StageManager.h"
+#include "../../UI/UiSkin.h"
 
 namespace
 {
@@ -1082,17 +1083,16 @@ void GameScene::DrawDefeat(void) const
 	const int x2 = Application::SCREEN_SIZE_X - 40;
 	const int y1 = Application::SCREEN_SIZE_Y - 160;
 	const int y2 = Application::SCREEN_SIZE_Y - 40;
-	DrawBox(x1, y1, x2, y2, GetColor(255, 255, 255), true);
-	DrawBox(x1, y1, x2, y2, GetColor(0, 0, 0), false);
+	UiSkin::DrawMessageWindow(x1, y1, x2, y2);
 
-	const int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 	DrawFormatString(x1 + 20, y1 + 25, black, "てもちの モンスターが みんな たおれてしまった…");
 	DrawFormatString(x1 + 20, y1 + 55, black, "さいごに やすんだ ばしょに もどされ、モンスターは かいふくした！");
 
 	// 点滅する「次へ」の合図
 	if ((defeatTimer_ / 30) % 2 == 0)
 	{
-		DrawFormatString(x2 - 40, y2 - 28, black, "▼");
+		UiSkin::DrawNextMark(x2 - 44, y2 - 36);
 	}
 }
 
@@ -1130,11 +1130,10 @@ void GameScene::DrawStageName(void) const
 	const int w = GetDrawStringWidth(stageName_.c_str(), static_cast<int>(stageName_.size()));
 	const int x1 = 24;
 	const int y1 = 24;
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha * 220 / 255);
-	DrawBox(x1, y1, x1 + w + 48, y1 + 44, 0xFFFFFF, true);
+	// 深紅の 名前札（金の ふち）
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
-	DrawBox(x1, y1, x1 + w + 48, y1 + 44, 0x333333, false);
-	DrawString(x1 + 24, y1 + 14, stageName_.c_str(), 0x000000);
+	UiSkin::DrawPlate(x1, y1, x1 + w + 48, y1 + 44);
+	DrawString(x1 + 24, y1 + 22 - UiSkin::FontSize() / 2, stageName_.c_str(), UiSkin::GOLD);
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
 
@@ -1661,9 +1660,7 @@ void GameScene::DrawTrainers(void)
 		{
 			const int bx = x + csx / 2;
 			const int by = y - 4;
-			DrawBox(bx - 8, by - 22, bx + 8, by, 0xFFFFFF, true);
-			DrawBox(bx - 8, by - 22, bx + 8, by, 0x000000, false);
-			DrawFormatString(bx - 3, by - 19, 0xCC0000, "!");
+			UiSkin::DrawExclaim(bx, by);
 		}
 	}
 }

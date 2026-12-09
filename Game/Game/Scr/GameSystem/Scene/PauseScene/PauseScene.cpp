@@ -23,6 +23,7 @@
 #include "../TitleScene/TitleScene.h"
 #include "../NameInputScene/NameInputScene.h"
 #include "../../UI/StatRadar.h"
+#include "../../UI/UiSkin.h"
 
 namespace
 {
@@ -937,23 +938,24 @@ void PauseScene::DrawPartyHold(void)
 	// いま持っているもの
 	const MonsterInstance* mon = party_->Get(partyCursor_);
 	const ItemMasterData* held = (mon != nullptr && mon->heldItemId > 0 && items_ != nullptr) ? items_->GetItem(mon->heldItemId) : nullptr;
-	DrawFormatString(x1 + SX(14), y1 + SY(12), GRAY, "もちもの： %s", held != nullptr ? held->name.c_str() : "なし");
+	DrawFormatString(x1 + SX(14), y1 + SY(12), UiSkin::TEXT_SUB, "もちもの： %s", held != nullptr ? held->name.c_str() : "なし");
 
 	for (int i = 0; i < HOLD_COUNT; i++)
 	{
 		const int y = y1 + SY(46 + i * 36);
 		if (i == holdCursor_)
 		{
-			DrawFormatString(x1 + SX(12), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(x1 + SX(26), y, SX(606));
+			UiSkin::DrawCursor(x1 + SX(12), y);
 		}
-		DrawFormatString(x1 + SX(34), y, BLACK, "%s", HOLD_LABELS[i]);
+		DrawFormatString(x1 + SX(34), y, UiSkin::TEXT, "%s", HOLD_LABELS[i]);
 	}
 }
 
 void PauseScene::DrawPartyHoldSelect(void)
 {
 	DrawWindow(SX(20), SY(20), SX(620), SY(460));
-	DrawFormatString(SX(36), SY(30), BLACK, "なにを もたせますか？");
+	DrawFormatString(SX(36), SY(30), UiSkin::TEXT, "なにを もたせますか？");
 
 	const int total = static_cast<int>(holdList_.size());
 	int top = holdSelectCursor_ - BAG_VISIBLE / 2;
@@ -969,10 +971,11 @@ void PauseScene::DrawPartyHoldSelect(void)
 		const int y = SY(70 + row * 36);
 		if (index == holdSelectCursor_)
 		{
-			DrawFormatString(SX(40), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(560));
+			UiSkin::DrawCursor(SX(40), y);
 		}
-		DrawFormatString(SX(64), y, BLACK, "%s", item->name.c_str());
-		DrawFormatString(SX(520), y, BLACK, "x%d", inventory_->GetCount(item->id));
+		DrawFormatString(SX(64), y, UiSkin::TEXT, "%s", item->name.c_str());
+		DrawFormatString(SX(520), y, UiSkin::TEXT, "x%d", inventory_->GetCount(item->id));
 	}
 
 	// 説明
@@ -981,10 +984,10 @@ void PauseScene::DrawPartyHoldSelect(void)
 		const ItemMasterData* sel = items_->GetItem(holdList_[holdSelectCursor_]);
 		if (sel != nullptr)
 		{
-			DrawFormatString(SX(40), SY(380), BLACK, "%s", sel->description.c_str());
+			DrawFormatString(SX(40), SY(380), UiSkin::TEXT, "%s", sel->description.c_str());
 		}
 	}
-	DrawFormatString(SX(40), SY(430), GRAY, "Enter：もたせる　ESC：もどる");
+	DrawFormatString(SX(40), SY(430), UiSkin::TEXT_SUB, "Enter：もたせる　ESC：もどる");
 }
 
 // ---------- てもちの「わざを おもいだす」「わざを わすれる」 ----------
@@ -1287,13 +1290,13 @@ void PauseScene::DrawPartyRemember(void)
 	{
 		return;
 	}
-	DrawFormatString(SX(36), SY(30), BLACK, "%sに どの わざを おもいださせますか？", mon->nickname.c_str());
-	DrawLine(SX(36), SY(54), SX(604), SY(54), GRAY);
+	DrawFormatString(SX(36), SY(30), UiSkin::TEXT, "%sに どの わざを おもいださせますか？", mon->nickname.c_str());
+	UiSkin::DrawDivider(SX(36), SY(54), SX(604));
 
 	const int total = static_cast<int>(rememberList_.size());
 	if (total == 0)
 	{
-		DrawFormatString(SX(60), SY(80), GRAY, "おもいだせる わざは ありません");
+		DrawFormatString(SX(60), SY(80), UiSkin::TEXT_SUB, "おもいだせる わざは ありません");
 	}
 
 	// 左：一覧（スクロール）
@@ -1311,22 +1314,23 @@ void PauseScene::DrawPartyRemember(void)
 		const int y = SY(66 + row * 32);
 		if (index == rememberCursor_)
 		{
-			DrawFormatString(SX(40), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(300));
+			UiSkin::DrawCursor(SX(40), y);
 		}
-		DrawFormatString(SX(60), y, GRAY, "Lv%d", item.level);
-		DrawFormatString(SX(120), y, BLACK, "%s", move->name.c_str());
-		DrawFormatString(SX(240), y, BLACK, "PP %d", move->pp);
+		DrawFormatString(SX(60), y, UiSkin::TEXT_SUB, "Lv%d", item.level);
+		DrawFormatString(SX(120), y, UiSkin::TEXT, "%s", move->name.c_str());
+		DrawFormatString(SX(240), y, UiSkin::TEXT, "PP %d", move->pp);
 	}
 	if (top > 0)
 	{
-		DrawFormatString(SX(290), SY(60), GRAY, "▲");
+		UiSkin::DrawScrollArrow(SX(290), SY(60), true);
 	}
 	if (top + MOVE_LIST_VISIBLE < total)
 	{
-		DrawFormatString(SX(290), SY(66 + MOVE_LIST_VISIBLE * 32 - 20), GRAY, "▼");
+		UiSkin::DrawScrollArrow(SX(290), SY(66 + MOVE_LIST_VISIBLE * 32 - 20), false);
 	}
 
-	DrawLine(SX(310), SY(62), SX(310), SY(418), GRAY);
+	UiSkin::DrawDividerV(SX(310), SY(62), SY(418));
 
 	// 右上：えらんでいる わざの くわしい情報
 	if (total > 0)
@@ -1339,7 +1343,7 @@ void PauseScene::DrawPartyRemember(void)
 	}
 
 	// 右下：いま おぼえている わざ
-	DrawFormatString(SX(326), SY(230), GRAY, "いま おぼえている わざ");
+	DrawFormatString(SX(326), SY(230), UiSkin::TEXT_SUB, "いま おぼえている わざ");
 	int row = 0;
 	for (const MoveSlot& slot : mon->moves)
 	{
@@ -1347,17 +1351,17 @@ void PauseScene::DrawPartyRemember(void)
 		const MoveData* move = (slot.moveId != MonsterParty::MOVE_NONE) ? data_->GetMove(slot.moveId) : nullptr;
 		if (move != nullptr)
 		{
-			DrawFormatString(SX(340), y, BLACK, "%s", move->name.c_str());
-			DrawFormatString(SX(480), y, BLACK, "PP %d / %d", slot.currentPp, move->pp);
+			DrawFormatString(SX(340), y, UiSkin::TEXT, "%s", move->name.c_str());
+			DrawFormatString(SX(480), y, UiSkin::TEXT, "PP %d / %d", slot.currentPp, move->pp);
 		}
 		else
 		{
-			DrawFormatString(SX(340), y, GRAY, "－");
+			DrawFormatString(SX(340), y, UiSkin::TEXT_SUB, "－");
 		}
 		row++;
 	}
 
-	DrawFormatString(SX(40), SY(430), GRAY, "↑↓：えらぶ　Enter：おもいだす　ESC：もどる");
+	DrawFormatString(SX(40), SY(430), UiSkin::TEXT_SUB, "↑↓：えらぶ　Enter：おもいだす　ESC：もどる");
 }
 
 void PauseScene::DrawPartyForget(void)
@@ -1369,8 +1373,8 @@ void PauseScene::DrawPartyForget(void)
 	{
 		return;
 	}
-	DrawFormatString(SX(36), SY(30), BLACK, "%sに どの わざを わすれさせますか？", mon->nickname.c_str());
-	DrawLine(SX(36), SY(54), SX(604), SY(54), GRAY);
+	DrawFormatString(SX(36), SY(30), UiSkin::TEXT, "%sに どの わざを わすれさせますか？", mon->nickname.c_str());
+	UiSkin::DrawDivider(SX(36), SY(54), SX(604));
 
 	const std::vector<int> slots = DetailMoveSlots();
 	const MoveData* selected = nullptr;
@@ -1385,21 +1389,22 @@ void PauseScene::DrawPartyForget(void)
 		const int y = SY(70 + row * 36);
 		if (row == forgetCursor_)
 		{
-			DrawFormatString(SX(40), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(300));
+			UiSkin::DrawCursor(SX(40), y);
 			selected = move;
 		}
-		DrawFormatString(SX(60), y, BLACK, "%s", move->name.c_str());
-		DrawFormatString(SX(200), y, BLACK, "PP %d / %d", slot.currentPp, move->pp);
+		DrawFormatString(SX(60), y, UiSkin::TEXT, "%s", move->name.c_str());
+		DrawFormatString(SX(200), y, UiSkin::TEXT, "PP %d / %d", slot.currentPp, move->pp);
 	}
 
-	DrawLine(SX(310), SY(62), SX(310), SY(418), GRAY);
+	UiSkin::DrawDividerV(SX(310), SY(62), SY(418));
 	if (selected != nullptr)
 	{
 		DrawMoveInfo(*selected, SX(326), SY(70), SX(280));
 	}
 
-	DrawFormatString(SX(40), SY(400), GRAY, "わすれた わざは「わざを おもいだす」で もどせます");
-	DrawFormatString(SX(40), SY(430), GRAY, "↑↓：えらぶ　Enter：わすれる　ESC：もどる");
+	DrawFormatString(SX(40), SY(400), UiSkin::TEXT_SUB, "わすれた わざは「わざを おもいだす」で もどせます");
+	DrawFormatString(SX(40), SY(430), UiSkin::TEXT_SUB, "↑↓：えらぶ　Enter：わすれる　ESC：もどる");
 }
 
 void PauseScene::DrawPartyForgetConfirm(void)
@@ -1413,8 +1418,8 @@ void PauseScene::DrawPartyForgetConfirm(void)
 	const std::string name = MoveName(data_, mon->moves[slots[forgetCursor_]].moveId);
 
 	DrawWindow(SX(100), SY(190), SX(540), SY(320));
-	DrawFormatString(SX(124), SY(206), BLACK, "%sの %sを", mon->nickname.c_str(), name.c_str());
-	DrawFormatString(SX(124), SY(234), BLACK, "わすれさせますか？");
+	DrawFormatString(SX(124), SY(206), UiSkin::TEXT, "%sの %sを", mon->nickname.c_str(), name.c_str());
+	DrawFormatString(SX(124), SY(234), UiSkin::TEXT, "わすれさせますか？");
 
 	const char* labels[2] = { "はい", "いいえ" };
 	for (int i = 0; i < 2; i++)
@@ -1422,9 +1427,9 @@ void PauseScene::DrawPartyForgetConfirm(void)
 		const int x = SX(180 + i * 160);
 		if (i == confirmCursor_)
 		{
-			DrawFormatString(x - SX(22), SY(280), ORANGE, ">");
+			UiSkin::DrawCursor(x - SX(22), SY(280));
 		}
-		DrawFormatString(x, SY(280), BLACK, "%s", labels[i]);
+		DrawFormatString(x, SY(280), UiSkin::TEXT, "%s", labels[i]);
 	}
 }
 
@@ -1439,10 +1444,10 @@ void PauseScene::DrawLearnReplace(void)
 	}
 	const MoveData* newMove = data_->GetMove(learnQueue_.front());
 
-	DrawFormatString(SX(36), SY(30), BLACK, "%sは %sを おぼえたい！", mon->nickname.c_str(),
+	DrawFormatString(SX(36), SY(30), UiSkin::TEXT, "%sは %sを おぼえたい！", mon->nickname.c_str(),
 		newMove != nullptr ? newMove->name.c_str() : "？");
-	DrawFormatString(SX(36), SY(54), BLACK, "でも わざが いっぱいです。どの わざを わすれますか？");
-	DrawLine(SX(36), SY(78), SX(604), SY(78), GRAY);
+	DrawFormatString(SX(36), SY(54), UiSkin::TEXT, "でも わざが いっぱいです。どの わざを わすれますか？");
+	UiSkin::DrawDivider(SX(36), SY(78), SX(604));
 
 	// 左：いまの わざ ＋ あきらめる
 	const MoveData* selected = nullptr;
@@ -1453,44 +1458,46 @@ void PauseScene::DrawLearnReplace(void)
 		const int y = SY(96 + i * 36);
 		if (i == learnCursor_)
 		{
-			DrawFormatString(SX(40), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(300));
+			UiSkin::DrawCursor(SX(40), y);
 			selected = move;
 		}
 		if (move != nullptr)
 		{
-			DrawFormatString(SX(60), y, BLACK, "%s", move->name.c_str());
-			DrawFormatString(SX(200), y, BLACK, "PP %d / %d", slot.currentPp, move->pp);
+			DrawFormatString(SX(60), y, UiSkin::TEXT, "%s", move->name.c_str());
+			DrawFormatString(SX(200), y, UiSkin::TEXT, "PP %d / %d", slot.currentPp, move->pp);
 		}
 		else
 		{
-			DrawFormatString(SX(60), y, GRAY, "－");
+			DrawFormatString(SX(60), y, UiSkin::TEXT_SUB, "－");
 		}
 	}
 	{
 		const int y = SY(96 + LEARN_GIVE_UP * 36 + 10);
 		if (learnCursor_ == LEARN_GIVE_UP)
 		{
-			DrawFormatString(SX(40), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(300));
+			UiSkin::DrawCursor(SX(40), y);
 		}
-		DrawFormatString(SX(60), y, BLACK, "おぼえるのを あきらめる");
+		DrawFormatString(SX(60), y, UiSkin::TEXT, "おぼえるのを あきらめる");
 	}
 
-	DrawLine(SX(310), SY(86), SX(310), SY(418), GRAY);
+	UiSkin::DrawDividerV(SX(310), SY(86), SY(418));
 
 	// 右上：あたらしい わざ　右下：えらんでいる わざ（くらべられるように）
-	DrawFormatString(SX(326), SY(90), ORANGE, "あたらしい わざ：%s", newMove != nullptr ? newMove->name.c_str() : "？");
+	DrawFormatString(SX(326), SY(90), UiSkin::GOLD, "あたらしい わざ：%s", newMove != nullptr ? newMove->name.c_str() : "？");
 	if (newMove != nullptr)
 	{
 		DrawMoveInfo(*newMove, SX(326), SY(114), SX(280));
 	}
 	if (selected != nullptr)
 	{
-		DrawLine(SX(320), SY(252), SX(604), SY(252), GRAY);
-		DrawFormatString(SX(326), SY(262), BLUE, "わすれる わざ：%s", selected->name.c_str());
+		UiSkin::DrawDivider(SX(320), SY(252), SX(604));
+		DrawFormatString(SX(326), SY(262), UiSkin::COOL, "わすれる わざ：%s", selected->name.c_str());
 		DrawMoveInfo(*selected, SX(326), SY(286), SX(280));
 	}
 
-	DrawFormatString(SX(40), SY(430), GRAY, "↑↓：えらぶ　Enter：けってい　ESC：あきらめるへ");
+	DrawFormatString(SX(40), SY(430), UiSkin::TEXT_SUB, "↑↓：えらぶ　Enter：けってい　ESC：あきらめるへ");
 }
 
 void PauseScene::RefreshBagList(void)
@@ -1605,10 +1612,7 @@ void PauseScene::DrawScreen(Mode mode)
 
 void PauseScene::DrawWindow(int x1, int y1, int x2, int y2)
 {
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 235);
-	DrawBox(x1, y1, x2, y2, WHITE, true);
-	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-	DrawBox(x1, y1, x2, y2, BLACK, false);
+	UiSkin::DrawWindow(x1, y1, x2, y2);
 }
 
 void PauseScene::DrawMenu(void)
@@ -1622,9 +1626,10 @@ void PauseScene::DrawMenu(void)
 		const int y = SY(34 + i * 38);
 		if (i == menuCursor_)
 		{
-			DrawFormatString(x1 + SX(12), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(x1 + SX(26), y, SX(606));
+			UiSkin::DrawCursor(x1 + SX(12), y);
 		}
-		DrawFormatString(x1 + SX(34), y, BLACK, "%s", MENU_LABELS[i]);
+		DrawFormatString(x1 + SX(34), y, UiSkin::TEXT, "%s", MENU_LABELS[i]);
 	}
 
 	DrawPlayerCard();
@@ -1640,8 +1645,8 @@ void PauseScene::DrawPlayerCard(void)
 	const int x1 = SX(20);
 	const int y1 = SY(20);
 	DrawWindow(x1, y1, SX(400), SY(66));
-	DrawFormatString(x1 + SX(16), y1 + SY(14), BLACK, "%s", PLAYER_NAME);
-	DrawFormatString(x1 + SX(200), y1 + SY(14), BLACK, "おかね： %d円", money_);
+	DrawFormatString(x1 + SX(16), y1 + SY(14), UiSkin::TEXT, "%s", PLAYER_NAME);
+	DrawFormatString(x1 + SX(200), y1 + SY(14), UiSkin::TEXT, "おかね： %d円", money_);
 }
 
 void PauseScene::DrawRosarios(int x, int y, int spacing)
@@ -1651,9 +1656,7 @@ void PauseScene::DrawRosarios(int x, int y, int spacing)
 	{
 		const int cx = x + i * spacing;
 		const bool got = (i < rosario_);
-		const unsigned int color = got ? 0xCC2244 : 0xCCCCCC;
-		DrawBox(cx - SX(3), y - SY(12), cx + SX(3), y + SY(14), color, true);
-		DrawBox(cx - SX(10), y - SY(5), cx + SX(10), y + SY(1), color, true);
+		UiSkin::DrawRosario(cx, y + SY(1), SY(34), got);
 	}
 }
 
@@ -1664,8 +1667,8 @@ void PauseScene::DrawTrainer(void)
 	const int x2 = SX(580);
 	const int y2 = SY(410);
 	DrawWindow(x1, y1, x2, y2);
-	DrawFormatString(x1 + SX(20), y1 + SY(16), BLACK, "トレーナーカード");
-	DrawLine(x1 + SX(16), y1 + SY(40), x2 - SX(16), y1 + SY(40), GRAY);
+	UiSkin::DrawTitle(x1 + SX(20), y1 + SY(16), "トレーナーカード");
+	UiSkin::DrawDivider(x1 + SX(16), y1 + SY(40), x2 - SX(16));
 
 	// 左：主人公の すがた
 	DrawImageFit(GetImage("Data/Image/Player/Idle.png"), x1 + SX(24), y1 + SY(60), SY(140));
@@ -1674,60 +1677,47 @@ void PauseScene::DrawTrainer(void)
 	const int tx = x1 + SX(200);
 	int y = y1 + SY(62);
 	const int lh = SY(34);
-	DrawFormatString(tx, y, BLACK, "なまえ　　　　%s", PLAYER_NAME);
+	DrawFormatString(tx, y, UiSkin::TEXT, "なまえ　　　　%s", PLAYER_NAME);
 	y += lh;
 	if (money_ >= 0)
 	{
-		DrawFormatString(tx, y, BLACK, "おかね　　　　%d円", money_);
+		DrawFormatString(tx, y, UiSkin::TEXT, "おかね　　　　%d円", money_);
 		y += lh;
 	}
 	if (dex_ != nullptr)
 	{
-		DrawFormatString(tx, y, BLACK, "ずかん　　　　つかまえた かず %d ひき", dex_->CountCaught());
+		DrawFormatString(tx, y, UiSkin::TEXT, "ずかん　　　　つかまえた かず %d ひき", dex_->CountCaught());
 		y += SY(24);
-		DrawFormatString(tx, y, GRAY, "　　　　　　　（みつけた かず %d ひき）", dex_->CountSeen());
+		DrawFormatString(tx, y, UiSkin::TEXT_SUB, "　　　　　　　（みつけた かず %d ひき）", dex_->CountSeen());
 		y += lh;
 	}
 	const int hours = playSeconds_ / 3600;
 	const int minutes = (playSeconds_ / 60) % 60;
-	DrawFormatString(tx, y, BLACK, "プレイじかん　%d:%02d", hours, minutes);
+	DrawFormatString(tx, y, UiSkin::TEXT, "プレイじかん　%d:%02d", hours, minutes);
 
 	// 下：ロザリオ
 	const int ry = y1 + SY(250);
-	DrawLine(x1 + SX(16), ry - SY(14), x2 - SX(16), ry - SY(14), GRAY);
-	DrawFormatString(x1 + SX(24), ry, BLACK, "ロザリオ　%d / %d", rosario_, rosarioMax_);
+	UiSkin::DrawDivider(x1 + SX(16), ry - SY(14), x2 - SX(16));
+	DrawFormatString(x1 + SX(24), ry, UiSkin::TEXT, "ロザリオ　%d / %d", rosario_, rosarioMax_);
 	DrawRosarios(x1 + SX(44), ry + SY(52), SX(42));
 
-	DrawFormatString(x1 + SX(24), y2 - SY(26), GRAY, "Enter／ESC：もどる");
+	DrawFormatString(x1 + SX(24), y2 - SY(26), UiSkin::TEXT_SUB, "Enter／ESC：もどる");
 }
 
 void PauseScene::DrawHpBar(int x, int y, int w, int h, float ratio)
 {
-	ratio = std::max(0.0f, std::min(1.0f, ratio));
-
-	DrawBox(x, y, x + w, y + h, 0x444444, true);
-
-	unsigned int color = 0x33BB33;			// 緑
-	if (ratio <= 0.2f)
-	{
-		color = 0xDD3333;					// 赤
-	}
-	else if (ratio <= 0.5f)
-	{
-		color = 0xDDBB22;					// 黄
-	}
-	DrawBox(x, y, x + static_cast<int>(w * ratio), y + h, color, true);
-	DrawBox(x, y, x + w, y + h, BLACK, false);
+	// 宝石いろの ゲージ（緑→黄→赤）
+	UiSkin::DrawHpBar(x, y, w, h, ratio);
 }
 
 void PauseScene::DrawPartyList(int cursor, int markIndex, const char* title)
 {
 	DrawWindow(SX(20), SY(20), SX(620), SY(460));
-	DrawFormatString(SX(36), SY(30), BLACK, "%s", title);
+	UiSkin::DrawTitle(SX(36), SY(30), title);
 #ifdef _DEBUG
 	if (mode_ == Mode::PARTY || mode_ == Mode::PARTY_ACTION)
 	{
-		DrawFormatString(SX(400), SY(30), GRAY, "[DEBUG] P：ふしぎなアメ");
+		DrawFormatString(SX(400), SY(30), UiSkin::TEXT_SUB, "[DEBUG] P：ふしぎなアメ");
 	}
 #endif
 
@@ -1748,14 +1738,11 @@ void PauseScene::DrawPartyList(int cursor, int markIndex, const char* title)
 		// 選択中の行を強調する
 		if (i == cursor)
 		{
-			SetDrawBlendMode(DX_BLENDMODE_ALPHA, 90);
-			DrawBox(x1, y, x2, y2, ORANGE, true);
-			SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-			DrawBox(x1, y, x2, y2, ORANGE, false);
+			UiSkin::DrawSelect(x1, y, x2, y2);
 		}
 		else if (i == markIndex)
 		{
-			DrawBox(x1, y, x2, y2, BLUE, false);
+			UiSkin::DrawFrame(UiSkin::Frame::MARK, x1, y, x2, y2);
 		}
 
 		const MonsterMasterData* master = data_->GetMonster(mon->monsterId);
@@ -1767,23 +1754,23 @@ void PauseScene::DrawPartyList(int cursor, int markIndex, const char* title)
 			DrawImageFit(GetImage(master->iconPath), x1 + SX(6), y + SY(6), SY(48));
 		}
 
-		DrawFormatString(x1 + SX(64), y + SY(8), BLACK, "%s   Lv%d", mon->nickname.c_str(), mon->level);
+		DrawFormatString(x1 + SX(64), y + SY(8), UiSkin::TEXT, "%s   Lv%d", mon->nickname.c_str(), mon->level);
 
 		const char* ailment = AilmentName(mon->ailment);
 		if (ailment[0] != '\0')
 		{
-			DrawFormatString(x1 + SX(280), y + SY(8), RED, "%s", ailment);
+			DrawFormatString(x1 + SX(280), y + SY(8), UiSkin::ALERT, "%s", ailment);
 		}
 
 		DrawHpBar(x1 + SX(64), y + SY(34), SX(220), SY(10), static_cast<float>(hp) / static_cast<float>(maxHp));
 
 		if (hp <= 0)
 		{
-			DrawFormatString(x1 + SX(310), y + SY(30), RED, "ひんし");
+			DrawFormatString(x1 + SX(310), y + SY(30), UiSkin::ALERT, "ひんし");
 		}
 		else
 		{
-			DrawFormatString(x1 + SX(310), y + SY(30), BLACK, "HP %d / %d", hp, maxHp);
+			DrawFormatString(x1 + SX(310), y + SY(30), UiSkin::TEXT, "HP %d / %d", hp, maxHp);
 		}
 	}
 }
@@ -1799,9 +1786,10 @@ void PauseScene::DrawPartyAction(void)
 		const int y = y1 + SY(14 + i * 36);
 		if (i == actionCursor_)
 		{
-			DrawFormatString(x1 + SX(12), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(x1 + SX(26), y, SX(586));
+			UiSkin::DrawCursor(x1 + SX(12), y);
 		}
-		DrawFormatString(x1 + SX(34), y, BLACK, "%s", ACTION_LABELS[i]);
+		DrawFormatString(x1 + SX(34), y, UiSkin::TEXT, "%s", ACTION_LABELS[i]);
 	}
 }
 
@@ -1829,38 +1817,38 @@ void PauseScene::DrawPartyDetail(void)
 	const int maxHp = std::max(1, MonsterParty::GetMaxHp(*data_, *mon));
 	const int hp = std::max(0, mon->currentHp);
 
-	DrawFormatString(tx, SY(40), BLACK, "%s   Lv%d", mon->nickname.c_str(), mon->level);
+	DrawFormatString(tx, SY(40), UiSkin::TEXT, "%s   Lv%d", mon->nickname.c_str(), mon->level);
 
 	if (master->type2 != ElementType::NONE)
 	{
-		DrawFormatString(tx, SY(70), BLACK, "タイプ： %s / %s", TypeName(master->type1), TypeName(master->type2));
+		DrawFormatString(tx, SY(70), UiSkin::TEXT, "タイプ： %s / %s", TypeName(master->type1), TypeName(master->type2));
 	}
 	else
 	{
-		DrawFormatString(tx, SY(70), BLACK, "タイプ： %s", TypeName(master->type1));
+		DrawFormatString(tx, SY(70), UiSkin::TEXT, "タイプ： %s", TypeName(master->type1));
 	}
 
 	DrawHpBar(tx, SY(102), SX(200), SY(10), static_cast<float>(hp) / static_cast<float>(maxHp));
-	DrawFormatString(tx + SX(210), SY(98), BLACK, "HP %d / %d", hp, maxHp);
+	DrawFormatString(tx + SX(210), SY(98), UiSkin::TEXT, "HP %d / %d", hp, maxHp);
 
 	const char* ailment = AilmentName(mon->ailment);
-	DrawFormatString(tx, SY(124), (ailment[0] != '\0') ? RED : BLACK, "じょうたい： %s", (ailment[0] != '\0') ? ailment : "げんき");
-	DrawFormatString(tx, SY(150), BLACK, "けいけんち： %d", mon->exp);
+	DrawFormatString(tx, SY(124), (ailment[0] != '\0') ? UiSkin::ALERT : UiSkin::TEXT, "じょうたい： %s", (ailment[0] != '\0') ? ailment : "げんき");
+	DrawFormatString(tx, SY(150), UiSkin::TEXT, "けいけんち： %d", mon->exp);
 
 	// 能力（左：物理　右：特殊）
 	const int tx2 = tx + SX(150);
-	DrawFormatString(tx, SY(178), BLACK, "こうげき： %d", MonsterParty::CalcAttack(*master, *mon));
-	DrawFormatString(tx2, SY(178), BLACK, "とくこう： %d", MonsterParty::CalcSpAttack(*master, *mon));
-	DrawFormatString(tx, SY(200), BLACK, "ぼうぎょ： %d", MonsterParty::CalcDefense(*master, *mon));
-	DrawFormatString(tx2, SY(200), BLACK, "とくぼう： %d", MonsterParty::CalcSpDefense(*master, *mon));
-	DrawFormatString(tx, SY(222), BLACK, "すばやさ： %d", MonsterParty::CalcSpeed(*master, *mon));
+	DrawFormatString(tx, SY(178), UiSkin::TEXT, "こうげき： %d", MonsterParty::CalcAttack(*master, *mon));
+	DrawFormatString(tx2, SY(178), UiSkin::TEXT, "とくこう： %d", MonsterParty::CalcSpAttack(*master, *mon));
+	DrawFormatString(tx, SY(200), UiSkin::TEXT, "ぼうぎょ： %d", MonsterParty::CalcDefense(*master, *mon));
+	DrawFormatString(tx2, SY(200), UiSkin::TEXT, "とくぼう： %d", MonsterParty::CalcSpDefense(*master, *mon));
+	DrawFormatString(tx, SY(222), UiSkin::TEXT, "すばやさ： %d", MonsterParty::CalcSpeed(*master, *mon));
 	{
 		const ItemMasterData* held = (items_ != nullptr && mon->heldItemId > 0) ? items_->GetItem(mon->heldItemId) : nullptr;
-		DrawFormatString(tx2, SY(222), BLACK, "もちもの： %s", held != nullptr ? held->name.c_str() : "なし");
+		DrawFormatString(tx2, SY(222), UiSkin::TEXT, "もちもの： %s", held != nullptr ? held->name.c_str() : "なし");
 	}
 
 	// 下：わざ（左に一覧、右に えらんだ わざの くわしい情報）
-	DrawFormatString(SX(40), SY(270), BLACK, "わざ");
+	UiSkin::DrawTitle(SX(40), SY(266), "わざ");
 	int row = 0;
 	const MoveData* selected = nullptr;
 	for (const MoveSlot& slot : mon->moves)
@@ -1879,19 +1867,20 @@ void PauseScene::DrawPartyDetail(void)
 		if (row == detailSwapFrom_)
 		{
 			// ならびかえで 1つめに えらんだ わざ
-			DrawBox(SX(54), y - SY(3), SX(300), y + SY(19), 0xFFE0B0, true);
+			UiSkin::DrawMarkRow(SX(54), y, SX(300));
 		}
 		if (row == detailMoveCursor_)
 		{
-			DrawFormatString(SX(44), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(300));
+			UiSkin::DrawCursor(SX(44), y);
 			selected = move;
 		}
-		DrawFormatString(SX(60), y, BLACK, "%s", move->name.c_str());
-		DrawFormatString(SX(200), y, BLACK, "PP %d / %d", slot.currentPp, move->pp);
+		DrawFormatString(SX(60), y, UiSkin::TEXT, "%s", move->name.c_str());
+		DrawFormatString(SX(200), y, UiSkin::TEXT, "PP %d / %d", slot.currentPp, move->pp);
 		row++;
 	}
 
-	DrawLine(SX(310), SY(282), SX(310), SY(418), GRAY);
+	UiSkin::DrawDividerV(SX(310), SY(282), SY(418));
 	if (selected != nullptr)
 	{
 		DrawMoveInfo(*selected, SX(326), SY(286), SX(280));
@@ -1899,11 +1888,11 @@ void PauseScene::DrawPartyDetail(void)
 
 	if (detailSwapFrom_ >= 0)
 	{
-		DrawFormatString(SX(40), SY(430), ORANGE, "どの わざと いれかえますか？　Enter：いれかえる　ESC：やめる");
+		DrawFormatString(SX(40), SY(430), UiSkin::GOLD, "どの わざと いれかえますか？　Enter：いれかえる　ESC：やめる");
 	}
 	else
 	{
-		DrawFormatString(SX(40), SY(430), GRAY, "↑↓：わざ　Enter：ならびかえ　←→：ほかの モンスター　Q/E：のうりょく　ESC：もどる");
+		DrawFormatString(SX(40), SY(430), UiSkin::TEXT_SUB, "↑↓：わざ　Enter：ならびかえ　←→：ほかの モンスター　Q/E：のうりょく　ESC：もどる");
 	}
 }
 
@@ -1918,65 +1907,64 @@ void PauseScene::DrawPartyAbility(void)
 		return;
 	}
 
-	DrawFormatString(SX(40), SY(36), BLACK, "%s   Lv%d", mon->nickname.c_str(), mon->level);
-	DrawFormatString(SX(400), SY(36), GRAY, "のうりょく と どりょくち");
-	DrawLine(SX(36), SY(58), SX(604), SY(58), GRAY);
+	DrawFormatString(SX(40), SY(36), UiSkin::TEXT, "%s   Lv%d", mon->nickname.c_str(), mon->level);
+	DrawFormatString(SX(400), SY(36), UiSkin::TEXT_SUB, "のうりょく と どりょくち");
+	UiSkin::DrawDivider(SX(36), SY(58), SX(604));
 
 	// 左：努力値の 6角形グラフ（1つの 能力の 上限 252 が 外わく）
-	StatRadar::Draw(SX(170), SY(225), SY(100), mon->ev, MonsterParty::EV_MAX, 0x33AA66, StatRadar::Labels::FULL);
+	StatRadar::Draw(SX(170), SY(225), SY(100), mon->ev, MonsterParty::EV_MAX, 0xE0405A, StatRadar::Labels::FULL);
 
 	// 右：能力値と 努力値の 表（努力値は 252 で いっぱいの バー）
 	static const int ROWS[STAT_COUNT] = { STAT_HP, STAT_ATK, STAT_DEF, STAT_SPATK, STAT_SPDEF, STAT_SPD };
 	static const char* const NAMES[STAT_COUNT] = { "HP", "こうげき", "ぼうぎょ", "とくこう", "とくぼう", "すばやさ" };	// StatIndex の 順
 	const int tx = SX(330);
-	DrawFormatString(tx, SY(78), GRAY, "のうりょく");
-	DrawFormatString(tx + SX(140), SY(78), GRAY, "どりょくち");
+	DrawFormatString(tx, SY(78), UiSkin::TEXT_SUB, "のうりょく");
+	DrawFormatString(tx + SX(140), SY(78), UiSkin::TEXT_SUB, "どりょくち");
 	for (int i = 0; i < STAT_COUNT; i++)
 	{
 		const int stat = ROWS[i];
 		const int y = SY(104 + i * 32);
 		const int value = MonsterParty::CalcStat(*master, *mon, stat);
 		const int ev = mon->ev[stat];
-		DrawFormatString(tx, y, BLACK, "%s", NAMES[stat]);
-		DrawFormatString(tx + SX(96) - GetDrawFormatStringWidth("%d", value), y, BLACK, "%d", value);
+		DrawFormatString(tx, y, UiSkin::TEXT, "%s", NAMES[stat]);
+		DrawFormatString(tx + SX(96) - GetDrawFormatStringWidth("%d", value), y, UiSkin::TEXT, "%d", value);
 
 		const int bx = tx + SX(140);
 		const int bw = SX(100);
-		DrawBox(bx, y + SY(3), bx + bw * ev / MonsterParty::EV_MAX, y + SY(13), (ev >= MonsterParty::EV_MAX) ? ORANGE : 0x33AA66, true);
-		DrawBox(bx, y + SY(3), bx + bw, y + SY(13), GRAY, false);
-		DrawFormatString(bx + bw + SX(8), y, BLACK, "%d", ev);
+		UiSkin::DrawGauge(bx, y + SY(3), bw, SY(10), static_cast<float>(ev) / MonsterParty::EV_MAX,
+			(ev >= MonsterParty::EV_MAX) ? UiSkin::Gauge::EV_MAX : UiSkin::Gauge::EV);
+		DrawFormatString(bx + bw + SX(8), y, UiSkin::TEXT, "%d", ev);
 	}
 
 	// 合計（510 で いっぱい）
 	const int total = MonsterParty::GetEvTotal(*mon);
 	const int ty = SY(310);
-	DrawFormatString(tx, ty, BLACK, "ごうけい");
-	DrawBox(tx + SX(140), ty + SY(3), tx + SX(140) + SX(100) * total / MonsterParty::EV_TOTAL_MAX, ty + SY(13),
-		(total >= MonsterParty::EV_TOTAL_MAX) ? ORANGE : BLUE, true);
-	DrawBox(tx + SX(140), ty + SY(3), tx + SX(240), ty + SY(13), GRAY, false);
-	DrawFormatString(tx + SX(248), ty, BLACK, "%d / %d", total, MonsterParty::EV_TOTAL_MAX);
+	DrawFormatString(tx, ty, UiSkin::TEXT, "ごうけい");
+	UiSkin::DrawGauge(tx + SX(140), ty + SY(3), SX(100), SY(10), static_cast<float>(total) / MonsterParty::EV_TOTAL_MAX,
+		(total >= MonsterParty::EV_TOTAL_MAX) ? UiSkin::Gauge::EV_MAX : UiSkin::Gauge::TOTAL);
+	DrawFormatString(tx + SX(248), ty, UiSkin::TEXT, "%d / %d", total, MonsterParty::EV_TOTAL_MAX);
 
-	DrawFormatString(SX(40), SY(362), GRAY, "どりょくちは たたかいに でて たおした モンスターの しゅるいで ふえる。");
-	DrawFormatString(SX(40), SY(384), GRAY, "4 ふえるごとに のうりょくが 1 あがる（ひとつ %d・ごうけい %d まで）",
+	DrawFormatString(SX(40), SY(362), UiSkin::TEXT_SUB, "どりょくちは たたかいに でて たおした モンスターの しゅるいで ふえる。");
+	DrawFormatString(SX(40), SY(384), UiSkin::TEXT_SUB, "4 ふえるごとに のうりょくが 1 あがる（ひとつ %d・ごうけい %d まで）",
 		MonsterParty::EV_MAX, MonsterParty::EV_TOTAL_MAX);
 
-	DrawFormatString(SX(40), SY(430), GRAY, "Q/E：つよさ・わざ　←→：ほかの モンスター　ESC：もどる");
+	DrawFormatString(SX(40), SY(430), UiSkin::TEXT_SUB, "Q/E：つよさ・わざ　←→：ほかの モンスター　ESC：もどる");
 }
 
 void PauseScene::DrawMoveInfo(const MoveData& move, int x, int y, int width)
 {
-	DrawFormatString(x, y, BLACK, "タイプ：%s　　ぶんるい：%s", TypeName(move.type), CategoryName(move.category));
+	DrawFormatString(x, y, UiSkin::TEXT, "タイプ：%s　　ぶんるい：%s", TypeName(move.type), CategoryName(move.category));
 
 	// 威力0（へんかわざ）と 命中0（かならず あたる）は「－」
 	const std::string power = (move.power > 0) ? std::to_string(move.power) : "－";
 	const std::string accuracy = (move.accuracy > 0) ? std::to_string(move.accuracy) : "－";
-	DrawFormatString(x, y + SY(24), BLACK, "いりょく：%s　　めいちゅう：%s", power.c_str(), accuracy.c_str());
+	DrawFormatString(x, y + SY(24), UiSkin::TEXT, "いりょく：%s　　めいちゅう：%s", power.c_str(), accuracy.c_str());
 
 	// せつめい（はみ出さないように 折り返す。入りきらない ぶんは 出さない）
 	const std::vector<std::string> lines = WrapText(move.description, width);
 	for (size_t i = 0; i < lines.size() && i < 4; i++)
 	{
-		DrawFormatString(x, y + SY(54 + static_cast<int>(i) * 20), BLACK, "%s", lines[i].c_str());
+		DrawFormatString(x, y + SY(54 + static_cast<int>(i) * 20), UiSkin::TEXT, "%s", lines[i].c_str());
 	}
 }
 
@@ -2030,11 +2018,11 @@ std::vector<std::string> PauseScene::WrapText(const std::string& text, int maxWi
 void PauseScene::DrawBag(void)
 {
 	DrawWindow(SX(20), SY(20), SX(620), SY(460));
-	DrawFormatString(SX(36), SY(30), BLACK, "もちもの");
+	UiSkin::DrawTitle(SX(36), SY(30), "もちもの");
 
 	if (bagList_.empty())
 	{
-		DrawFormatString(SX(60), SY(80), GRAY, "もちものが ありません");
+		DrawFormatString(SX(60), SY(80), UiSkin::TEXT_SUB, "もちものが ありません");
 		return;
 	}
 
@@ -2054,11 +2042,12 @@ void PauseScene::DrawBag(void)
 		}
 
 		const int y = SY(62 + row * 34);
-		const unsigned int color = IsFieldUsable(*item) ? BLACK : GRAY;	// ここで使えないものは灰色
+		const unsigned int color = IsFieldUsable(*item) ? UiSkin::TEXT : UiSkin::TEXT_OFF;	// ここで使えないものは灰色
 
 		if (index == bagCursor_)
 		{
-			DrawFormatString(SX(40), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(54), y, SX(560));
+			UiSkin::DrawCursor(SX(40), y);
 		}
 		DrawFormatString(SX(64), y, color, "%s", item->name.c_str());
 		DrawFormatString(SX(420), y, color, "x%2d", inventory_->GetCount(id));
@@ -2066,22 +2055,22 @@ void PauseScene::DrawBag(void)
 
 	if (top > 0)
 	{
-		DrawFormatString(SX(580), SY(56), GRAY, "▲");
+		UiSkin::DrawScrollArrow(SX(580), SY(56), true);
 	}
 	if (top + BAG_VISIBLE < total)
 	{
-		DrawFormatString(SX(580), SY(62 + BAG_VISIBLE * 34 - 20), GRAY, "▼");
+		UiSkin::DrawScrollArrow(SX(580), SY(62 + BAG_VISIBLE * 34 - 20), false);
 	}
 
 	// 説明
 	const ItemMasterData* sel = items_->GetItem(bagList_[bagCursor_]);
 	if (sel != nullptr)
 	{
-		DrawBox(SX(36), SY(350), SX(604), SY(440), BLACK, false);
-		DrawFormatString(SX(50), SY(364), BLACK, "%s", sel->description.c_str());
+		UiSkin::DrawSubWindow(SX(32), SY(346), SX(608), SY(444));
+		DrawFormatString(SX(50), SY(364), UiSkin::TEXT, "%s", sel->description.c_str());
 		if (!IsFieldUsable(*sel))
 		{
-			DrawFormatString(SX(50), SY(400), GRAY, "（ここでは つかえません）");
+			DrawFormatString(SX(50), SY(400), UiSkin::TEXT_SUB, "（ここでは つかえません）");
 		}
 	}
 }
@@ -2089,7 +2078,7 @@ void PauseScene::DrawBag(void)
 void PauseScene::DrawOption(void)
 {
 	DrawWindow(SX(120), SY(110), SX(520), SY(370));
-	DrawFormatString(SX(150), SY(130), BLACK, "オプション");
+	UiSkin::DrawTitle(SX(150), SY(130), "オプション");
 
 	const AudioManager* sound = AudioManager::GetInstance();
 	const GameConfig& config = GameConfig::GetInstance();
@@ -2099,9 +2088,10 @@ void PauseScene::DrawOption(void)
 		const int y = SY(175 + i * 40);
 		if (i == optionCursor_)
 		{
-			DrawFormatString(SX(130), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(142), y, SX(508));
+			UiSkin::DrawCursor(SX(130), y);
 		}
-		DrawFormatString(SX(150), y, BLACK, "%s", labels[i]);
+		DrawFormatString(SX(150), y, UiSkin::TEXT, "%s", labels[i]);
 
 		if (i <= 1)
 		{
@@ -2111,9 +2101,9 @@ void PauseScene::DrawOption(void)
 			{
 				const int bx = SX(340 + k * 16);
 				const bool on = (k < value / 10);
-				DrawBox(bx, y + SY(2), bx + SX(12), y + SY(16), on ? BLUE : GRAY, true);
+				UiSkin::DrawPip(bx, y + SY(2), bx + SX(12), y + SY(16), on);
 			}
-			DrawFormatString(SX(510) - GetDrawFormatStringWidth("%d", value), y, BLACK, "%d", value);
+			DrawFormatString(SX(510) - GetDrawFormatStringWidth("%d", value), y, UiSkin::TEXT, "%d", value);
 		}
 		else if (i == 2)
 		{
@@ -2121,25 +2111,25 @@ void PauseScene::DrawOption(void)
 			for (int k = 0; k < GameConfig::TEXT_SPEED_COUNT; k++)
 			{
 				const bool on = (k == config.GetTextSpeed());
-				DrawFormatString(SX(340 + k * 58), y, on ? ORANGE : GRAY, "%s", TEXT_SPEED_LABELS[k]);
+				DrawFormatString(SX(340 + k * 58), y, on ? UiSkin::GOLD : UiSkin::TEXT_SUB, "%s", TEXT_SPEED_LABELS[k]);
 			}
 		}
 		else
 		{
 			// 技の エフェクト：みる／みない
 			const bool on = config.IsMoveEffectOn();
-			DrawFormatString(SX(340), y, on ? ORANGE : GRAY, "みる");
-			DrawFormatString(SX(398), y, on ? GRAY : ORANGE, "みない");
+			DrawFormatString(SX(340), y, on ? UiSkin::GOLD : UiSkin::TEXT_SUB, "みる");
+			DrawFormatString(SX(398), y, on ? UiSkin::TEXT_SUB : UiSkin::GOLD, "みない");
 		}
 	}
-	DrawFormatString(SX(150), SY(340), GRAY, "↑↓：えらぶ　←→：かえる　Enter／ESC：もどる");
+	DrawFormatString(SX(150), SY(340), UiSkin::TEXT_SUB, "↑↓：えらぶ　←→：かえる　Enter／ESC：もどる");
 }
 
 void PauseScene::DrawConfirmTitle(void)
 {
 	DrawWindow(SX(100), SY(190), SX(540), SY(320));
-	DrawFormatString(SX(124), SY(206), BLACK, "セーブしていない データは きえます。");
-	DrawFormatString(SX(124), SY(234), BLACK, "タイトルへ もどりますか？");
+	DrawFormatString(SX(124), SY(206), UiSkin::TEXT, "セーブしていない データは きえます。");
+	DrawFormatString(SX(124), SY(234), UiSkin::TEXT, "タイトルへ もどりますか？");
 
 	const char* labels[2] = { "はい", "いいえ" };
 	for (int i = 0; i < 2; i++)
@@ -2147,9 +2137,9 @@ void PauseScene::DrawConfirmTitle(void)
 		const int x = SX(180 + i * 160);
 		if (i == confirmCursor_)
 		{
-			DrawFormatString(x - SX(22), SY(280), ORANGE, ">");
+			UiSkin::DrawCursor(x - SX(22), SY(280));
 		}
-		DrawFormatString(x, SY(280), BLACK, "%s", labels[i]);
+		DrawFormatString(x, SY(280), UiSkin::TEXT, "%s", labels[i]);
 	}
 }
 
@@ -2159,9 +2149,9 @@ void PauseScene::DrawMessage(void)
 
 	for (size_t i = 0; i < msg_.size(); i++)
 	{
-		DrawFormatString(SX(40), SY(376) + static_cast<int>(i) * SY(28), BLACK, "%s", msg_[i].c_str());
+		DrawFormatString(SX(40), SY(376) + static_cast<int>(i) * SY(28), UiSkin::TEXT, "%s", msg_[i].c_str());
 	}
-	DrawFormatString(SX(590), SY(424), BLACK, "▼");
+	UiSkin::DrawNextMark(SX(590), SY(424));
 }
 
 // =============================================================

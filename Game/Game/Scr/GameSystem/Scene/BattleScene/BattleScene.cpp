@@ -21,6 +21,7 @@
 #include "../../Object/Item/Inventory.h"
 #include "../../Object/Item/ItemUse.h"
 #include "../../Object/NPC/TrainerData.h"
+#include "../../UI/UiSkin.h"
 
 namespace
 {
@@ -1338,14 +1339,14 @@ void BattleScene::DrawNicknameAsk(void) const
 	{
 		return;
 	}
-	const unsigned int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 	const int x1 = SX(470);
 	const int y1 = SY(270);
-	DrawBox(x1, y1, SX(600), SY(350), GetColor(255, 255, 255), TRUE);
-	DrawBox(x1, y1, SX(600), SY(350), GetColor(60, 60, 60), FALSE);
+	UiSkin::DrawSubWindow(x1, y1, SX(600), SY(350));
+	UiSkin::DrawSelectRow(x1 + SX(28), y1 + SY(14 + nicknameCursor_ * 30), SX(590));
 	DrawString(x1 + SX(36), y1 + SY(14), "はい", black);
 	DrawString(x1 + SX(36), y1 + SY(44), "いいえ", black);
-	DrawString(x1 + SX(14), y1 + SY(14 + nicknameCursor_ * 30), ">", black);
+	UiSkin::DrawCursor(x1 + SX(14), y1 + SY(14 + nicknameCursor_ * 30));
 }
 
 void BattleScene::StoreCaughtMonster(void)
@@ -2924,19 +2925,8 @@ void BattleScene::UpdateHpBars(void)
 
 void BattleScene::DrawHpBar(int x, int y, int w, int h, float ratio) const
 {
-	ratio = std::max(0.0f, std::min(ratio, 1.0f));
-	DrawBox(x, y, x + w, y + h, GetColor(90, 90, 90), TRUE);
-
-	unsigned int color = GetColor(60, 200, 80);
-	if (ratio <= 0.2f)
-	{
-		color = GetColor(220, 60, 50);
-	}
-	else if (ratio <= 0.5f)
-	{
-		color = GetColor(230, 200, 40);
-	}
-	DrawBox(x, y, x + static_cast<int>(w * ratio), y + h, color, TRUE);
+	// 宝石いろの ゲージ（金の わくつき）
+	UiSkin::DrawHpBar(x, y, w, h, ratio);
 }
 
 void BattleScene::DrawMonsterImage(int side, int cx, int bottomY, int size) const
@@ -2991,20 +2981,19 @@ void BattleScene::DrawStatusBox(int side, int x, int y) const
 		return;
 	}
 
-	const unsigned int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
 	const int boxW = SX(240);
 	const int boxH = SY((side == PLAYER) ? 84 : 56);
 	const int barW = SX(220);
 
-	DrawBox(x, y, x + boxW, y + boxH, GetColor(255, 255, 255), TRUE);
-	DrawBox(x, y, x + boxW, y + boxH, GetColor(60, 60, 60), FALSE);
+	UiSkin::DrawFrame(UiSkin::Frame::STATUS, x, y, x + boxW, y + boxH);
 
 	DrawFormatString(x + SX(10), y + SY(6), black, "%s  Lv%d", c.mon->nickname.c_str(), c.mon->level);
 	const char* ailment = AilmentText(c.mon->ailment);
 	if (ailment[0] != '\0')
 	{
-		DrawFormatString(x + SX(180), y + SY(6), GetColor(160, 0, 120), "%s", ailment);
+		DrawFormatString(x + SX(180), y + SY(6), UiSkin::AILMENT, "%s", ailment);
 	}
 
 	DrawHpBar(x + SX(10), y + SY(28), barW, SY(10), c.dispHp / static_cast<float>(std::max(1, maxHp)));
@@ -3015,21 +3004,19 @@ void BattleScene::DrawStatusBox(int side, int x, int y) const
 		DrawFormatString(x + SX(10), y + SY(44), black, "HP %d / %d", dispHp, maxHp);
 		// 経験値バー
 		const float expRatio = MonsterGrowth::GetExpRatio(*data_, *c.mon);
-		DrawBox(x + SX(10), y + SY(70), x + SX(10) + barW, y + SY(76), GetColor(90, 90, 90), TRUE);
-		DrawBox(x + SX(10), y + SY(70), x + SX(10) + static_cast<int>(barW * expRatio), y + SY(76), GetColor(70, 130, 230), TRUE);
+		UiSkin::DrawGauge(x + SX(10), y + SY(68), barW, SY(6), expRatio, UiSkin::Gauge::EXP);
 	}
 }
 
 void BattleScene::DrawMessageBox(const std::string& text) const
 {
-	DrawBox(0, SY(360), screenW_, screenH_, GetColor(255, 255, 255), TRUE);
-	DrawBox(SX(4), SY(364), screenW_ - SX(4), screenH_ - SY(4), GetColor(60, 60, 60), FALSE);
-	DrawFormatString(SX(24), SY(384), GetColor(0, 0, 0), "%s", text.c_str());
+	UiSkin::DrawMessageWindow(SX(3), SY(360), screenW_ - SX(3), screenH_ - SY(3));
+	DrawFormatString(SX(24), SY(384), UiSkin::TEXT, "%s", text.c_str());
 
 	if ((phase_ == Phase::MESSAGE || phase_ == Phase::END)
 		&& !moveAnim_.active && !sendOut_.active && !catch_.active && !IsMessageTyping())
 	{
-		DrawString(SX(600), SY(450), "▼", GetColor(0, 0, 0));
+		UiSkin::DrawNextMark(SX(600), SY(450));
 	}
 }
 
@@ -3037,24 +3024,25 @@ void BattleScene::DrawCommandMenu(void) const
 {
 	static const char* const items[COMMAND_COUNT] = { "たたかう", "モンスター", "アイテム", "ほかく", "にげる" };
 
-	DrawBox(SX(400), SY(360), screenW_, screenH_, GetColor(255, 255, 255), TRUE);
-	DrawBox(SX(404), SY(364), screenW_ - SX(4), screenH_ - SY(4), GetColor(60, 60, 60), FALSE);
+	UiSkin::DrawWindow(SX(400), SY(358), screenW_ - SX(3), screenH_ - SY(3), false);
+	UiSkin::DrawSelectRow(SX(440), SY(365 + cursor_ * 21), screenW_ - SX(14));
 	for (int i = 0; i < COMMAND_COUNT; i++)
 	{
 		// トレーナー戦では「ほかく」「にげる」を灰色にする（選ぶと理由が出る）
 		const bool disabled = (trainer_ != nullptr) && (i == CMD_CATCH || i == CMD_RUN);
-		DrawFormatString(SX(450), SY(368 + i * 22), disabled ? GetColor(160, 160, 160) : GetColor(0, 0, 0), "%s", items[i]);
+		DrawFormatString(SX(450), SY(365 + i * 21), disabled ? UiSkin::TEXT_OFF : UiSkin::TEXT, "%s", items[i]);
 	}
-	DrawString(SX(425), SY(368 + cursor_ * 22), ">", GetColor(0, 0, 0));
+	UiSkin::DrawCursor(SX(425), SY(365 + cursor_ * 21));
 }
 
 void BattleScene::DrawMoveMenu(void) const
 {
-	const unsigned int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 	const MonsterInstance* p = side_[PLAYER].mon;
 
-	DrawBox(0, SY(360), screenW_, screenH_, GetColor(255, 255, 255), TRUE);
-	DrawBox(SX(4), SY(364), screenW_ - SX(4), screenH_ - SY(4), GetColor(60, 60, 60), FALSE);
+	UiSkin::DrawMessageWindow(SX(3), SY(360), screenW_ - SX(3), screenH_ - SY(3));
+	UiSkin::DrawSelectRow(SX(40 + (cursor_ % 2) * 220), SY(380 + (cursor_ / 2) * 36), SX(240 + (cursor_ % 2) * 220));
+	UiSkin::DrawDividerV(SX(464), SY(372), SY(468));
 
 	for (int i = 0; i < 4; i++)
 	{
@@ -3065,15 +3053,15 @@ void BattleScene::DrawMoveMenu(void) const
 
 		if (move == nullptr)
 		{
-			DrawString(x, y, "－", GetColor(150, 150, 150));
+			DrawString(x, y, "－", UiSkin::TEXT_OFF);
 			continue;
 		}
-		const unsigned int color = (slot.currentPp > 0) ? black : GetColor(170, 170, 170);
+		const unsigned int color = (slot.currentPp > 0) ? black : UiSkin::TEXT_OFF;
 		DrawFormatString(x, y, color, "%s", move->name.c_str());
 	}
 
 	// カーソル（2列×2行の配置）
-	DrawString(SX(25 + (cursor_ % 2) * 220), SY(380 + (cursor_ / 2) * 36), ">", black);
+	UiSkin::DrawCursor(SX(25 + (cursor_ % 2) * 220), SY(380 + (cursor_ / 2) * 36));
 
 	// 選択中の技の詳細
 	const MoveSlot& sel = p->moves[cursor_];
@@ -3100,17 +3088,17 @@ void BattleScene::DrawMoveMenu(void) const
 			if (eff <= 0.0f)
 			{
 				text = "効果なし";
-				color = GetColor(120, 120, 120);
+				color = UiSkin::TEXT_SUB;
 			}
 			else if (eff > 1.0f)
 			{
 				text = "効果抜群";
-				color = GetColor(220, 50, 40);
+				color = UiSkin::ALERT;
 			}
 			else if (eff < 1.0f)
 			{
 				text = "いまひとつ";
-				color = GetColor(50, 90, 200);
+				color = UiSkin::COOL;
 			}
 			DrawFormatString(SX(480), SY(448), color, "%s", text);
 		}
@@ -3119,10 +3107,10 @@ void BattleScene::DrawMoveMenu(void) const
 
 void BattleScene::DrawPartyMenu(void) const
 {
-	const unsigned int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 
-	DrawBox(SX(60), SY(30), SX(580), SY(340), GetColor(245, 245, 255), TRUE);
-	DrawBox(SX(60), SY(30), SX(580), SY(340), GetColor(60, 60, 60), FALSE);
+	UiSkin::DrawWindow(SX(60), SY(30), SX(580), SY(340));
+	UiSkin::DrawSelect(SX(96), SY(48 + cursor_ * 48) - SY(7), SX(566), SY(48 + cursor_ * 48) + SY(33));
 
 	for (int i = 0; i < party_->GetCount(); i++)
 	{
@@ -3133,11 +3121,11 @@ void BattleScene::DrawPartyMenu(void) const
 		unsigned int color = black;
 		if (m->currentHp <= 0)
 		{
-			color = GetColor(200, 60, 60);
+			color = UiSkin::ALERT;
 		}
 		else if (i == activeIndex_)
 		{
-			color = GetColor(110, 110, 110);
+			color = UiSkin::TEXT_SUB;
 		}
 		DrawFormatString(SX(110), y, color, "%s  Lv%d", m->nickname.c_str(), m->level);
 		DrawFormatString(SX(400), y, color, "HP %d / %d", std::max(0, m->currentHp), maxHp);
@@ -3147,37 +3135,36 @@ void BattleScene::DrawPartyMenu(void) const
 			DrawString(SX(330), y, "(戦闘中)", color);
 		}
 	}
-	DrawString(SX(80), SY(48 + cursor_ * 48), ">", black);
+	UiSkin::DrawCursor(SX(80), SY(48 + cursor_ * 48));
 }
 
 void BattleScene::DrawLearnMenu(void) const
 {
-	const unsigned int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 	const MonsterInstance* p = learnMons_.front();
 	const MoveData* newMove = data_->GetMove(learnQueue_.front());
 
 	DrawMessageBox(p->nickname + "は " + (newMove != nullptr ? newMove->name : "？")
 		+ "を おぼえたい！ わすれる技を えらんでください。");
 
-	DrawBox(SX(380), SY(190), SX(620), SY(350), GetColor(255, 255, 255), TRUE);
-	DrawBox(SX(380), SY(190), SX(620), SY(350), GetColor(60, 60, 60), FALSE);
+	UiSkin::DrawSubWindow(SX(380), SY(184), SX(620), SY(352));
+	UiSkin::DrawSelectRow(SX(420), SY(202 + cursor_ * 26), SX(608));
 	for (int i = 0; i < 4; i++)
 	{
 		const MoveData* m = data_->GetMove(p->moves[i].moveId);
 		DrawFormatString(SX(430), SY(202 + i * 26), black, "%s", m != nullptr ? m->name.c_str() : "－");
 	}
 	DrawString(SX(430), SY(202 + 4 * 26), "あきらめる", black);
-	DrawString(SX(405), SY(202 + cursor_ * 26), ">", black);
+	UiSkin::DrawCursor(SX(405), SY(202 + cursor_ * 26));
 }
 
 void BattleScene::DrawBagMenu(void) const
 {
-	const unsigned int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 	const int VISIBLE = 8;	// 一度に表示する行数
 	const int n = static_cast<int>(bagList_.size());
 
-	DrawBox(SX(280), SY(20), SX(620), SY(340), GetColor(245, 245, 255), TRUE);
-	DrawBox(SX(280), SY(20), SX(620), SY(340), GetColor(60, 60, 60), FALSE);
+	UiSkin::DrawWindow(SX(280), SY(20), SX(620), SY(340));
 
 	if (n == 0)
 	{
@@ -3197,17 +3184,21 @@ void BattleScene::DrawBagMenu(void) const
 			continue;
 		}
 		const int y = SY(36 + i * 34);
+		if (first + i == cursor_)
+		{
+			UiSkin::DrawSelectRow(SX(318), y, SX(604));
+		}
 		DrawFormatString(SX(330), y, black, "%s", item->name.c_str());
 		DrawFormatString(SX(540), y, black, "x%2d", inventory_->GetCount(id));
 	}
-	DrawString(SX(300), SY(36 + (cursor_ - first) * 34), ">", black);
+	UiSkin::DrawCursor(SX(300), SY(36 + (cursor_ - first) * 34));
 	if (first > 0)
 	{
-		DrawString(SX(595), SY(24), "↑", black);
+		UiSkin::DrawScrollArrow(SX(595), SY(24), true);
 	}
 	if (first + VISIBLE < n)
 	{
-		DrawString(SX(595), SY(318), "↓", black);
+		UiSkin::DrawScrollArrow(SX(595), SY(318), false);
 	}
 
 	// 選択中のアイテムの説明
@@ -3217,7 +3208,7 @@ void BattleScene::DrawBagMenu(void) const
 
 void BattleScene::DrawEvolve(void) const
 {
-	const unsigned int black = GetColor(0, 0, 0);
+	const unsigned int black = UiSkin::TEXT;
 
 	// 進化先の選択画面：左に候補のプレビュー、右に候補の一覧
 	if (evolveState_ == EvolveState::SELECT)
@@ -3226,17 +3217,17 @@ void BattleScene::DrawEvolve(void) const
 		DrawImageFit(evolveCandImgs_[cursor_], SX(190), SY(320), SY(240));
 
 		const int boxH = SY(30 + count * 30);
-		DrawBox(SX(380), SY(60), SX(620), SY(60) + boxH, GetColor(255, 255, 255), TRUE);
-		DrawBox(SX(380), SY(60), SX(620), SY(60) + boxH, GetColor(60, 60, 60), FALSE);
+		UiSkin::DrawSubWindow(SX(380), SY(60), SX(620), SY(60) + boxH);
+		UiSkin::DrawSelectRow(SX(420), SY(75 + cursor_ * 30), SX(608));
 		for (int i = 0; i < count; i++)
 		{
 			const MonsterMasterData* m = data_->GetMonster(evolveCur_.candidates[i]);
 			DrawFormatString(SX(430), SY(75 + i * 30), black, "%s", (m != nullptr) ? m->name.c_str() : "？");
 		}
-		DrawString(SX(405), SY(75 + cursor_ * 30), ">", black);
+		UiSkin::DrawCursor(SX(405), SY(75 + cursor_ * 30));
 
 		DrawMessageBox("どの すがたに しんかする？");
-		DrawString(SX(24), SY(430), "BACKキー：しんかを やめる", GetColor(120, 120, 120));
+		DrawString(SX(24), SY(430), "BACKキー：しんかを やめる", UiSkin::TEXT_SUB);
 		return;
 	}
 
@@ -3267,7 +3258,7 @@ void BattleScene::DrawEvolve(void) const
 	DrawMessageBox(msg_);
 	if (evolveState_ == EvolveState::ANIM)
 	{
-		DrawString(SX(24), SY(430), "BACKキー：しんかを やめる", GetColor(120, 120, 120));
+		DrawString(SX(24), SY(430), "BACKキー：しんかを やめる", UiSkin::TEXT_SUB);
 	}
 }
 

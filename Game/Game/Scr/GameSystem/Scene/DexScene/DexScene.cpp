@@ -9,6 +9,7 @@
 #include "../../Object/Monster/MonsterData.h"
 #include "../../Object/Monster/MonsterDex.h"
 #include "../SceneManager.h"
+#include "../../UI/UiSkin.h"
 
 namespace
 {
@@ -61,10 +62,7 @@ namespace
 
 	void DrawWindow(int x1, int y1, int x2, int y2)
 	{
-		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 235);
-		DrawBox(x1, y1, x2, y2, WHITE, true);
-		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
-		DrawBox(x1, y1, x2, y2, BLACK, false);
+		UiSkin::DrawWindow(x1, y1, x2, y2);
 	}
 }
 
@@ -150,9 +148,9 @@ void DexScene::Draw(void)
 	}
 
 	// 見出し
-	DrawWindow(SX(20), SY(16), SX(620), SY(52));
-	DrawFormatString(SX(36), SY(26), BLACK, "モンスターずかん");
-	DrawFormatString(SX(300), SY(26), BLACK, "みつけた かず：%d　　つかまえた かず：%d",
+	UiSkin::DrawSubWindow(SX(20), SY(14), SX(620), SY(54));
+	UiSkin::DrawTitle(SX(36), SY(25), "モンスターずかん");
+	DrawFormatString(SX(300), SY(26), UiSkin::TEXT, "みつけた かず：%d　　つかまえた かず：%d",
 		dex_->CountSeen(), dex_->CountCaught());
 
 	// ---------- 左：一覧 ----------
@@ -171,25 +169,25 @@ void DexScene::Draw(void)
 
 		if (i == cursor_)
 		{
-			DrawBox(SX(26), y - SY(3), SX(244), y + SY(22), 0xFFE8B0, true);
-			DrawFormatString(SX(28), y, ORANGE, ">");
+			UiSkin::DrawSelectRow(SX(40), y, SX(240));
+			UiSkin::DrawCursor(SX(28), y);
 		}
 		if (st == MonsterDex::State::CAUGHT)
 		{
-			DrawCircle(SX(48), y + SY(9), SY(6), RED, true);		// つかまえた印
+			UiSkin::DrawCaughtMark(SX(48), y + UiSkin::FontSize() / 2);		// つかまえた印
 		}
-		DrawFormatString(SX(60), y, BLACK, "No.%03d", id);
+		DrawFormatString(SX(60), y, UiSkin::TEXT, "No.%03d", id);
 		const bool known = (st != MonsterDex::State::NONE) && m != nullptr;
-		DrawFormatString(SX(130), y, known ? BLACK : GRAY, "%s", known ? m->name.c_str() : "？？？？？");
+		DrawFormatString(SX(130), y, known ? UiSkin::TEXT : UiSkin::TEXT_SUB, "%s", known ? m->name.c_str() : "？？？？？");
 	}
 	// スクロールの印
 	if (top_ > 0)
 	{
-		DrawFormatString(SX(230), SY(62), GRAY, "▲");
+		UiSkin::DrawScrollArrow(SX(230), SY(62), true);
 	}
 	if (top_ + ROWS < static_cast<int>(ids_.size()))
 	{
-		DrawFormatString(SX(230), SY(440), GRAY, "▼");
+		UiSkin::DrawScrollArrow(SX(230), SY(440), false);
 	}
 
 	// ---------- 右：くわしく ----------
@@ -202,14 +200,15 @@ void DexScene::Draw(void)
 		return;
 	}
 
-	DrawFormatString(SX(276), SY(72), BLACK, "No.%03d", id);
+	DrawFormatString(SX(276), SY(72), UiSkin::TEXT, "No.%03d", id);
 	if (st == MonsterDex::State::NONE)
 	{
-		DrawFormatString(SX(276), SY(100), GRAY, "まだ みつけていない モンスター");
+		DrawFormatString(SX(276), SY(100), UiSkin::TEXT_SUB, "まだ みつけていない モンスター");
 		return;
 	}
 
-	DrawFormatString(SX(346), SY(72), BLACK, "%s", m->name.c_str());
+	DrawFormatString(SX(346), SY(72), UiSkin::GOLD, "%s", m->name.c_str());
+	UiSkin::DrawDivider(SX(272), SY(94), SX(608));
 
 	// すがた（見つけただけなら影だけ）
 	const int img = GetImage(m->frontPath);
@@ -239,28 +238,28 @@ void DexScene::Draw(void)
 		types += "／";
 		types += TypeName(m->type2);
 	}
-	DrawFormatString(SX(276), SY(284), BLACK, "タイプ：%s", types.c_str());
+	DrawFormatString(SX(276), SY(284), UiSkin::TEXT, "タイプ：%s", types.c_str());
 
 	if (st != MonsterDex::State::CAUGHT)
 	{
-		DrawFormatString(SX(276), SY(316), GRAY, "つかまえると くわしく わかる");
+		DrawFormatString(SX(276), SY(316), UiSkin::TEXT_SUB, "つかまえると くわしく わかる");
 		return;
 	}
 
 	// 種族値
-	DrawFormatString(SX(276), SY(306), BLUE, "HP %3d　こうげき %3d　ぼうぎょ %3d",
+	DrawFormatString(SX(276), SY(306), UiSkin::COOL, "HP %3d　こうげき %3d　ぼうぎょ %3d",
 		m->baseHp, m->baseAttack, m->baseDefense);
-	DrawFormatString(SX(276), SY(326), BLUE, "とくこう %3d　とくぼう %3d　すばやさ %3d",
+	DrawFormatString(SX(276), SY(326), UiSkin::COOL, "とくこう %3d　とくぼう %3d　すばやさ %3d",
 		m->baseSpAttack, m->baseSpDefense, m->baseSpeed);
 
 	// せつめい
 	const std::vector<std::string> lines = SplitSentences(m->description);
 	for (size_t i = 0; i < lines.size() && i < 4; i++)
 	{
-		DrawFormatString(SX(276), SY(352 + static_cast<int>(i) * 22), BLACK, "%s", lines[i].c_str());
+		DrawFormatString(SX(276), SY(352 + static_cast<int>(i) * 22), UiSkin::TEXT, "%s", lines[i].c_str());
 	}
 
-	DrawFormatString(SX(276), SY(438), GRAY, "↑↓：えらぶ　←→：ページ　ESC：とじる");
+	DrawFormatString(SX(276), SY(438), UiSkin::TEXT_SUB, "↑↓：えらぶ　←→：ページ　ESC：とじる");
 }
 
 void DexScene::Release(void)

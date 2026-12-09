@@ -176,6 +176,7 @@
     <ClCompile Include="Scr\GameSystem\Tools\DataChecker.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\NameInputScene\NameInputScene.cpp" />
     <ClCompile Include="Scr\GameSystem\UI\StatRadar.cpp" />
+    <ClCompile Include="Scr\GameSystem\UI\UiSkin.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\BattleTransition\BattleTransitionScene.cpp" />
     <ClCompile Include="Scr\main.cpp" />
     <ClCompile Include="Scr\Utility\Utility.cpp" />
@@ -186,6 +187,7 @@
     <ClInclude Include="Scr\AppSystem\Config\GameConfig.h" />
     <ClInclude Include="Scr\GameSystem\Scene\BattleTransition\BattleTransitionScene.h" />
     <ClInclude Include="Scr\GameSystem\UI\StatRadar.h" />
+    <ClInclude Include="Scr\GameSystem\UI\UiSkin.h" />
     <ClInclude Include="Scr\GameSystem\Scene\NameInputScene\NameInputScene.h" />
     <ClInclude Include="Scr\GameSystem\Tools\DataChecker.h" />
     <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterDex.h" />

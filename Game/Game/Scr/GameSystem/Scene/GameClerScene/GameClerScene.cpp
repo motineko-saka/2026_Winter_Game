@@ -7,6 +7,7 @@
 #include "../TitleScene/TitleScene.h"
 #include "../../../AppSystem/Application/Application.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
+#include "../../UI/UiSkin.h"
 
 namespace
 {
@@ -62,15 +63,22 @@ void GameClearScene::Draw(void)
 {
 	// 背景（真っ暗）
 	DrawBox(0, 0, Application::SCREEN_SIZE_X, Application::SCREEN_SIZE_Y, GetColor(0, 0, 0), true);
+	{
+		// 背景も ゆっくり 出す
+		const int bgAlpha = (timer_ >= FADE_FRAMES) ? 255 : 255 * timer_ / FADE_FRAMES;
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, bgAlpha);
+		UiSkin::DrawMenuBackground();
+		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+	}
 
 	// 文字は少しずつ明るく出す
 	const int alpha = (timer_ >= FADE_FRAMES) ? 255 : 255 * timer_ / FADE_FRAMES;
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
 
 	const int cy = Application::SCREEN_SIZE_Y / 2;
-	DrawCenteredText(cy - 70, GetColor(255, 230, 100), 4.0, "GAME CLEAR");
-	DrawCenteredText(cy + 50, GetColor(200, 200, 200), 1.5, "あそんでくれて ありがとう！");
-	DrawCenteredText(cy + 110, GetColor(160, 160, 160), 1.0, "(α版)");
+	UiSkin::DrawGameClear(Application::SCREEN_SIZE_X / 2, cy - 60);		// 金の ロゴ
+	DrawCenteredText(cy + 90, UiSkin::TEXT, 1.5, "あそんでくれて ありがとう！");
+	DrawCenteredText(cy + 150, UiSkin::TEXT_SUB, 1.0, "(α版)");
 
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
