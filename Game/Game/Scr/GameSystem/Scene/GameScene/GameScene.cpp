@@ -606,6 +606,9 @@ void GameScene::Update(void)
 	//	return;
 	//}
 
+	// フラグで かわる マス（FlagTile.csv：パレスの 水位 など）を いまの フラグに あわせる
+	StageManager::GetInstance()->ApplyFlagTiles([this](const std::string& cond) { return flags_.Check(cond); });
+
 	// イベントの出現条件はフラグで変わるので、通行不可マスは毎フレーム作り直す
 	RebuildTrainerBlocks();
 
@@ -840,6 +843,40 @@ bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::s
 		return true;
 	}
 
+	// @warp [ステージID] X Y：その マスへ とぶ（パレスの 流砂・ステップの やりなおし など）
+	if (name == "warp")
+	{
+		StageManager* sm = StageManager::GetInstance();
+		int stage = sm->GetCurrentStageId();
+		size_t i = 0;
+		if (args.size() >= 3)
+		{
+			stage = std::atoi(args[0].c_str());
+			i = 1;
+		}
+		else if (args.size() < 2)
+		{
+			return false;
+		}
+		const int tx = std::atoi(args[i].c_str());
+		const int ty = std::atoi(args[i + 1].c_str());
+		if (stage != sm->GetCurrentStageId())
+		{
+			sm->ChangeStage(stage);
+		}
+		const float px = static_cast<float>(tx * sm->GetChipSizeX() + sm->GetChipSizeX() / 2);
+		const float py = static_cast<float>(ty * sm->GetChipSizeY() + sm->GetChipSizeY() / 2);
+		player_->SetWorldPos(px, py);
+		player_->StopForcedMove();
+		prevFramePosX_ = px;
+		prevFramePosY_ = py;
+		lastEventTileX_ = tx;		// とんだ 先の マスの TOUCH は、いちど 出てから また 入るまで うごかない
+		lastEventTileY_ = ty;
+		hasStepBack_ = false;
+		Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
+		return true;
+	}
+
 	// @stepback：入ってきた方向へ1マス押し戻す（モンスターを もらう前に町の外へ出ようとしたときなど）
 	if (name == "stepback")
 	{
@@ -847,6 +884,7 @@ bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::s
 		{
 			return false;
 		}
+		player_->StopForcedMove();
 		player_->SetWorldPos(stepBackPosX_, stepBackPosY_);
 		prevFramePosX_ = stepBackPosX_;
 		prevFramePosY_ = stepBackPosY_;

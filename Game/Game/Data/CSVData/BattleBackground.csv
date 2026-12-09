@@ -1,6 +1,8 @@
 # バトルの背景（マップID,背景画像,メモ）
 # いまいる マップで 背景が きまる。マップIDが -1 の行は「ここに 書いていない マップ」の背景
 # 画像は 1280x720（ほかの大きさでも 画面いっぱいに のばす）。Tools/make_battle_bg.py で 作りなおせる
+# 4列め（なくてもよい）：戦闘に 入るときの 演出。GRASS 草（ふつう）／FOREST 森／DUST 洞窟の 土けむり／SNOW ふぶき／SAND すなあらし／WATER 波／GHOST やみが とじる
+#   トレーナー戦は 四角が 裏返る 演出のまま（四角の 色だけ 場所に あわせて かわる）
 #   草むら：Data/Image/Battle/bg_grass.png　屋内：bg_indoor.png　砂漠：bg_desert.png　海：bg_sea.png
 -1,Data/Image/Battle/bg_grass.png,書いていない マップ
 # ---- 草むら ----
@@ -28,13 +30,13 @@
 42,Data/Image/Battle/bg_grass.png,15ばんどうろ
 43,Data/Image/Battle/bg_grass.png,グランドロード
 # ---- 砂漠 ----
-17,Data/Image/Battle/bg_desert.png,サラウンドタウン
-32,Data/Image/Battle/bg_desert.png,5ばんどうろ
-33,Data/Image/Battle/bg_desert.png,6ばんどうろ
+17,Data/Image/Battle/bg_desert.png,サラウンドタウン,SAND
+32,Data/Image/Battle/bg_desert.png,5ばんどうろ,SAND
+33,Data/Image/Battle/bg_desert.png,6ばんどうろ,SAND
 # ---- 海 ----
-19,Data/Image/Battle/bg_sea.png,トモノタウン
-44,Data/Image/Battle/bg_sea.png,1すいどう
-45,Data/Image/Battle/bg_sea.png,2すいどう
+19,Data/Image/Battle/bg_sea.png,トモノタウン,WATER
+44,Data/Image/Battle/bg_sea.png,1すいどう,WATER
+45,Data/Image/Battle/bg_sea.png,2すいどう,WATER
 # ---- 屋内（家・宮殿・聖堂・お店） ----
 4,Data/Image/Battle/bg_indoor.png,グランドシティの宮殿
 5,Data/Image/Battle/bg_indoor.png,大宮殿（グランド・パレス）
@@ -74,18 +76,27 @@
 77,Data/Image/Battle/bg_indoor.png,77_setoka_city_shop
 78,Data/Image/Battle/bg_indoor.png,78_gate_town_shop
 # ---- 砂漠の 遺跡・ピラミッド（Tools/make_desert_dungeon.py） ----
-46,Data/Image/Battle/bg_indoor.png,ピラミッド 1F
-47,Data/Image/Battle/bg_indoor.png,ピラミッド B1F
-48,Data/Image/Battle/bg_indoor.png,ピラミッドの おく
+46,Data/Image/Battle/bg_ruins.png,ピラミッド 1F,SAND
+47,Data/Image/Battle/bg_ruins.png,ピラミッド B1F,SAND
+48,Data/Image/Battle/bg_ruins.png,ピラミッドの おく,SAND
 # ---- こもれびの もり（Tools/make_forest.py） ----
-26,Data/Image/Battle/bg_grass.png,こもれびの もり
+26,Data/Image/Battle/bg_forest.png,こもれびの もり,FOREST
 # ---- 洞窟・雪山・おばけやしき・チャンピオンロード（Tools/make_dungeons.py） ----
-28,Data/Image/Battle/bg_indoor.png,イワネの どうくつ
-29,Data/Image/Battle/bg_indoor.png,イワネの どうくつ B1F
-49,Data/Image/Battle/bg_grass.png,しろがね雪原
-57,Data/Image/Battle/bg_indoor.png,こおりの どうくつ
-58,Data/Image/Battle/bg_indoor.png,こおりの どうくつの おく
-59,Data/Image/Battle/bg_indoor.png,まよいやしき
-69,Data/Image/Battle/bg_indoor.png,まよいやしき 2F
-79,Data/Image/Battle/bg_indoor.png,チャンピオンロード
-80,Data/Image/Battle/bg_indoor.png,チャンピオンロード 2F
+28,Data/Image/Battle/bg_cave.png,イワネの どうくつ,DUST
+29,Data/Image/Battle/bg_cave.png,イワネの どうくつ B1F,DUST
+49,Data/Image/Battle/bg_snow.png,しろがね雪原,SNOW
+57,Data/Image/Battle/bg_icecave.png,こおりの どうくつ,SNOW
+58,Data/Image/Battle/bg_icecave.png,こおりの どうくつの おく,SNOW
+59,Data/Image/Battle/bg_mansion.png,まよいやしき,GHOST
+69,Data/Image/Battle/bg_mansion.png,まよいやしき 2F,GHOST
+79,Data/Image/Battle/bg_victory.png,チャンピオンロード,DUST
+80,Data/Image/Battle/bg_victory.png,チャンピオンロード 2F,DUST
+# ---- パレス（Tools/make_palaces.py） ----
+4,Data/Image/Battle/bg_palace_grand.png,グランドシティの宮殿,PALACE_GRAND
+50,Data/Image/Battle/bg_palace_sound.png,サラウンドの宮殿,PALACE_SOUND
+51,Data/Image/Battle/bg_palace_sunny.png,サニーの宮殿,PALACE_SUNNY
+52,Data/Image/Battle/bg_palace_tomono.png,トモノの宮殿,PALACE_TOMONO
+53,Data/Image/Battle/bg_palace_iyokaze.png,イヨカゼの宮殿,PALACE_IYOKAZE
+54,Data/Image/Battle/bg_palace_blade.png,ブレイドの宮殿,PALACE_BLADE
+55,Data/Image/Battle/bg_palace_waltz.png,ワルツの宮殿,PALACE_WALTZ
+56,Data/Image/Battle/bg_palace_setoka.png,セトカの宮殿,PALACE_SETOKA

@@ -50,7 +50,7 @@ namespace
 	const std::set<std::string> SCRIPT_COMMANDS = {
 		"bg", "chara", "hide", "bgm", "bgmstop", "se", "wait", "clear", "jump", "end", "set", "on", "off",
 		"if", "else", "endif", "choice", "choicecard",
-		"give", "heal", "battle", "item", "trainer", "stepback", "nickname" };
+		"give", "heal", "battle", "item", "trainer", "stepback", "nickname", "warp", "rematch" };
 
 	// ---------------------------------------------------------------------
 	// 文字列の 補助
@@ -408,6 +408,8 @@ int DataChecker::Run(const std::string& reportPath)
 	CheckEncounters();
 	CheckTrainers();
 	CheckTrainerSpawns();
+	CheckBattleBackgrounds();
+	CheckPalaceGimmicks();
 	CheckPalaces();
 	CheckGrandPalace();
 	CheckQuizzes();
@@ -1207,6 +1209,102 @@ void DataChecker::CheckTrainerSpawns(void)
 			if ((kind != "LOOK" && kind != "WALK" && kind != "WANDER") || !rangeOk)
 			{
 				Error(at, "うごきかた「" + mv + "」は ありません（LOOK / WALK:マス数 / WANDER:はんい）");
+			}
+		}
+	}
+}
+
+void DataChecker::CheckBattleBackgrounds(void)
+{
+	// マップID,背景画像,メモ,演出（4列めは なくてもよい）
+	static const std::set<std::string> INTROS = { "GRASS", "FOREST", "DUST", "SNOW", "SAND", "WATER", "GHOST" };
+	const std::string file = CSV_DIR + "BattleBackground.csv";
+	std::vector<Row> rows;
+	ReadRows(file, rows, false);
+	for (const Row& r : rows)
+	{
+		const std::string at = At(file, r.line);
+		int stage = 0;
+		if (!ParseInt(Cell(r.cells, 0), stage))
+		{
+			Error(at, "マップIDが 数字では ありません");
+			continue;
+		}
+		if (stage != -1 && stages_.count(stage) == 0)
+		{
+			Warn(at, "マップID " + std::to_string(stage) + " は StageList.csv に ありません");
+		}
+		CheckFile(Cell(r.cells, 1), at, "背景画像", true);
+		const std::string intro = Cell(r.cells, 3);
+		static const std::set<std::string> PALACES = { "PALACE_GRAND", "PALACE_SOUND", "PALACE_SUNNY", "PALACE_TOMONO",
+			"PALACE_IYOKAZE", "PALACE_BLADE", "PALACE_WALTZ", "PALACE_SETOKA" };
+		if (!intro.empty() && INTROS.count(intro) == 0 && PALACES.count(intro) == 0)
+		{
+			Error(at, "演出「" + intro + "」は ありません（GRASS / FOREST / DUST / SNOW / SAND / WATER / GHOST / PALACE_GRAND など）");
+		}
+	}
+}
+
+void DataChecker::CheckPalaceGimmicks(void)
+{
+	// 床の しかけ：SLIDE,チップ / ARROW,チップ,向き / STOP,チップ（ファイルが なければ なにも しない）
+	{
+		const std::string file = MAP_DIR + "FloorGimmick.csv";
+		std::vector<Row> rows;
+		if (FileExists(file))
+		{
+			ReadRows(file, rows, false);
+		}
+		for (const Row& r : rows)
+		{
+			const std::string at = At(file, r.line);
+			const std::string kind = Cell(r.cells, 0);
+			int chip = 0;
+			if (kind != "SLIDE" && kind != "ARROW" && kind != "STOP")
+			{
+				Error(at, "しかけ「" + kind + "」は ありません（SLIDE / ARROW / STOP）");
+				continue;
+			}
+			if (!ParseInt(Cell(r.cells, 1), chip) || chip < 0)
+			{
+				Error(at, "チップ番号が 数字では ありません");
+			}
+			if (kind == "ARROW" && DIRECTIONS.count(Cell(r.cells, 2)) == 0)
+			{
+				Error(at, "矢印の 向き「" + Cell(r.cells, 2) + "」は ありません（UP, DOWN, LEFT, RIGHT）");
+			}
+		}
+	}
+	// フラグで かわる マス：ステージID,X,Y,条件,地面の チップ,オブジェクトの チップ
+	{
+		const std::string file = MAP_DIR + "FlagTile.csv";
+		std::vector<Row> rows;
+		if (FileExists(file))
+		{
+			ReadRows(file, rows, false);
+		}
+		for (const Row& r : rows)
+		{
+			const std::string at = At(file, r.line);
+			int stage = 0, x = 0, y = 0, g = 0, o = 0;
+			if (!ParseInt(Cell(r.cells, 0), stage) || !ParseInt(Cell(r.cells, 1), x) || !ParseInt(Cell(r.cells, 2), y)
+				|| !ParseInt(Cell(r.cells, 4), g) || !ParseInt(Cell(r.cells, 5), o))
+			{
+				Error(at, "数字では ない 列が あります");
+				continue;
+			}
+			CheckTile(stage, x, y, at, "フラグで かわる マス");
+			if (Cell(r.cells, 3).empty())
+			{
+				Error(at, "条件が 空です");
+			}
+			else
+			{
+				UseCondition(Cell(r.cells, 3), at);
+			}
+			if (g < -1 || o < -2)
+			{
+				Error(at, "チップ番号は -1（そのまま）か 0 いじょう（オブジェクトは -2 で なにも おかない）です");
 			}
 		}
 	}

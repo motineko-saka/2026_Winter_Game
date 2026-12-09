@@ -1,5 +1,5 @@
 データチェックの けっか
-エラー 359件 ／ 注意 15件
+エラー 315件 ／ 注意 3件
   エラー … このままだと 動かない・読み込まれない
   注意   … 動くけれど たぶん まちがい（わざとなら そのままで よい）
 
@@ -318,73 +318,59 @@
 [エラー] Data/CSVData/MonsterMaster.csv 121行目：ラセツの アイコン画像「Data/Image/Monster/120/120_flont.png」が 見つかりません
 [エラー] Data/CSVData/MonsterMaster.csv 121行目：ラセツの 正面画像「Data/Image/Monster/120/120_flont.png」が 見つかりません
 [エラー] Data/CSVData/MonsterMaster.csv 121行目：ラセツの 背面画像「Data/Image/Monster/120/120_back.png」が 見つかりません
-[エラー] Data/CSVData/Event.csv 114行目：台本「Data/Story/desert_sign.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 115行目：台本「Data/Story/pyramid_enter.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 116行目：台本「Data/Story/desert_chest_32_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 117行目：台本「Data/Story/desert_chest_32_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 118行目：台本「Data/Story/desert_chest_33_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 119行目：台本「Data/Story/desert_chest_33_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 120行目：台本「Data/Story/desert_chest_46_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 121行目：台本「Data/Story/desert_chest_46_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 122行目：台本「Data/Story/desert_chest_47_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 123行目：台本「Data/Story/desert_chest_47_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 124行目：台本「Data/Story/desert_chest_48_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 125行目：台本「Data/Story/pyramid_door.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 126行目：台本「Data/Story/pyramid_door.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 127行目：台本「Data/Story/pyramid_altar.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 129行目：台本「Data/Story/forest_sign.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 130行目：台本「Data/Story/forest_item_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 131行目：台本「Data/Story/forest_item_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 132行目：台本「Data/Story/forest_item_3.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 133行目：台本「Data/Story/forest_item_4.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 134行目：台本「Data/Story/forest_hidden_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 135行目：台本「Data/Story/forest_hidden_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 136行目：台本「Data/Story/forest_boss.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 137行目：台本「Data/Story/forest_gate_w.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 138行目：台本「Data/Story/forest_gate_e.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 140行目：台本「Data/Story/cave_sign.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 141行目：台本「Data/Story/snow_sign.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 142行目：台本「Data/Story/mansion_sign.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 143行目：台本「Data/Story/dungeon_item_28_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 144行目：台本「Data/Story/dungeon_item_28_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 145行目：台本「Data/Story/dungeon_item_29_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 146行目：台本「Data/Story/dungeon_item_29_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 147行目：台本「Data/Story/dungeon_item_49_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 148行目：台本「Data/Story/dungeon_item_49_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 149行目：台本「Data/Story/dungeon_item_57_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 150行目：台本「Data/Story/dungeon_item_57_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 151行目：台本「Data/Story/dungeon_item_58_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 152行目：台本「Data/Story/dungeon_item_79_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 153行目：台本「Data/Story/dungeon_item_79_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 154行目：台本「Data/Story/dungeon_item_80_1.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 155行目：台本「Data/Story/dungeon_item_80_2.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 156行目：台本「Data/Story/dungeon_item_80_3.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 157行目：台本「Data/Story/ghost_girl.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 158行目：台本「Data/Story/mansion_mirror.txt」が 見つかりません
-[エラー] Data/CSVData/Event.csv 159行目：台本「Data/Story/ice_beast.txt」が 見つかりません
 [注意]   Data/CSVData/MonsterMaster.csv 122行目：フラスパー：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 123行目：ズッチ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 152行目：まなみ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
-[注意]   Data/CSVData/Palace.csv 6行目：サラウンドの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 7行目：トモノの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 8行目：セトカの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 9行目：ブレイドの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 10行目：イヨカゼの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 11行目：ワルツの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Palace.csv 12行目：サニーの宮殿：主の トレーナーが まだ 決まっていません
-[注意]   Data/CSVData/Event.csv 125行目：フラグ「desert_door_open」は どこでも 立てていません（つづりまちがい？）
-[注意]   Data/CSVData/Event.csv 136行目：フラグ「forest_boss_done」は どこでも 立てていません（つづりまちがい？）
-[注意]   Data/CSVData/Event.csv 159行目：フラグ「fuyugomori_done」は どこでも 立てていません（つづりまちがい？）
-[注意]   Data/CSVData/Event.csv 158行目：フラグ「mansion_mirror_done」は どこでも 立てていません（つづりまちがい？）
-[注意]   Data/CSVData/Event.csv 127行目：フラグ「natsubi_done」は どこでも 立てていません（つづりまちがい？）
 
 ---- メモ（数には 入れていません） ----
 Data/Story/Story.txt は どこからも 使われていません
 Data/Story/house_locked.txt は どこからも 使われていません
 Data/Story/item_route1.txt は どこからも 使われていません
 Data/Story/item_route2.txt は どこからも 使われていません
+Data/Story/palace1_curtain.txt は どこからも 使われていません
+Data/Story/palace1_door.txt は どこからも 使われていません
 Data/Story/palace1_q1.txt は どこからも 使われていません
 Data/Story/palace1_q2.txt は どこからも 使われていません
 Data/Story/palace1_q3.txt は どこからも 使われていません
+Data/Story/palace1_quicksand_a.txt は どこからも 使われていません
+Data/Story/palace1_quicksand_b.txt は どこからも 使われていません
+Data/Story/palace1_spring.txt は どこからも 使われていません
+Data/Story/palace2_curtain.txt は どこからも 使われていません
+Data/Story/palace2_door.txt は どこからも 使われていません
+Data/Story/palace2_hint.txt は どこからも 使われていません
+Data/Story/palace2_spring.txt は どこからも 使われていません
+Data/Story/palace3_curtain.txt は どこからも 使われていません
+Data/Story/palace3_door.txt は どこからも 使われていません
+Data/Story/palace3_hint.txt は どこからも 使われていません
+Data/Story/palace3_quicksand_a.txt は どこからも 使われていません
+Data/Story/palace3_quicksand_b.txt は どこからも 使われていません
+Data/Story/palace3_spring.txt は どこからも 使われていません
+Data/Story/palace4_curtain.txt は どこからも 使われていません
+Data/Story/palace4_hint.txt は どこからも 使われていません
+Data/Story/palace4_quicksand_a.txt は どこからも 使われていません
+Data/Story/palace4_quicksand_b.txt は どこからも 使われていません
+Data/Story/palace4_spring.txt は どこからも 使われていません
+Data/Story/palace5_curtain.txt は どこからも 使われていません
+Data/Story/palace5_door.txt は どこからも 使われていません
+Data/Story/palace5_hint.txt は どこからも 使われていません
+Data/Story/palace5_quicksand_a.txt は どこからも 使われていません
+Data/Story/palace5_quicksand_b.txt は どこからも 使われていません
+Data/Story/palace5_spring.txt は どこからも 使われていません
+Data/Story/palace6_curtain.txt は どこからも 使われていません
+Data/Story/palace6_door.txt は どこからも 使われていません
+Data/Story/palace6_hint.txt は どこからも 使われていません
+Data/Story/palace6_quicksand_a.txt は どこからも 使われていません
+Data/Story/palace6_quicksand_b.txt は どこからも 使われていません
+Data/Story/palace7_door.txt は どこからも 使われていません
+Data/Story/palace7_hint.txt は どこからも 使われていません
+Data/Story/palace7_quicksand_a.txt は どこからも 使われていません
+Data/Story/palace7_quicksand_b.txt は どこからも 使われていません
+Data/Story/palace7_spring.txt は どこからも 使われていません
+Data/Story/palace8_curtain.txt は どこからも 使われていません
+Data/Story/palace8_door.txt は どこからも 使われていません
+Data/Story/palace8_hint.txt は どこからも 使われていません
+Data/Story/palace8_quicksand_a.txt は どこからも 使われていません
+Data/Story/palace8_quicksand_b.txt は どこからも 使われていません
+Data/Story/palace8_spring.txt は どこからも 使われていません
 Data/Story/prologue.txt は どこからも 使われていません
 Data/Story/stone.txt は どこからも 使われていません

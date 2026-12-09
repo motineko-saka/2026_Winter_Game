@@ -1,0 +1,27 @@
+// こおりの どうくつの おく：ふゆの けもの フユゴモリ（Lv50）
+#ナレーション
+ぶあつい こおりの なかで　なにかが ねむっている……
+#ナレーション
+こおりに ひびが はいった！　ふゆの けものが めを さました！
+@battle 117 50
+@if battle_result == 3 caught
+@if battle_result == 1 beat
+@if battle_result == 0 lost
+#ナレーション
+ふゆの けものは　また こおりの なかで めを とじた……
+@jump fin
+*caught
+@on fuyugomori_done
+#ナレーション
+ふゆの けもの フユゴモリを つかまえた！
+@jump fin
+*beat
+@on fuyugomori_done
+#ナレーション
+フユゴモリは　ふぶきと ともに すがたを けした……
+@jump fin
+*lost
+#ナレーション
+……きが つくと　つめたい かぜが きずを いやして くれていた。
+@heal
+*fin

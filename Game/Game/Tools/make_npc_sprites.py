@@ -1121,6 +1121,14 @@ CHARS = {
                      shoe=(30, 30, 40), blush=False),
 }
 
+# パレスの 主（Tools/make_palaces.py の MASTER_SPRITES）
+sys_path = os.path.dirname(os.path.abspath(__file__))
+import sys as _sys
+if sys_path not in _sys.path:
+    _sys.path.insert(0, sys_path)
+from make_palaces import MASTER_SPRITES
+CHARS.update(MASTER_SPRITES)
+
 if __name__ == '__main__':
     os.makedirs('Data/Image/Character/Npc', exist_ok=True)
     for name, ch in CHARS.items():

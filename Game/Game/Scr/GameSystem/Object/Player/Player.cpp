@@ -30,6 +30,9 @@ namespace
 	const int GRASS_COVER_TOP = 8;		// ここから 下を かくす
 	const int GRASS_COVER_BOTTOM = 16;	// 絵の 下はし
 
+	// すべる床・矢印の 床で 流される はやさ（ピクセル／フレーム。マスの 大きさ 64 を わりきれる 数）
+	const float FORCE_SPEED = 8.0f;
+
 	// 角に 少しだけ ひっかかったときに、自動で ずらして とおす 量（ピクセル）
 	const int CORNER_ASSIST = 20;
 
@@ -252,6 +255,12 @@ void Player::MoveController(void)
 	movedPos_.x = 0.0f;
 	movedPos_.y = 0.0f;
 
+	// すべる床・矢印の 床で 流されている あいだは、キーで うごかせない
+	if (UpdateForcedMove())
+	{
+		return;
+	}
+
 	MoveState moveState = MOVE_STATE_IDLE;
 
 	// 走り
@@ -350,8 +359,140 @@ void Player::MoveController(void)
 		}
 	}
 
+	// 進んだ 向きを おぼえる（すべる床に 入った ときの 向きに つかう）
+	lastDirX_ = (movedPos_.x > 0.0f) ? 1 : ((movedPos_.x < 0.0f) ? -1 : 0);
+	lastDirY_ = (movedPos_.y > 0.0f) ? 1 : ((movedPos_.y < 0.0f) ? -1 : 0);
+
 	// 移動状態をセット
 	this->SetMoveState(moveState);
+}
+
+bool Player::UpdateForcedMove(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0)
+	{
+		return false;
+	}
+	const int tx = static_cast<int>(image_.pos.x) / csx;
+	const int ty = static_cast<int>(image_.pos.y) / csy;
+	const bool entered = (tx != lastTileX_ || ty != lastTileY_);
+	lastTileX_ = tx;
+	lastTileY_ = ty;
+
+	int adx = 0;
+	int ady = 0;
+	if (forceDx_ == 0 && forceDy_ == 0)
+	{
+		// しかけの 床に 入った ときだけ 流されはじめる（とまった あとは ふつうに 歩ける）
+		if (!entered)
+		{
+			return false;
+		}
+		const StageManager::FloorMove k = sm->GetFloorMove(tx, ty, adx, ady);
+		if (k != StageManager::FloorMove::ARROW && k != StageManager::FloorMove::SLIDE)
+		{
+			return false;
+		}
+		// まず 入ってきた 向きの まま マスの まんなかへ（ワープで きた ときは 矢印の 向き）
+		int dx = lastDirX_;
+		int dy = lastDirY_;
+		if (dx == 0 && dy == 0)
+		{
+			dx = adx;
+			dy = ady;
+		}
+		if (dx == 0 && dy == 0)
+		{
+			return false;
+		}
+		if (dx != 0)
+		{
+			dy = 0;
+			image_.pos.y = static_cast<float>(ty * csy + csy / 2);	// 進む 向きと 直角の ずれを なおす
+		}
+		else
+		{
+			image_.pos.x = static_cast<float>(tx * csx + csx / 2);
+		}
+		forceDx_ = dx;
+		forceDy_ = dy;
+	}
+
+	const float cx = static_cast<float>(tx * csx + csx / 2);
+	const float cy = static_cast<float>(ty * csy + csy / 2);
+	const float along = (forceDx_ != 0) ? image_.pos.x : image_.pos.y;
+	const float center = (forceDx_ != 0) ? cx : cy;
+	const int dir = (forceDx_ != 0) ? forceDx_ : forceDy_;
+	const float dist = (center - along) * dir;		// まんなかまでの のこり（うしろなら マイナス）
+
+	if (dist >= 0.0f && dist < FORCE_SPEED)
+	{
+		// マスの まんなかで つぎの 向きを きめる
+		const int oldDx = forceDx_;
+		const int oldDy = forceDy_;
+		const StageManager::FloorMove k = sm->GetFloorMove(tx, ty, adx, ady);
+		if (k == StageManager::FloorMove::ARROW)
+		{
+			forceDx_ = adx;
+			forceDy_ = ady;
+		}
+		else if (k != StageManager::FloorMove::SLIDE)
+		{
+			forceDx_ = 0;
+			forceDy_ = 0;
+		}
+		// つぎの マスが 通れなければ ここで とまる
+		if ((forceDx_ != 0 || forceDy_ != 0)
+			&& HitBlocked(cx + forceDx_ * static_cast<float>(csx), cy + forceDy_ * static_cast<float>(csy)))
+		{
+			forceDx_ = 0;
+			forceDy_ = 0;
+		}
+		const float rest = FORCE_SPEED - dist;
+		movedPos_.x = oldDx * dist + forceDx_ * rest;
+		movedPos_.y = oldDy * dist + forceDy_ * rest;
+	}
+	else
+	{
+		movedPos_.x = forceDx_ * FORCE_SPEED;
+		movedPos_.y = forceDy_ * FORCE_SPEED;
+		if (HitBlocked(image_.pos.x + movedPos_.x, image_.pos.y + movedPos_.y))
+		{
+			movedPos_.x = 0.0f;
+			movedPos_.y = 0.0f;
+			forceDx_ = 0;
+			forceDy_ = 0;
+		}
+	}
+
+	// 向きと アニメーション（流されている 向きを 向く）
+	const int fdx = (forceDx_ != 0 || forceDy_ != 0) ? forceDx_ : ((movedPos_.x > 0) ? 1 : (movedPos_.x < 0 ? -1 : 0));
+	const int fdy = (forceDx_ != 0 || forceDy_ != 0) ? forceDy_ : ((movedPos_.y > 0) ? 1 : (movedPos_.y < 0 ? -1 : 0));
+	MoveState state = MOVE_STATE_IDLE;
+	if (fdx != 0)
+	{
+		reverseFlg_ = (fdx < 0);
+		facing_ = FACING_SIDE;
+		state = MOVE_STATE_WALK;
+	}
+	else if (fdy < 0)
+	{
+		facing_ = FACING_UP;
+		state = MOVE_STATE_UP;
+	}
+	else if (fdy > 0)
+	{
+		facing_ = FACING_DOWN;
+		state = MOVE_STATE_DOWN;
+	}
+	isRun_ = false;
+	lastDirX_ = fdx;
+	lastDirY_ = fdy;
+	this->SetMoveState(state);
+	return true;
 }
 
 void Player::MoveEnd(void)
@@ -372,6 +513,15 @@ void Player::MoveEnd(void)
 		// プレイヤーの座標を移動先のピクセル座標へワープさせる
 		image_.pos.x = newPx;
 		image_.pos.y = newPy;
+
+		// ワープしたら 流されるのは おしまい（ワープ先の マスを「いま いる マス」に する）
+		forceDx_ = 0;
+		forceDy_ = 0;
+		if (StageManager::GetInstance()->GetChipSizeX() > 0 && StageManager::GetInstance()->GetChipSizeY() > 0)
+		{
+			lastTileX_ = static_cast<int>(newPx) / StageManager::GetInstance()->GetChipSizeX();
+			lastTileY_ = static_cast<int>(newPy) / StageManager::GetInstance()->GetChipSizeY();
+		}
 	}
 }
 

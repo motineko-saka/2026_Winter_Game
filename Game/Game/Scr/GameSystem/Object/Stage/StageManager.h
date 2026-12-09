@@ -4,6 +4,7 @@
 #include <string>
 #include <map>
 #include <set>
+#include <functional>
 #include "../../../Common/Vector2.h"
 #include "../../../AppSystem/Application/Application.h"
 
@@ -162,6 +163,42 @@ public:
 		extraBlockTiles_.clear();
 		for (const auto& t : tiles) { extraBlockTiles_.insert(t); }
 	}
+
+	// ---------- パレスの しかけ ----------
+
+	// 床の しかけ（FloorGimmick.csv）
+	//   SLIDE … すべる床（入った 向きの まま、ふつうの 床か かべまで すべる）
+	//   ARROW … 矢印の 床（風・ベルト。矢印の 向きへ 流される）
+	//   STOP  … 流されて きても ここで とまる 床
+	enum class FloorMove { NONE, SLIDE, ARROW, STOP };
+	bool LoadFloorGimmicks(const std::string& filename);
+	// そのマスの 床の しかけ（オブジェクトの チップを 先に 見る）。ARROW なら dx, dy に 流される 向きが 入る
+	FloorMove GetFloorMove(int tileX, int tileY, int& dx, int& dy) const;
+
+	// フラグで かわる マス（FlagTile.csv）：条件が なりたつ あいだ、そのマスの チップを おきかえる
+	bool LoadFlagTiles(const std::string& filename);
+	// 毎フレーム よぶ（かわった ときだけ おきかえる）。check … 条件（Event.csv の 条件欄と 同じ 書き方）が なりたつか
+	void ApplyFlagTiles(const std::function<bool(const std::string&)>& check);
+private:
+	struct FloorGimmick
+	{
+		FloorMove kind = FloorMove::NONE;
+		int dx = 0;
+		int dy = 0;
+	};
+	std::map<int, FloorGimmick> floorGimmicks_;	// チップ番号 → 床の しかけ
+	struct FlagTile
+	{
+		int stage = -1;
+		int x = 0;
+		int y = 0;
+		std::string flag;		// 条件
+		int ground = -1;		// なりたつ あいだの 地面の チップ（-1 なら そのまま）
+		int object = -1;		// なりたつ あいだの オブジェクトの チップ（-1 なら そのまま、-2 なら なにも おかない）
+		int origGround = -2;	// もとの チップ（-2 は まだ おぼえていない）
+		int origObject = -2;
+	};
+	std::vector<FlagTile> flagTiles_;
 private:
 
 	// 静的インスタンス

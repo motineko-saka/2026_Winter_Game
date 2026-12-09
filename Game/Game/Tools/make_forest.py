@@ -339,7 +339,7 @@ def main():
     replace_section('Data/CSVData/EncounterList.csv', ['%d,%d,%d,%d,%d,%d,%d' % (FOREST, TALL, rate, m, lo, hi, w) for m, w, lo, hi in mons])
     replace_section(MAPDIR + 'BlockList.csv', ['-1,998', '-1,999', '-1,1000'] +
                     ['-1,%d' % n for row in GATEHOUSE for n in row if n != GATE_DOOR])
-    replace_section('Data/CSVData/BattleBackground.csv', ['%d,Data/Image/Battle/bg_grass.png,%s' % (FOREST, NAME)])
+    replace_section('Data/CSVData/BattleBackground.csv', ['%d,Data/Image/Battle/bg_forest.png,%s,FOREST' % (FOREST, NAME)])
 
 if __name__ == '__main__':
     main()

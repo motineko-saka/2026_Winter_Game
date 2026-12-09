@@ -1,0 +1,11 @@
+# 床の しかけ（チップ番号ごと）
+#   SLIDE,チップ        … すべる床（入った 向きの まま、ふつうの 床か かべまで すべる）
+#   ARROW,チップ,向き   … 矢印の 床（UP / DOWN / LEFT / RIGHT へ ながされる）
+#   STOP,チップ         … ながされて きても ここで とまる
+# ---- パレス（Tools/make_palaces.py） ----
+ARROW,1460,UP
+ARROW,1461,DOWN
+ARROW,1462,LEFT
+ARROW,1463,RIGHT
+STOP,1464
+SLIDE,1511

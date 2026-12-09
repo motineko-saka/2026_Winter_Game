@@ -75,6 +75,8 @@ private:
 	void CheckEncounters(void);
 	void CheckTrainers(void);
 	void CheckTrainerSpawns(void);
+	void CheckBattleBackgrounds(void);
+	void CheckPalaceGimmicks(void);	// FloorGimmick.csv・FlagTile.csv（パレスの しかけ）	// BattleBackground.csv（背景画像と 戦闘に 入る 演出）
 	void CheckPalaces(void);
 	void CheckGrandPalace(void);
 	void CheckQuizzes(void);

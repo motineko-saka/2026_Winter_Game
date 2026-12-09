@@ -28,6 +28,12 @@ public:
 	// ワールド座標の設定（セーブデータの読み込みなどで使う）
 	void SetWorldPos(float x, float y) { image_.pos.x = x; image_.pos.y = y; }
 
+	// 床の しかけで 流されるのを やめる（台本の @warp などで 場所を かえたとき）
+	void StopForcedMove(void) { forceDx_ = 0; forceDy_ = 0; lastTileX_ = -1; lastTileY_ = -1; lastDirX_ = 0; lastDirY_ = 0; }
+
+	// 床の しかけで 流されている とちゅうか
+	bool IsForcedMoving(void) const { return forceDx_ != 0 || forceDy_ != 0; }
+
 private:
 	// 状態の関数
 	static void StateNormal(ObjectBase& obj);
@@ -56,6 +62,15 @@ private:
 	// 移動関数(ベースから継承 毎ループ呼ばれる)
 	void MoveController(void) override;
 	void MoveEnd(void) override;
+
+	// すべる床・矢印の 床（StageManager::GetFloorMove）。流されている あいだは true を かえし、キー入力を つかわない
+	bool UpdateForcedMove(void);
+	int forceDx_ = 0;					// 流されている 向き（0,0 なら 流されていない）
+	int forceDy_ = 0;
+	int lastTileX_ = -1;				// 前の フレームの マス（マスに 入った ことを 知る ため）
+	int lastTileY_ = -1;
+	int lastDirX_ = 0;					// 前の フレームに 進んだ 向き
+	int lastDirY_ = 0;
 
 public:
 

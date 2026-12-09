@@ -1,0 +1,27 @@
+// まよいやしきの ふるい かがみ：レイスロード（Lv33）
+#ナレーション
+ふるい かがみに　くらい かげが うつっている……
+#ナレーション
+かげが　かがみから ぬけだしてきた！
+@battle 32 33
+@if battle_result == 3 caught
+@if battle_result == 1 beat
+@if battle_result == 0 lost
+#ナレーション
+かげは まだ かがみの なかで わらっている……
+@jump fin
+*caught
+@on mansion_mirror_done
+#ナレーション
+やしきの ぬし レイスロードを つかまえた！
+@jump fin
+*beat
+@on mansion_mirror_done
+#ナレーション
+かげは　くろい けむりに なって きえた……\nかがみは もう なにも うつしていない。
+@jump fin
+*lost
+#ナレーション
+……きが つくと　ろうそくの あかりが やさしく ゆれていた。
+@heal
+*fin

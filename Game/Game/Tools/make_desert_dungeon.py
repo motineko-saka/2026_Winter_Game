@@ -419,7 +419,7 @@ def main():
             enc.append('%d,%d,%d,%d,%d,%d,%d' % (sid, FLOOR, rate, mon, lo, hi, wgt))
     replace_section('Data/CSVData/EncounterList.csv', enc)
     replace_section('Data/CSVData/BattleBackground.csv',
-                    ['%d,Data/Image/Battle/bg_indoor.png,%s' % (sid, STAGES[sid][3]) for sid in (46, 47, 48)])
+                    ['%d,Data/Image/Battle/bg_ruins.png,%s,SAND' % (sid, STAGES[sid][3]) for sid in (46, 47, 48)])   # 遺跡の 背景・すなあらしの 演出
     blocked = [WALL + i for i in range(47)] + [BRAZIER, PILLAR] + \
               [PYRAMID[r][c] for r in range(5) for c in range(7) if PYRAMID[r][c] != PYRAMID_DOOR]
     replace_section(MAPDIR + 'BlockList.csv', ['-1,%d' % n for n in blocked])

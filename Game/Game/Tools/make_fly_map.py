@@ -25,6 +25,69 @@ for l in read_lines(MAPDIR + 'WarpList.csv'):
 # マップ画面が 読みこむ 画像（この 画像の ピクセルで 場所を 書く）
 MAP_IMAGE = 'Data/Image/UI/Map/Map/map.png'
 
+# ---------- ダンジョンの しるしを マップ画像に 描く ----------
+# もとの 絵は Tools/map_base.png。そこに 森・洞窟・ピラミッドなどを 描いて map.png に 書きだす
+# （マップの 絵を 描きなおす ときは map_base.png の ほうを なおして、この ツールを 動かす）
+from PIL import ImageDraw
+MAP_BASE = 'Tools/map_base.png'
+ROAD = (209, 215, 42, 255)
+INK = (0, 0, 0, 255)
+
+def paint_dungeons():
+    im = Image.open(MAP_BASE).convert('RGBA')
+    d = ImageDraw.Draw(im)
+    def blob(cx, cy, r, fill):
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=fill, outline=INK, width=2)
+
+    # こもれびの もり（1ばんどうろと グランドシティの あいだ）：森の アイコン（もみの木 3本）
+    d.rounded_rectangle((320, 192, 364, 233), 8, fill=(120, 190, 90, 255), outline=INK, width=2)
+    def pine(cx, top, h, w, dark, light):
+        d.rectangle((cx - 1, top + h, cx + 1, top + h + 4), fill=(96, 60, 30, 255))     # みき
+        for i in range(3):                                                               # 3だんの 葉
+            y0 = top + i * h // 3
+            hw = w * (i + 2) // 4
+            d.polygon([(cx, y0), (cx - hw, y0 + h // 2), (cx + hw, y0 + h // 2)], fill=dark, outline=INK)
+            d.polygon([(cx, y0 + 1), (cx - hw // 2, y0 + h // 2 - 1), (cx, y0 + h // 2 - 1)], fill=light)
+    pine(331, 202, 18, 9, (20, 104, 44, 255), (60, 150, 64, 255))
+    pine(353, 202, 18, 9, (20, 104, 44, 255), (60, 150, 64, 255))
+    pine(342, 196, 22, 11, (14, 88, 38, 255), (50, 140, 58, 255))
+
+    # イワネの どうくつ（4ばんどうろと カミシロタウンの あいだ）：岩山に 黒い 入り口
+    d.polygon([(572, 94), (577, 74), (588, 66), (599, 74), (604, 94)], fill=(140, 96, 58, 255), outline=INK)
+    d.line([(572, 94), (604, 94)], fill=INK, width=2)
+    d.polygon([(580, 72), (588, 67), (596, 72), (592, 75), (584, 75)], fill=(176, 130, 86, 255))
+    d.pieslice((581, 80, 595, 104), 180, 360, fill=(20, 16, 12, 255))
+
+    # ピラミッド（6ばんどうろの 西）
+    d.rectangle((806, 183, 814, 190), fill=ROAD)
+    d.polygon([(770, 192), (788, 158), (806, 192)], fill=(232, 196, 104, 255), outline=INK)
+    d.polygon([(788, 158), (806, 192), (790, 192)], fill=(196, 152, 70, 255))
+    d.line([(770, 192), (788, 158), (806, 192), (770, 192)], fill=INK, width=2)
+    d.rectangle((785, 184, 791, 191), fill=(40, 28, 16, 255))
+
+    # しろがね雪原（12ばんどうろの 東）と こおりの どうくつ
+    d.rectangle((456, 499, 470, 507), fill=ROAD)
+    d.rounded_rectangle((470, 482, 514, 524), 8, fill=(236, 244, 252, 255), outline=INK, width=2)
+    d.polygon([(478, 518), (492, 492), (506, 518)], fill=(150, 190, 225, 255), outline=(60, 90, 140, 255))
+    d.polygon([(486, 503), (492, 492), (498, 503), (492, 500)], fill=(255, 255, 255, 255))
+    d.pieslice((487, 510, 497, 526), 180, 360, fill=(40, 70, 120, 255))
+
+    # まよいやしき（13ばんどうろの 東）：むらさきの おやしき
+    d.rectangle((709, 497, 722, 505), fill=ROAD)
+    d.rectangle((724, 494, 748, 512), fill=(120, 92, 150, 255), outline=INK, width=2)
+    d.polygon([(720, 495), (736, 481), (752, 495)], fill=(70, 50, 90, 255), outline=INK)
+    for wx in (728, 741):
+        d.rectangle((wx, 499, wx + 3, 503), fill=(250, 230, 120, 255))
+    d.rectangle((734, 505, 738, 512), fill=(40, 26, 40, 255))
+
+    # チャンピオンロード（グランドロードの おわりから 大宮殿まで）：岩の 道
+    d.rectangle((1007, 216, 1031, 232), fill=(118, 108, 98, 255), outline=INK)
+    for x, y in ((1011, 220), (1018, 227), (1025, 219), (1014, 229), (1028, 228)):
+        d.rectangle((x, y, x + 2, y + 1), fill=(70, 62, 56, 255))
+    d.pieslice((1007, 219, 1017, 239), 180, 360, fill=(20, 16, 12, 255), outline=INK)   # 洞窟の 入り口
+    im.save(MAP_IMAGE)
+paint_dungeons()
+
 R = lambda *r: [r]
 PLACES = [
     # 種類, ステージ, 四角（左, 上, 右, 下）, 色（画像に ない 道だけ。いまは なし）
@@ -40,10 +103,10 @@ PLACES = [
     ('TOWN', 22, R(671, 554, 714, 594), ''),      # ワルツタウン
     ('TOWN', 24, R(917, 398, 969, 447), ''),      # せきしょの町
     ('SPOT', 5, R(1031, 211, 1059, 238), ''),     # 大宮殿
-    ('ROUTE', 1, R(168, 203, 370, 222), ''),
+    ('ROUTE', 1, R(168, 203, 317, 222), ''),
     ('ROUTE', 2, R(418, 204, 475, 224), ''),
     ('ROUTE', 30, R(475, 204, 753, 224), ''),
-    ('ROUTE', 31, R(578, 64, 598, 204), ''),
+    ('ROUTE', 31, R(578, 96, 598, 204), ''),
     ('ROUTE', 32, R(753, 204, 831, 224), ''),
     ('ROUTE', 33, R(814, 148, 831, 204), ''),
     ('ROUTE', 34, R(753, 224, 769, 250), ''),
@@ -56,8 +119,15 @@ PLACES = [
     ('ROUTE', 40, R(690, 455, 709, 554), ''),
     ('ROUTE', 41, R(728, 420, 917, 436), ''),
     ('ROUTE', 42, R(753, 296, 769, 420), ''),
-    ('ROUTE', 43, [(940, 309, 954, 398), (940, 300, 1007, 309), (996, 220, 1007, 300), (1007, 218, 1031, 230)], ''),
+    ('ROUTE', 43, [(940, 309, 954, 398), (940, 300, 1007, 309), (996, 220, 1007, 300)], ''),
     ('SEA', 44, [(130, 228, 153, 456), (153, 441, 280, 456)], ''),
+    # ダンジョン（SPOT：マップに 出るが、そらをとぶ では 行けない）
+    ('SPOT', 26, R(318, 190, 366, 235), ''),                          # こもれびの もり
+    ('SPOT', 28, R(572, 66, 604, 95), ''),                            # イワネの どうくつ
+    ('SPOT', 46, [(770, 158, 806, 192), (806, 183, 814, 190)], ''),   # ピラミッド
+    ('SPOT', 49, [(470, 482, 514, 524), (456, 499, 470, 507)], ''),   # しろがね雪原
+    ('SPOT', 59, [(720, 481, 752, 512), (709, 497, 720, 505)], ''),   # まよいやしき
+    ('SPOT', 79, R(1007, 216, 1031, 232), ''),                        # チャンピオンロード
 ]
 place_ids = {p[1] for p in PLACES}
 
@@ -159,6 +229,8 @@ def land_tile(sid):
         return (4, 6)                                   # 自分の 家の 前
     if sid == 5:
         return (10, 23)                                 # 大宮殿の 入り口
+    if sid in ENTRY and sid in (26, 28, 46, 49, 59, 79):
+        return ENTRY[sid]                               # ダンジョン：はじめて 入る マス
     # 町：回復の 聖堂の 前（聖堂の 中から 外へ 出る ワープの 行き先）
     for chapel in list(range(60, 69)) + [8]:
         for w in warps.get(chapel, []):
@@ -206,7 +278,7 @@ for kind, sid, rects, col in PLACES:
     lx, ly = land_tile(sid)
     assert walkable(sid, lx, ly), (sid, lx, ly)
     mpath, mx, my = MASKS.get(sid, ('', 0, 0))
-    lines.append('%s,%d,%s,%d,%d,%s,%s,%s,%d,%d' % (kind, sid, st[sid][2], lx, ly, '/'.join(':'.join(str(v) for v in r) for r in rects), col, mpath, mx, my))
+    lines.append('%s,%d,%s,%d,%d,%s,%s,%s,%d,%d' % (kind, sid, {46: 'ピラミッド'}.get(sid, st[sid][2]), lx, ly, '/'.join(':'.join(str(v) for v in r) for r in rects), col, mpath, mx, my))
 lines.append(',')
 for sid in sorted(st):
     if sid in place_ids: continue

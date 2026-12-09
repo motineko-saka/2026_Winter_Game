@@ -304,12 +304,14 @@ CONTENT = {
              items=[(4, 18, 14, 3, 'ハイパーボール'), (37, 6, 3, 3, 'すごいキズぐすり'), (38, 29, 11, 2, 'PPエイド')]),
 }
 
+# バトルの 背景 → 戦闘に 入るときの 演出（BattleBackground.csv の 4列め）
+BG_INTRO = {'bg_cave': 'DUST', 'bg_victory': 'DUST', 'bg_snow': 'SNOW', 'bg_icecave': 'SNOW', 'bg_mansion': 'GHOST'}
 STAGE_INFO = {   # ID: (ファイル名, 地名, バトルの 背景)
-    28: ('iwane_cave_1f', 'イワネの どうくつ', 'bg_indoor'), 29: ('iwane_cave_b1f', 'イワネの どうくつ B1F', 'bg_indoor'),
-    49: ('shirogane_snowfield', 'しろがね雪原', 'bg_grass'), 57: ('ice_cave', 'こおりの どうくつ', 'bg_indoor'),
-    58: ('ice_cave_deep', 'こおりの どうくつの おく', 'bg_indoor'),
-    59: ('mayoi_mansion_1f', 'まよいやしき', 'bg_indoor'), 69: ('mayoi_mansion_2f', 'まよいやしき 2F', 'bg_indoor'),
-    79: ('victory_road_1f', 'チャンピオンロード', 'bg_indoor'), 80: ('victory_road_2f', 'チャンピオンロード 2F', 'bg_indoor'),
+    28: ('iwane_cave_1f', 'イワネの どうくつ', 'bg_cave'), 29: ('iwane_cave_b1f', 'イワネの どうくつ B1F', 'bg_cave'),
+    49: ('shirogane_snowfield', 'しろがね雪原', 'bg_snow'), 57: ('ice_cave', 'こおりの どうくつ', 'bg_icecave'),
+    58: ('ice_cave_deep', 'こおりの どうくつの おく', 'bg_icecave'),
+    59: ('mayoi_mansion_1f', 'まよいやしき', 'bg_mansion'), 69: ('mayoi_mansion_2f', 'まよいやしき 2F', 'bg_mansion'),
+    79: ('victory_road_1f', 'チャンピオンロード', 'bg_victory'), 80: ('victory_road_2f', 'チャンピオンロード 2F', 'bg_victory'),
 }
 ENCOUNTERS = {   # ステージ: (チップ, 出やすさ%, [(図鑑, 重み, 下, 上)])
     28: (CAVE_FLOOR, 8, [(18, 25, 12, 15), (35, 25, 12, 15), (23, 15, 12, 15), (89, 12, 13, 15), (19, 4, 16, 17), (64, 2, 14, 15)]),
@@ -556,7 +558,7 @@ def main():
         for m, w, lo, hi in mons: enc.append('%d,%d,%d,%d,%d,%d,%d' % (sid, chip, rate, m, lo, hi, w))
     replace_section('Data/CSVData/EncounterList.csv', enc)
     replace_section('Data/CSVData/BattleBackground.csv',
-                    ['%d,Data/Image/Battle/%s.png,%s' % (sid, bg, name) for sid, (_, name, bg) in sorted(STAGE_INFO.items())])
+                    ['%d,Data/Image/Battle/%s.png,%s,%s' % (sid, bg, name, BG_INTRO.get(bg, '')) for sid, (_, name, bg) in sorted(STAGE_INFO.items())])
     replace_section(MAPDIR + 'BlockList.csv', ['-1,%d' % n for n in BLOCKED])
     replace_section(MAPDIR + 'TileAnim.csv', ['LOOP,%d,12,130,131,132,133,134,135,136,137' % SNOW_GRASS,
                                               'STEP,%d,5,140,141,142,143' % SNOW_GRASS,

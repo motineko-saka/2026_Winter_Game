@@ -29,7 +29,7 @@ CHIP_PNG = os.path.join(ROOT, 'Data/Image/Map/mapchip1.png')
 ANIM_PNG = os.path.join(ROOT, 'Data/Image/Map/mapanim.png')
 FRONT_PNG = os.path.join(ROOT, 'Data/Image/Map/dry_front.png')
 JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'region_chips.json')
-LAST_ROW = 145                    # 1459番まで（1180番から あとは chips_dungeon.py）
+LAST_ROW = 153                    # 1539番まで（1180番から あとは chips_dungeon.py、1460番から あとは chips_palace.py）
 
 N, E, S, W, NE, SE, SW, NW = 1, 2, 4, 8, 16, 32, 64, 128
 
@@ -614,11 +614,13 @@ def build():
     import chips_dungeon                                   # 洞窟・雪山・おばけやしき
     global SNOW
     SNOW = chips_dungeon.build(lambda img, n: put(sheet, img, n), chip, ts, depth, MASKS, pine(ts))
+    import chips_palace                                    # パレスの しかけと 内装
+    chips_palace.build(lambda img, n: put(sheet, img, n), chip, ts)
     sheet.save(CHIP_PNG)
 
     # アニメ（100〜107 そよぎ / 110〜113 ふみこみ）
     an = Image.open(ANIM_PNG).convert('RGBA')
-    big = Image.new('RGBA', (640, 15 * CS), (0, 0, 0, 0))
+    big = Image.new('RGBA', (640, 19 * CS), (0, 0, 0, 0))
     big.paste(an.crop((0, 0, 640, min(an.height, 10 * CS))), (0, 0))
     for k in range(8):
         big.paste(dry_grass(dune, 1.5 * math.sin(2 * math.pi * k / 8)), (k * CS, 10 * CS))
@@ -632,6 +634,11 @@ def build():
         big.paste(f, (k * CS, 13 * CS))
     for k, f in enumerate(rustle):
         big.paste(f, (k * CS, 14 * CS))
+    import chips_palace                                    # 150〜189 パレスの 風の 矢印・ワープの 光・水・ゆげ・おんせん
+    for n, f in chips_palace.anim_rows(chip, ts).items():
+        big.paste(f, ((n % 10) * CS, (n // 10) * CS))
+    for name, im in chips_palace.event_images().items():
+        im.resize((32, 32), Image.BOX).save(os.path.join(EVENT_DIR, name + '.png'))   # ほかの イベントの 絵と 同じ 32×32
     big.save(ANIM_PNG)
     chips_dungeon.snow_front().save(os.path.join(ROOT, 'Data/Image/Map/snow_front.png'))
     make_event_images()

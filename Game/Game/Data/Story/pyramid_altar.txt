@@ -1,0 +1,27 @@
+// ピラミッドの おく：たいようの けもの ナツビ（Lv50）
+#ナレーション
+さいだんの うえで まばゆい ひかりが うずを まいている……
+#ナレーション
+ひかりの なかから なにかが あらわれた！
+@battle 115 50
+@if battle_result == 3 caught
+@if battle_result == 1 beat
+@if battle_result == 0 lost
+#ナレーション
+ひかりは まだ さいだんの うえで ゆらめいている……
+@jump fin
+*caught
+@on natsubi_done
+#ナレーション
+たいようの けもの ナツビを つかまえた！
+@jump fin
+*beat
+@on natsubi_done
+#ナレーション
+ナツビは ひかりの つぶに なって そらへ のぼっていった……
+@jump fin
+*lost
+#ナレーション
+……めを さますと からだの いたみが きえていた。\nナツビの ひかりが まもって くれたようだ。
+@heal
+*fin

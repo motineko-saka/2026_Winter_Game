@@ -1,6 +1,7 @@
 # リュウシ地方の マップを まとめて 作る（町・道路・すいどう・パレスの中・回復と店の中）
 #   python make_region_maps.py   （Game フォルダで 実行）
 # ※ 作りなおすと、ここで 作った マップの CSV は 上書きされます（手で なおした ところも 消えます）
+import make_palaces                      # パレスの 大きさ・しかけ
 import json, os, random, re, sys
 
 ROOT = os.getcwd()
@@ -889,6 +890,7 @@ def main():
     # グランドロード ⇔ 大宮殿 は チャンピオンロードを とおる（Tools/make_dungeons.py が つなぐ）
 
     # ---- 建物の 中 ----
+    import make_palaces
     inner = {}
     palace_color = {16: 'grand', 17: 'sound', 18: 'sunny', 19: 'tomono', 20: 'iyokaze', 21: 'blade', 22: 'waltz', 23: 'setoka'}
     palace_sid = {16: 4}
@@ -905,7 +907,7 @@ def main():
                 pm = copy_interior(PALACE_SRC, ps, 'palace_' + col if ps != 4 else 'kamishiro_palace',
                                    PALACE_NAMES[col], lambda g, o, c=col: recolor_palace_inner(g, o, c))
                 add(pm)
-                door_warp(t, door, ps, [(10, 18), (11, 18)], [(10, 19), (11, 19)])
+                door_warp(t, door, ps, make_palaces.ENTRY_IN, make_palaces.ENTRY_EXIT)   # パレスの 大きさは Tools/make_palaces.py
             elif kind == 'chapel':
                 cs = 60 + i
                 add(copy_interior(CHAPEL_SRC, cs, t.key + '_chapel', ''))
@@ -1146,6 +1148,7 @@ if __name__ == '__main__':
     make_forest.main()
     import make_dungeons                     # 洞窟・雪山・おばけやしき・チャンピオンロード
     make_dungeons.main()
+    make_palaces.main()                      # パレスの 中（しかけ・クイズ・主）
     import make_route_trainers               # 道路の トレーナー（いちばん さいご：マップが ぜんぶ できてから おく）
     make_route_trainers.main()
     print('done')

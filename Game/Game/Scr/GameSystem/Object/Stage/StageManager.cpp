@@ -175,6 +175,10 @@ void StageManager::Init()
 	// 動くチップ（草むら・海）を読み込む（ファイルが なければ 動かないだけ）
 	LoadTileAnim("Data/Map/Mapcsv/TileAnim.csv");
 
+	// パレスの しかけ（すべる床・矢印の 床 / フラグで かわる マス）。ファイルが なければ なにも しない
+	LoadFloorGimmicks("Data/Map/Mapcsv/FloorGimmick.csv");
+	LoadFlagTiles("Data/Map/Mapcsv/FlagTile.csv");
+
 	ChangeStage(0);
 }
 
@@ -445,6 +449,13 @@ void StageManager::ChangeStage(int stageId)
 
 	// 道の形を まわりに 合わせる
 	BuildAutoTiles();
+
+	// フラグで かわる マスは、あたらしい マップで もとの チップを おぼえなおす
+	for (FlagTile& f : flagTiles_)
+	{
+		f.origGround = -2;
+		f.origObject = -2;
+	}
 
 	// エンカウント判定のマス記憶をリセット
 	lastEncTileX_ = -1;
@@ -994,5 +1005,128 @@ void StageManager::DrawOver(void)
 				DrawGraph(cam->WorldToScreenX(x * currentChipSizeX), cam->WorldToScreenY(y * currentChipSizeY), handle, true);
 			}
 		}
+	}
+}
+
+// =============================================================
+// パレスの しかけ
+// =============================================================
+bool StageManager::LoadFloorGimmicks(const std::string& filename)
+{
+	floorGimmicks_.clear();
+	std::ifstream ifs(filename);
+	if (!ifs) return false;
+	std::string line;
+	while (getline(ifs, line))
+	{
+		if (!line.empty() && line.back() == '\r') line.pop_back();
+		if (line.empty() || line[0] == '#') continue;
+		std::vector<std::string> s = Utility::Split(line, ',');
+		if (s.size() < 2) continue;
+		FloorGimmick g;
+		if (s[0] == "SLIDE") g.kind = FloorMove::SLIDE;
+		else if (s[0] == "STOP") g.kind = FloorMove::STOP;
+		else if (s[0] == "ARROW" && s.size() >= 3)
+		{
+			g.kind = FloorMove::ARROW;
+			if (s[2] == "UP") g.dy = -1;
+			else if (s[2] == "DOWN") g.dy = 1;
+			else if (s[2] == "LEFT") g.dx = -1;
+			else if (s[2] == "RIGHT") g.dx = 1;
+			else continue;
+		}
+		else continue;
+		try { floorGimmicks_[std::stoi(s[1])] = g; }
+		catch (const std::exception&) {}
+	}
+	return true;
+}
+
+StageManager::FloorMove StageManager::GetFloorMove(int tileX, int tileY, int& dx, int& dy) const
+{
+	dx = 0;
+	dy = 0;
+	if (floorGimmicks_.empty() || tileX < 0 || tileY < 0 || tileX >= currentMap.width || tileY >= currentMap.height)
+	{
+		return FloorMove::NONE;
+	}
+	const size_t index = static_cast<size_t>(tileY * currentMap.width + tileX);
+	const int obj = (index < currentMap.objectTiles.size()) ? currentMap.objectTiles[index] : -1;
+	const int ground = (index < currentMap.groundTiles.size()) ? currentMap.groundTiles[index] : -1;
+	for (int chip : { obj, ground })
+	{
+		auto it = floorGimmicks_.find(chip);
+		if (chip >= 0 && it != floorGimmicks_.end())
+		{
+			dx = it->second.dx;
+			dy = it->second.dy;
+			return it->second.kind;
+		}
+	}
+	return FloorMove::NONE;
+}
+
+bool StageManager::LoadFlagTiles(const std::string& filename)
+{
+	flagTiles_.clear();
+	std::ifstream ifs(filename);
+	if (!ifs) return false;
+	std::string line;
+	while (getline(ifs, line))
+	{
+		if (!line.empty() && line.back() == '\r') line.pop_back();
+		if (line.empty() || line[0] == '#') continue;
+		// ステージID,X,Y,条件,地面の チップ,オブジェクトの チップ
+		std::vector<std::string> s = Utility::Split(line, ',');
+		if (s.size() < 6) continue;
+		try
+		{
+			FlagTile f;
+			f.stage = std::stoi(s[0]);
+			f.x = std::stoi(s[1]);
+			f.y = std::stoi(s[2]);
+			f.flag = s[3];
+			f.ground = std::stoi(s[4]);
+			f.object = std::stoi(s[5]);
+			flagTiles_.push_back(f);
+		}
+		catch (const std::exception&) {}
+	}
+	return true;
+}
+
+void StageManager::ApplyFlagTiles(const std::function<bool(const std::string&)>& check)
+{
+	bool changed = false;
+	for (FlagTile& f : flagTiles_)
+	{
+		if (f.stage != currentStageId || f.x < 0 || f.y < 0 || f.x >= currentMap.width || f.y >= currentMap.height)
+		{
+			continue;
+		}
+		const size_t index = static_cast<size_t>(f.y * currentMap.width + f.x);
+		if (index >= currentMap.groundTiles.size()) continue;
+		if (currentMap.objectTiles.size() < currentMap.groundTiles.size())
+		{
+			currentMap.objectTiles.resize(currentMap.groundTiles.size(), -1);
+		}
+		if (f.origGround == -2)
+		{
+			f.origGround = currentMap.groundTiles[index];
+			f.origObject = currentMap.objectTiles[index];
+		}
+		const bool on = check(f.flag);
+		const int g = (on && f.ground >= 0) ? f.ground : f.origGround;
+		const int o = (on && f.object != -1) ? (f.object == -2 ? -1 : f.object) : f.origObject;
+		if (currentMap.groundTiles[index] != g || currentMap.objectTiles[index] != o)
+		{
+			currentMap.groundTiles[index] = g;
+			currentMap.objectTiles[index] = o;
+			changed = true;
+		}
+	}
+	if (changed)
+	{
+		BuildAutoTiles();	// 描く ための 地面を 作りなおす
 	}
 }

@@ -1,0 +1,27 @@
+// もりの ぬし：ドクダケオウ（Lv12）
+#ナレーション
+おおきな キノコが ゆらりと うごいた……！
+#ナレーション
+もりの ぬしが めを さました！
+@battle 22 12
+@if battle_result == 3 caught
+@if battle_result == 1 beat
+@if battle_result == 0 lost
+#ナレーション
+もりの ぬしは まだ こちらを みている……
+@jump fin
+*caught
+@on forest_boss_done
+#ナレーション
+もりの ぬし ドクダケオウを つかまえた！
+@jump fin
+*beat
+@on forest_boss_done
+#ナレーション
+ドクダケオウは もりの おくへ きえていった……
+@jump fin
+*lost
+#ナレーション
+……きが つくと　キノコの かおりで からだが かるく なっていた。
+@heal
+*fin
