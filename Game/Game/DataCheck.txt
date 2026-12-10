@@ -1,5 +1,5 @@
 データチェックの けっか
-エラー 315件 ／ 注意 3件
+エラー 367件 ／ 注意 3件
   エラー … このままだと 動かない・読み込まれない
   注意   … 動くけれど たぶん まちがい（わざとなら そのままで よい）
 
@@ -318,12 +318,65 @@
 [エラー] Data/CSVData/MonsterMaster.csv 121行目：ラセツの アイコン画像「Data/Image/Monster/120/120_flont.png」が 見つかりません
 [エラー] Data/CSVData/MonsterMaster.csv 121行目：ラセツの 正面画像「Data/Image/Monster/120/120_flont.png」が 見つかりません
 [エラー] Data/CSVData/MonsterMaster.csv 121行目：ラセツの 背面画像「Data/Image/Monster/120/120_back.png」が 見つかりません
+[エラー] Data/CSVData/MonsterLearnset.csv 2402行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2403行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2404行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2405行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2406行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2407行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2408行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2409行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2410行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2411行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2412行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2413行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2414行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2415行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2416行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2417行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2418行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2419行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2420行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2421行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2422行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2423行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2424行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2425行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2426行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2427行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2428行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2429行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2430行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2431行目：図鑑番号 151 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2463行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2464行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2465行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2466行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2467行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2468行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2469行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2470行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2471行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2472行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2473行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2474行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2475行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2476行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2477行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2478行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2479行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2480行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2481行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2482行目：図鑑番号 122 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2483行目：図鑑番号 121 は MonsterMaster.csv に ありません
+[エラー] Data/CSVData/MonsterLearnset.csv 2484行目：図鑑番号 122 は MonsterMaster.csv に ありません
 [注意]   Data/CSVData/MonsterMaster.csv 122行目：フラスパー：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 123行目：ズッチ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 [注意]   Data/CSVData/MonsterMaster.csv 152行目：まなみ：成長率か HP が 空なので、まだ ゲームに 読み込まれません（作りかけ？）
 
 ---- メモ（数には 入れていません） ----
 Data/Story/Story.txt は どこからも 使われていません
+Data/Story/ending.txt は どこからも 使われていません
 Data/Story/house_locked.txt は どこからも 使われていません
 Data/Story/item_route1.txt は どこからも 使われていません
 Data/Story/item_route2.txt は どこからも 使われていません

@@ -293,15 +293,15 @@ NPC_STYLES = {
 
 # ステージごとの 中身：トレーナー (x, y, ID, 向き, 視線)・どうぐ (x, y, 道具, 個数, 名前)
 CONTENT = {
-    28: dict(trainers=[(20, 20, 401, 'DOWN', 3), (34, 8, 404, 'LEFT', 3)], items=[(34, 20, 2, 2, 'いいキズぐすり'), (5, 25, 13, 2, 'スーパーボール')]),
-    29: dict(trainers=[(18, 12, 402, 'DOWN', 3), (28, 17, 403, 'LEFT', 3)], items=[(6, 4, 17, 1, 'しんかのいし'), (20, 23, 9, 1, 'げんきのかけら')]),
-    49: dict(trainers=[(16, 9, 405, 'DOWN', 3), (32, 12, 406, 'LEFT', 3)], items=[(22, 24, 20, 2, 'かぜぐすり'), (8, 23, 14, 2, 'ハイパーボール')]),
-    57: dict(trainers=[(10, 15, 407, 'UP', 3), (24, 9, 408, 'LEFT', 3)], items=[(3, 4, 3, 2, 'すごいキズぐすり'), (31, 14, 10, 1, 'げんきのかたまり')]),
-    58: dict(trainers=[], items=[(15, 6, 4, 1, 'まんたんのくすり')]),
+    28: dict(trainers=[(20, 20, 401, 'DOWN', 3), (34, 8, 404, 'LEFT', 3)], items=[(34, 20, 2, 2, 'じょうやくそう'), (5, 25, 13, 2, 'るりの宝珠')]),
+    29: dict(trainers=[(18, 12, 402, 'DOWN', 3), (28, 17, 403, 'LEFT', 3)], items=[(6, 4, 17, 1, 'めざめのいし'), (20, 23, 9, 1, 'いのちのめぶき')]),
+    49: dict(trainers=[(16, 9, 405, 'DOWN', 3), (32, 12, 406, 'LEFT', 3)], items=[(22, 24, 20, 2, 'しょうがゆ'), (8, 23, 14, 2, 'こうぎょくの宝珠')]),
+    57: dict(trainers=[(10, 15, 407, 'UP', 3), (24, 9, 408, 'LEFT', 3)], items=[(3, 4, 3, 2, 'せんねんやくそう'), (31, 14, 10, 1, 'よみがえりのはな')]),
+    58: dict(trainers=[], items=[(15, 6, 4, 1, 'りゅうのしずく')]),
     79: dict(trainers=[(20, 22, 413, 'DOWN', 3), (8, 12, 415, 'UP', 3), (33, 14, 414, 'LEFT', 3)],
-             items=[(4, 28, 4, 2, 'まんたんのくすり'), (37, 26, 10, 2, 'げんきのかたまり')]),
+             items=[(4, 28, 4, 2, 'りゅうのしずく'), (37, 26, 10, 2, 'よみがえりのはな')]),
     80: dict(trainers=[(17, 16, 416, 'DOWN', 3), (30, 12, 417, 'RIGHT', 3), (25, 8, 418, 'DOWN', 3)],
-             items=[(4, 18, 14, 3, 'ハイパーボール'), (37, 6, 3, 3, 'すごいキズぐすり'), (38, 29, 11, 2, 'PPエイド')]),
+             items=[(4, 18, 14, 3, 'こうぎょくの宝珠'), (37, 6, 3, 3, 'せんねんやくそう'), (38, 29, 11, 2, 'わざのおこう')]),
 }
 
 # バトルの 背景 → 戦闘に 入るときの 演出（BattleBackground.csv の 4列め）
@@ -526,7 +526,7 @@ def main():
         for n, (x, y, item, cnt, nm) in enumerate(c['items']):
             path = STORY + 'dungeon_item_%d_%d.txt' % (sid, n + 1)
             with open(path, 'wb') as f: f.write(item_script(item, cnt, nm).replace('\n', '\r\n').encode('cp932'))
-            add(sid, x, y, 'ACTION', '', path, 1, 'Data/Image/Event/pouch.png')
+            add(sid, x, y, 'ACTION', '', path, 1, 'Data/Image/Event/item_ball.png')
     (gx, gy), (bx, by) = m1['G'][0], m2['B'][0]
     add(59, gx, gy, 'ACTION', '', STORY + 'ghost_girl.txt', 1, 'Data/Image/Character/Npc/girl.png@3x4')
     add(69, bx, by, 'ACTION', '!mansion_mirror_done', STORY + 'mansion_mirror.txt', 0, 'Data/Image/Event/old_mirror.png')
@@ -545,6 +545,7 @@ def main():
         spawn.append('69,%d,%d,%d,%s,%d' % (x, y, tid, d, s))
     replace_section('Data/CSVData/TrainerSpawn.csv', spawn)
     replace_section('Data/CSVData/Trainer.csv', ['%d,%s,Data/Image/Character/Npc/%s.png@3x4,%d,%s,%s,%s,%s,%s' % t for t in TRAINER_DATA])
+    import trainer_parties; trainer_parties.apply(quiet=True)   # 手持ちは Tools/trainer_parties.py の 表に そろえる
     try:
         import make_npc_sprites as npc
         for k, style in NPC_STYLES.items():

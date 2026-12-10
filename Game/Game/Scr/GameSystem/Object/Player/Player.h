@@ -34,6 +34,24 @@ public:
 	// 床の しかけで 流されている とちゅうか
 	bool IsForcedMoving(void) const { return forceDx_ != 0 || forceDy_ != 0; }
 
+	// ---------- ワープ（扉・階段） ----------
+	// ワープの マスに 乗ったら、すぐには とばずに「予約」する（GameScene が 暗転してから ApplyWarp を よぶ）
+	//   予約が あれば true を かえして、行き先を 入れる（予約は 消える）
+	bool TakePendingWarp(int& stageId, float& x, float& y);
+
+	// 予約していた 行き先へ 移動する（ステージの 切りかえは 呼び出し側）
+	void ApplyWarp(float x, float y);
+
+	// ワープの あと、方向キーを いったん はなすまで（または frames フレーム たつまで）動かない
+	//   階段を おりた とたんに 歩きだして、また 階段に もどって しまわない ように
+	void LockMoveUntilRelease(int frames) { moveLockFrames_ = frames; }
+
+	// 向いている マス（となりの マス）の ずれ。調べる ときに つかう
+	void GetFacingStep(int& dx, int& dy) const;
+
+	// その 向きを むく（台本の @face player など。dx・dy は -1/0/1）
+	void FaceStep(int dx, int dy);
+
 private:
 	// 状態の関数
 	static void StateNormal(ObjectBase& obj);
@@ -71,6 +89,15 @@ private:
 	int lastTileY_ = -1;
 	int lastDirX_ = 0;					// 前の フレームに 進んだ 向き
 	int lastDirY_ = 0;
+
+	// ワープの 予約
+	bool hasPendingWarp_ = false;
+	int pendingStageId_ = -1;
+	float pendingX_ = 0.0f;
+	float pendingY_ = 0.0f;
+
+	// ワープの あとの 一時停止（のこり フレーム。0 なら 動ける）
+	int moveLockFrames_ = 0;
 
 public:
 

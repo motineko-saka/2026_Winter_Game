@@ -1,29 +1,82 @@
 # アイテム：#アイテムID,名前,分類,効果,効果値,状態異常,価格,バトル中,フィールド,消費,アイコン,説明
-1,キズぐすり,MEDICINE,HEAL_HP,20,,300,1,1,1,,
-2,いいキズぐすり,MEDICINE,HEAL_HP,50,,700,1,1,1,,
-3,すごいキズぐすり,MEDICINE,HEAL_HP,200,,1500,1,1,1,,
-4,まんたんのくすり,MEDICINE,HEAL_HP,9999,,2500,1,1,1,,
-5,どくけし,MEDICINE,CURE_STATUS,0,POISON,200,1,1,1,,
-6,ねむけざまし,MEDICINE,CURE_STATUS,0,SLEEP,200,1,1,1,,
-7,やけどなおし,MEDICINE,CURE_STATUS,0,BURN,200,1,1,1,,
-8,なんでもなおし,MEDICINE,CURE_STATUS,0,,600,1,1,1,,
-9,げんきのかけら,MEDICINE,REVIVE,50,,1500,1,1,1,,
-10,げんきのかたまり,MEDICINE,REVIVE,100,,3000,1,1,1,,
-11,PPエイド,MEDICINE,RESTORE_PP,10,,1500,1,1,1,,
-12,モンスターボール,BALL,CATCH,100,,200,1,0,1,,
-13,スーパーボール,BALL,CATCH,150,,600,1,0,1,,
-14,ハイパーボール,BALL,CATCH,200,,1200,1,0,1,,
-15,プラスパワー,BATTLE,ATK_UP,1,,500,1,0,1,,
-16,ディフェンダー,BATTLE,DEF_UP,1,,500,1,0,1,,
-17,しんかのいし,EVOLUTION,EVOLVE,0,,2100,0,1,1,,
-18,まひなおし,MEDICINE,CURE_STATUS,0,PARALYSIS,200,1,1,1,,
-19,ゆめさまし,MEDICINE,CURE_STATUS,0,DREAM,200,1,1,1,,
-20,かぜぐすり,MEDICINE,CURE_STATUS,0,COLD,200,1,1,1,,
-21,ちからのリボン,HOLD,HOLD_ATK,10,,1500,0,0,0,,もたせると こうげきが すこし あがる
-22,まもりのブローチ,HOLD,HOLD_DEF,10,,1500,0,0,0,,もたせると ぼうぎょが すこし あがる
-23,まりょくのティアラ,HOLD,HOLD_SPATK,10,,1500,0,0,0,,もたせると とくこうが すこし あがる
-24,いのりのペンダント,HOLD,HOLD_SPDEF,10,,1500,0,0,0,,もたせると とくぼうが すこし あがる
-25,はやてのくつ,HOLD,HOLD_SPD,10,,1500,0,0,0,,もたせると すばやさが すこし あがる
-26,おやつのクッキー,HOLD,HOLD_HEAL,6,,2000,0,0,0,,もたせると ターンの おわりに すこし HPが かいふくする
-27,おまもりのはっぱ,HOLD,HOLD_CURE,0,,800,0,0,0,,もたせると じょうたいいじょうを 1かいだけ なおす
-28,まなびのしおり,HOLD,HOLD_EXP,50,,3000,0,0,0,,もたせると もらえる けいけんちが 1.5ばいに なる
+# 分類 SCROLL・効果 TEACH_MOVE（まきもの）は 効果値＝おぼえる 技の ID。消費 0 なので なんどでも つかえる
+# この ファイルは Tools/item_catalog.py が 作る（なおす ときは そちらを なおして 実行）
+1,やくそう,MEDICINE,HEAL_HP,20,,300,1,1,1,Data/Image/Item/1.png,のはらの やくそう。HPを 20 かいふくする
+2,じょうやくそう,MEDICINE,HEAL_HP,50,,700,1,1,1,Data/Image/Item/2.png,よく きく やくそう。HPを 50 かいふくする
+3,せんねんやくそう,MEDICINE,HEAL_HP,200,,1500,1,1,1,Data/Image/Item/3.png,1000ねん いきた やくそう。HPを 200 かいふく
+4,りゅうのしずく,MEDICINE,HEAL_HP,9999,,2500,1,1,1,Data/Image/Item/4.png,竜の なみだ と いわれる しずく。HPが ぜんかい
+5,げどくそう,MEDICINE,CURE_STATUS,0,POISON,200,1,1,1,Data/Image/Item/5.png,どくを けす にがい くさ
+6,めざめのハーブ,MEDICINE,CURE_STATUS,0,SLEEP,200,1,1,1,Data/Image/Item/6.png,つんとした かおりで ねむりから さめる
+7,ひやしぐさ,MEDICINE,CURE_STATUS,0,BURN,200,1,1,1,Data/Image/Item/7.png,ひんやりした くさ。やけどを なおす
+8,ばんのうやくそう,MEDICINE,CURE_STATUS,0,,600,1,1,1,Data/Image/Item/8.png,どんな じょうたいいじょうも なおす やくそう
+9,いのちのめぶき,MEDICINE,REVIVE,50,,1500,1,1,1,Data/Image/Item/9.png,ひんしから HPの はんぶんで ふっかつ
+10,よみがえりのはな,MEDICINE,REVIVE,100,,3000,1,1,1,Data/Image/Item/10.png,ひんしから HP まんたんで ふっかつ
+11,わざのおこう,MEDICINE,RESTORE_PP,10,,1500,1,1,1,Data/Image/Item/11.png,かおりで わざの PPが 10 もどる
+12,こはくの宝珠,BALL,CATCH,100,,200,1,0,1,Data/Image/Item/12.png,モンスターを つかまえる こはくいろの 宝珠
+13,るりの宝珠,BALL,CATCH,150,,600,1,0,1,Data/Image/Item/13.png,こはくより つかまえやすい るりいろの 宝珠
+14,こうぎょくの宝珠,BALL,CATCH,200,,1200,1,0,1,Data/Image/Item/14.png,とても つかまえやすい しんくの 宝珠
+15,ちからのおふだ,BATTLE,ATK_UP,1,,500,1,0,1,Data/Image/Item/15.png,たたかいの あいだ こうげきが あがる
+16,まもりのおふだ,BATTLE,DEF_UP,1,,500,1,0,1,Data/Image/Item/16.png,たたかいの あいだ ぼうぎょが あがる
+17,めざめのいし,EVOLUTION,EVOLVE,0,,2100,0,1,1,Data/Image/Item/17.png,ふしぎな ちからを ひめた いし
+18,しびれとりのは,MEDICINE,CURE_STATUS,0,PARALYSIS,200,1,1,1,Data/Image/Item/18.png,しびれを とる はっぱ
+19,うつつのみ,MEDICINE,CURE_STATUS,0,DREAM,200,1,1,1,Data/Image/Item/19.png,かじると ゆめから うつつに もどる きのみ
+20,しょうがゆ,MEDICINE,CURE_STATUS,0,COLD,200,1,1,1,Data/Image/Item/20.png,あったかい しょうがの のみもの。かぜを なおす
+21,ちからのリボン,HOLD,HOLD_ATK,10,,1500,0,0,0,Data/Image/Item/21.png,もたせると こうげきが すこし あがる
+22,まもりのブローチ,HOLD,HOLD_DEF,10,,1500,0,0,0,Data/Image/Item/22.png,もたせると ぼうぎょが すこし あがる
+23,まりょくのティアラ,HOLD,HOLD_SPATK,10,,1500,0,0,0,Data/Image/Item/23.png,もたせると とくこうが すこし あがる
+24,いのりのペンダント,HOLD,HOLD_SPDEF,10,,1500,0,0,0,Data/Image/Item/24.png,もたせると とくぼうが すこし あがる
+25,はやてのくつ,HOLD,HOLD_SPD,10,,1500,0,0,0,Data/Image/Item/25.png,もたせると すばやさが すこし あがる
+26,おやつのクッキー,HOLD,HOLD_HEAL,6,,2000,0,0,0,Data/Image/Item/26.png,もたせると ターンの おわりに すこし かいふく
+27,おまもりのはっぱ,HOLD,HOLD_CURE,0,,800,0,0,0,Data/Image/Item/27.png,じょうたいいじょうを 1かいだけ なおす
+28,まなびのしおり,HOLD,HOLD_EXP,50,,3000,0,0,0,Data/Image/Item/28.png,もらえる けいけんちが 1.5ばいに なる
+29,こくようの宝珠,BALL,CATCH,255,,0,1,0,1,Data/Image/Item/29.png,かならず つかまえられる という くろい 宝珠
+30,つきあかりの宝珠,BALL,CATCH,175,,900,1,0,1,Data/Image/Item/30.png,つきの ひかりを とじこめた 宝珠
+31,マカロン,MEDICINE,HEAL_HP,80,,1000,1,1,1,Data/Image/Item/31.png,まりあの だいこうぶつ。HPを 80 かいふく
+32,おんせんたまご,MEDICINE,HEAL_HP,120,,1200,1,1,1,Data/Image/Item/32.png,イヨカゼ めいぶつ。HPを 120 かいふく
+33,しんぴのこうすい,MEDICINE,RESTORE_PP,999,,0,1,1,1,Data/Image/Item/33.png,すべての わざの PPが ぜんぶ もどる
+34,きんのティーカップ,HOLD,HOLD_HEAL,10,,0,0,0,0,Data/Image/Item/34.png,おちゃの じかんを わすれない。まいターン かいふく
+35,りゅうのうろこ,HOLD,HOLD_ATK,20,,0,0,0,0,Data/Image/Item/35.png,もたせると こうげきが ぐんと あがる
+36,くろバラのコサージュ,HOLD,HOLD_SPATK,20,,0,0,0,0,Data/Image/Item/36.png,もたせると とくこうが ぐんと あがる
+37,しろがねのこて,HOLD,HOLD_DEF,20,,0,0,0,0,Data/Image/Item/37.png,もたせると ぼうぎょが ぐんと あがる
+38,せいれいのはごろも,HOLD,HOLD_SPDEF,20,,0,0,0,0,Data/Image/Item/38.png,もたせると とくぼうが ぐんと あがる
+39,かぜきりのはね,HOLD,HOLD_SPD,20,,0,0,0,0,Data/Image/Item/39.png,もたせると すばやさが ぐんと あがる
+40,ロザリオのおまもり,HOLD,HOLD_EXP,80,,0,0,0,0,Data/Image/Item/40.png,もらえる けいけんちが 1.8ばいに なる
+41,すずらんのかみかざり,HOLD,HOLD_CURE,0,POISON,600,0,0,0,Data/Image/Item/41.png,どくに なったら 1かいだけ なおす
+101,のしかかりのまきもの,SCROLL,TEACH_MOVE,66,,3000,0,1,0,Data/Image/Item/101.png,のしかかりを おぼえる（ノーマル・いりょく85）。なんどでも つかえる
+102,ぜんりょくビームのまきもの,SCROLL,TEACH_MOVE,74,,4000,0,1,0,Data/Image/Item/102.png,ぜんりょくビームを おぼえる（ノーマル・いりょく100）。なんどでも つかえる
+103,ひとやすみのまきもの,SCROLL,TEACH_MOVE,15,,2000,0,1,0,Data/Image/Item/103.png,ひとやすみを おぼえる（ノーマル・へんか）。なんどでも つかえる
+104,みをかためるのまきもの,SCROLL,TEACH_MOVE,13,,2000,0,1,0,Data/Image/Item/104.png,みをかためるを おぼえる（ノーマル・へんか）。なんどでも つかえる
+105,ひのとりのまきもの,SCROLL,TEACH_MOVE,208,,4000,0,1,0,Data/Image/Item/105.png,ひのとりを おぼえる（ほのお・いりょく90）。なんどでも つかえる
+106,フレイムバーストのまきもの,SCROLL,TEACH_MOVE,23,,4000,0,1,0,Data/Image/Item/106.png,フレイムバーストを おぼえる（ほのお・いりょく90）。なんどでも つかえる
+107,アクアテールのまきもの,SCROLL,TEACH_MOVE,49,,4000,0,1,0,Data/Image/Item/107.png,アクアテールを おぼえる（みず・いりょく90）。なんどでも つかえる
+108,だくりゅうのまきもの,SCROLL,TEACH_MOVE,53,,3000,0,1,0,Data/Image/Item/108.png,だくりゅうを おぼえる（みず・いりょく85）。なんどでも つかえる
+109,ダウンバーストのまきもの,SCROLL,TEACH_MOVE,244,,3000,0,1,0,Data/Image/Item/109.png,ダウンバーストを おぼえる（かぜ・いりょく85）。なんどでも つかえる
+110,たつまきのまきもの,SCROLL,TEACH_MOVE,60,,4000,0,1,0,Data/Image/Item/110.png,たつまきを おぼえる（かぜ・いりょく90）。なんどでも つかえる
+111,かぜのりのまきもの,SCROLL,TEACH_MOVE,19,,2000,0,1,0,Data/Image/Item/111.png,かぜのりを おぼえる（かぜ・へんか）。なんどでも つかえる
+112,まぼろしキックのまきもの,SCROLL,TEACH_MOVE,409,,3000,0,1,0,Data/Image/Item/112.png,まぼろしキックを おぼえる（まぼろし・いりょく85）。なんどでも つかえる
+113,げんそうのつばさのまきもの,SCROLL,TEACH_MOVE,35,,3000,0,1,0,Data/Image/Item/113.png,げんそうのつばさを おぼえる（まぼろし・いりょく85）。なんどでも つかえる
+114,いのりのまきもの,SCROLL,TEACH_MOVE,37,,2000,0,1,0,Data/Image/Item/114.png,いのりを おぼえる（まぼろし・へんか）。なんどでも つかえる
+115,りゅうのつめのまきもの,SCROLL,TEACH_MOVE,28,,3000,0,1,0,Data/Image/Item/115.png,りゅうのつめを おぼえる（りゅう・いりょく80）。なんどでも つかえる
+116,ドラゴンウェーブのまきもの,SCROLL,TEACH_MOVE,123,,3000,0,1,0,Data/Image/Item/116.png,ドラゴンウェーブを おぼえる（りゅう・いりょく85）。なんどでも つかえる
+117,もうどくのキバのまきもの,SCROLL,TEACH_MOVE,462,,3000,0,1,0,Data/Image/Item/117.png,もうどくのキバを おぼえる（どく・いりょく80）。なんどでも つかえる
+118,ヘドロのなみのまきもの,SCROLL,TEACH_MOVE,457,,4000,0,1,0,Data/Image/Item/118.png,ヘドロのなみを おぼえる（どく・いりょく90）。なんどでも つかえる
+119,ダイヤカッターのまきもの,SCROLL,TEACH_MOVE,81,,3000,0,1,0,Data/Image/Item/119.png,ダイヤカッターを おぼえる（ほうせき・いりょく80）。なんどでも つかえる
+120,プリズムレイのまきもの,SCROLL,TEACH_MOVE,254,,4000,0,1,0,Data/Image/Item/120.png,プリズムレイを おぼえる（ほうせき・いりょく90）。なんどでも つかえる
+121,ドリルアタックのまきもの,SCROLL,TEACH_MOVE,93,,4000,0,1,0,Data/Image/Item/121.png,ドリルアタックを おぼえる（きかい・いりょく90）。なんどでも つかえる
+122,レーザービームのまきもの,SCROLL,TEACH_MOVE,89,,3000,0,1,0,Data/Image/Item/122.png,レーザービームを おぼえる（きかい・いりょく80）。なんどでも つかえる
+123,おばけラッシュのまきもの,SCROLL,TEACH_MOVE,101,,3000,0,1,0,Data/Image/Item/123.png,おばけラッシュを おぼえる（れい・いりょく80）。なんどでも つかえる
+124,こんぱくだんのまきもの,SCROLL,TEACH_MOVE,298,,3000,0,1,0,Data/Image/Item/124.png,こんぱくだんを おぼえる（れい・いりょく80）。なんどでも つかえる
+125,ひかりのつるぎのまきもの,SCROLL,TEACH_MOVE,106,,3000,0,1,0,Data/Image/Item/125.png,ひかりのつるぎを おぼえる（ひかり・いりょく80）。なんどでも つかえる
+126,ホーリーボムのまきもの,SCROLL,TEACH_MOVE,110,,4000,0,1,0,Data/Image/Item/126.png,ホーリーボムを おぼえる（ひかり・いりょく90）。なんどでも つかえる
+127,やみのキバのまきもの,SCROLL,TEACH_MOVE,118,,3000,0,1,0,Data/Image/Item/127.png,やみのキバを おぼえる（やみ・いりょく80）。なんどでも つかえる
+128,やみのはどうのまきもの,SCROLL,TEACH_MOVE,336,,3000,0,1,0,Data/Image/Item/128.png,やみのはどうを おぼえる（やみ・いりょく80）。なんどでも つかえる
+129,ベースドロップのまきもの,SCROLL,TEACH_MOVE,377,,3000,0,1,0,Data/Image/Item/129.png,ベースドロップを おぼえる（おと・いりょく85）。なんどでも つかえる
+130,ばくおんぱのまきもの,SCROLL,TEACH_MOVE,132,,4000,0,1,0,Data/Image/Item/130.png,ばくおんぱを おぼえる（おと・いりょく100）。なんどでも つかえる
+131,むくいのこぶしのまきもの,SCROLL,TEACH_MOVE,434,,3000,0,1,0,Data/Image/Item/131.png,むくいのこぶしを おぼえる（ごう・いりょく85）。なんどでも つかえる
+132,ごうかのまきもの,SCROLL,TEACH_MOVE,146,,4000,0,1,0,Data/Image/Item/132.png,ごうかを おぼえる（ごう・いりょく90）。なんどでも つかえる
+133,つららおとしのまきもの,SCROLL,TEACH_MOVE,437,,3000,0,1,0,Data/Image/Item/133.png,つららおとしを おぼえる（こおり・いりょく85）。なんどでも つかえる
+134,フリーズレイのまきもの,SCROLL,TEACH_MOVE,155,,4000,0,1,0,Data/Image/Item/134.png,フリーズレイを おぼえる（こおり・いりょく90）。なんどでも つかえる
+135,じしんのまきもの,SCROLL,TEACH_MOVE,174,,4000,0,1,0,Data/Image/Item/135.png,じしんを おぼえる（つち・いりょく100）。なんどでも つかえる
+136,だいちのいかりのまきもの,SCROLL,TEACH_MOVE,173,,4000,0,1,0,Data/Image/Item/136.png,だいちのいかりを おぼえる（つち・いりょく90）。なんどでも つかえる
+137,せいけんづきのまきもの,SCROLL,TEACH_MOVE,181,,3000,0,1,0,Data/Image/Item/137.png,せいけんづきを おぼえる（かくとう・いりょく80）。なんどでも つかえる
+138,きこうだんのまきもの,SCROLL,TEACH_MOVE,188,,4000,0,1,0,Data/Image/Item/138.png,きこうだんを おぼえる（かくとう・いりょく90）。なんどでも つかえる

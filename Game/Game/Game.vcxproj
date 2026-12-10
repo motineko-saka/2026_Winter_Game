@@ -219,6 +219,7 @@
     <ClInclude Include="Scr\GameSystem\Object\ObjectBase.h" />
     <ClInclude Include="Scr\GameSystem\Object\Player\Player.h" />
     <ClInclude Include="Scr\GameSystem\Object\Player\PlayerParam.h" />
+    <ClInclude Include="Scr\GameSystem\Object\Player\PlayerProfile.h" />
     <ClInclude Include="Scr\GameSystem\Object\Shop\ShopData.h" />
     <ClInclude Include="Scr\GameSystem\Object\Stage\StageManager.h" />
     <ClInclude Include="Scr\GameSystem\Scene\BattleScene\BattleScene.h" />

@@ -12,6 +12,7 @@ enum class ItemCategory
 	EVOLUTION,  // 進化アイテム
 	KEY,        // 大事なもの
 	HOLD,       // モンスターに持たせる道具
+	SCROLL,     // まきもの（技を覚える。フィールドで使う）
 };
 
 // アイテムの効果（Item.csv の「効果」列に書く名前と対応）
@@ -30,6 +31,8 @@ enum class ItemCategory
 //     HOLD_HEAL    … ターンの終わりに最大HPの 効果値% 回復する
 //     HOLD_CURE    … 状態異常になったら1回だけ治す（治す状態異常は「状態異常」列。空欄ならすべて）。使うとなくなる
 //     HOLD_EXP     … もらえる経験値が 効果値% 増える（50なら1.5倍）
+//   ---- まきもの（分類 SCROLL。もちものから モンスターを 選んで 使う） ----
+//     TEACH_MOVE   … 効果値の 技ID の 技を 覚える（技の タイプが モンスターの タイプと 同じ／ノーマル技／レベルで覚える技 のとき）
 enum class ItemEffect
 {
 	NONE,
@@ -49,6 +52,7 @@ enum class ItemEffect
 	HOLD_HEAL,     // 持ち物：ターンの終わりに回復
 	HOLD_CURE,     // 持ち物：状態異常を1回治す
 	HOLD_EXP,      // 持ち物：経験値アップ
+	TEACH_MOVE,    // まきもの：技を覚える
 };
 
 // ---------- マスターデータ（変わらない定義） ----------

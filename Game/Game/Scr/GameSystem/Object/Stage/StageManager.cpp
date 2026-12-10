@@ -29,6 +29,21 @@ namespace
 	const int AUTO_TILE_CONCRETE_BASE = 250;	// コンクリートのふちの 47まいの 先頭の番号
 	const int AUTO_TILE_COUNT = 47;
 
+	// 家の 扉の チップ（BlockList.csv では 通れる。乗ると WarpList.csv の 行き先へ ワープする）
+	//   行き先が 書かれていない 扉は「かぎの かかった 扉」として 通れなくする（StageManager::BuildLockedDoors）
+	const int HOUSE_DOOR_CHIPS[] = { 125, 128, 141, 142, 155, 156, 187 };
+	bool IsHouseDoorChip(int chip)
+	{
+		for (int c : HOUSE_DOOR_CHIPS)
+		{
+			if (c == chip)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// ---------- 街の外壁 ----------
 	// 300～346 の どれを ぬっても、まわりの 壁に あわせた 形（町がわに 正面が 見える）に 置きかえる
 	const int WALL_BASE = 300;
@@ -461,6 +476,40 @@ void StageManager::ChangeStage(int stageId)
 	lastEncTileX_ = -1;
 	lastEncTileY_ = -1;
 
+	// 行き先の ない 扉（ハリボテの 家）を 通れなく する
+	BuildLockedDoors();
+}
+
+void StageManager::BuildLockedDoors(void)
+{
+	lockedDoorTiles_.clear();
+	for (int y = 0; y < currentMap.height; y++)
+	{
+		for (int x = 0; x < currentMap.width; x++)
+		{
+			const int index = y * currentMap.width + x;
+			const int groundNo = (index < static_cast<int>(currentMap.groundTiles.size())) ? currentMap.groundTiles[index] : -1;
+			const int objectNo = (index < static_cast<int>(currentMap.objectTiles.size())) ? currentMap.objectTiles[index] : -1;
+			if (!IsHouseDoorChip(groundNo) && !IsHouseDoorChip(objectNo))
+			{
+				continue;
+			}
+			// WarpList.csv に この マスからの 行き先が あれば、ふつうの 扉（乗ると 中へ）
+			bool hasWarp = false;
+			for (const auto& warp : warpList)
+			{
+				if (warp.stageId == currentStageId && warp.x == x && warp.y == y)
+				{
+					hasWarp = true;
+					break;
+				}
+			}
+			if (!hasWarp)
+			{
+				lockedDoorTiles_.insert(std::make_pair(x, y));
+			}
+		}
+	}
 }
 
 bool StageManager::CheckWarp(float playerX, float playerY, int& outNextStageId, float& outNewPx, float& outNewPy)
@@ -589,6 +638,9 @@ bool StageManager::IsBlocked(float worldX, float worldY) const
 
 	// トレーナーなどが立っているマスは通れない
 	if (extraBlockTiles_.count(std::make_pair(tileX, tileY)) > 0) return true;
+
+	// 行き先の ない 扉（中に 入れない 家）は 通れない
+	if (lockedDoorTiles_.count(std::make_pair(tileX, tileY)) > 0) return true;
 
 	int index = tileY * currentMap.width + tileX;
 	int groundNo = (index < currentMap.groundTiles.size()) ? currentMap.groundTiles[index] : -1;

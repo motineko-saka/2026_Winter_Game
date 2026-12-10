@@ -38,10 +38,10 @@ namespace
 	const std::set<std::string> MOVE_CATEGORIES = { "", "PHYSICAL", "SPECIAL", "STATUS" };
 	const std::set<std::string> ANIM_BLENDS = { "", "NORMAL", "ADD" };
 	const std::set<std::string> ANIM_POSITIONS = { "", "TARGET", "USER", "CENTER" };
-	const std::set<std::string> ITEM_CATEGORIES = { "MEDICINE", "BALL", "BATTLE", "EVOLUTION", "KEY", "HOLD" };
+	const std::set<std::string> ITEM_CATEGORIES = { "MEDICINE", "BALL", "BATTLE", "EVOLUTION", "KEY", "HOLD", "SCROLL" };
 	const std::set<std::string> ITEM_EFFECTS = {
 		"NONE", "HEAL_HP", "REVIVE", "CURE_STATUS", "RESTORE_PP", "CATCH", "ATK_UP", "DEF_UP", "EVOLVE",
-		"HOLD_ATK", "HOLD_DEF", "HOLD_SPATK", "HOLD_SPDEF", "HOLD_SPD", "HOLD_HEAL", "HOLD_CURE", "HOLD_EXP" };
+		"HOLD_ATK", "HOLD_DEF", "HOLD_SPATK", "HOLD_SPDEF", "HOLD_SPD", "HOLD_HEAL", "HOLD_CURE", "HOLD_EXP", "TEACH_MOVE" };
 	const std::set<std::string> AILMENTS = { "", "ALL", "POISON", "SLEEP", "BURN", "DREAM", "COLD", "PARALYSIS" };
 	const std::set<std::string> DIRECTIONS = { "UP", "DOWN", "LEFT", "RIGHT" };
 	const std::set<std::string> TRIGGERS = { "ACTION", "TOUCH", "AUTO" };
@@ -50,7 +50,8 @@ namespace
 	const std::set<std::string> SCRIPT_COMMANDS = {
 		"bg", "chara", "hide", "bgm", "bgmstop", "se", "wait", "clear", "jump", "end", "set", "on", "off",
 		"if", "else", "endif", "choice", "choicecard",
-		"give", "heal", "battle", "item", "trainer", "stepback", "nickname", "warp", "rematch" };
+		"give", "heal", "battle", "item", "trainer", "stepback", "nickname", "warp", "rematch",
+		"actor", "walk", "walkto", "approach", "leave", "face", "emote", "remove" };
 
 	// ---------------------------------------------------------------------
 	// 文字列の 補助

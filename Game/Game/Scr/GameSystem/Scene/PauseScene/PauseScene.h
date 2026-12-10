@@ -1,6 +1,7 @@
 #pragma once
 
 #include <deque>
+#include <map>
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -85,6 +86,7 @@ private:
 		TRAINER,		// トレーナー（ずかん・プレイじかん・ロザリオ）
 		OPTION,			// オプション
 		CONFIRM_TITLE,	// タイトルへ戻るか確認
+		HEAL_CONFIRM,	// まとめて かいふく：つかう どうぐを 見せて 確認
 		MESSAGE,		// メッセージ表示（Enterで元の画面へ）
 	};
 
@@ -110,6 +112,7 @@ private:
 	void UpdateTrainer(void);
 	void UpdateOption(void);
 	void UpdateConfirmTitle(void);
+	void UpdateHealConfirm(void);
 	void UpdateMessage(void);
 
 	void MoveCursor(int& cursor, int count);					// 上下キーでカーソルを動かす（ループする）
@@ -143,6 +146,14 @@ private:
 	void DrawMoveInfo(const MoveData& move, int x, int y, int width);	// つよさ画面：えらんだ わざの くわしい情報
 	std::vector<std::string> WrapText(const std::string& text, int maxWidth) const;	// 幅に収まるように 行を わける
 	void DrawConfirmTitle(void);
+	void DrawHealConfirm(void);
+
+	// まとめて かいふく：もっている 回復の どうぐを 自動で えらんで、手持ちを かいふくする
+	//   apply が false なら ためしに 計算するだけ（手持ちも バッグも かわらない）
+	//   used … つかう どうぐ（アイテムID → 個数）／ healed … かいふくする モンスターの 数／ fainted … ひんしの 数（なおせない）
+	//   needHeal … かいふくが ひつような モンスターが いるか（どうぐが たりなくても true）
+	void RunAutoHeal(bool apply, std::map<int, int>& used, int& healed, int& fainted, bool& needHeal);
+	std::map<int, int> healUsed_;		// 確認の まどに 出す「つかう どうぐ」
 	void DrawMessage(void);
 	void DrawHpBar(int x, int y, int w, int h, float ratio);
 

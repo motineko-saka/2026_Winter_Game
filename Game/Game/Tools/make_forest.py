@@ -34,8 +34,8 @@ BRANCHES = [[(20, 14), (15, 18), (13, 20)], [(27, 18), (29, 21), (31, 24)], [(5,
 
 # トレーナー：(x, y, ID, 向き, 視線)   どうぐ：(x, y, 道具ID, 個数, 名前)   かくれた どうぐ：きりかぶ (x, y, ...)
 TRAINERS = [(5, 12, 301, 'DOWN', 3), (19, 3, 302, 'LEFT', 4), (24, 13, 303, 'RIGHT', 3), (35, 13, 304, 'UP', 3)]
-ITEMS = [(2, 2, 12, 3, 'モンスターボール'), (11, 21, 1, 2, 'キズぐすり'), (42, 19, 5, 2, 'どくけし'), (34, 27, 13, 1, 'スーパーボール')]
-HIDDEN = [(15, 21, 2, 1, 'いいキズぐすり'), (21, 16, 18, 2, 'まひなおし')]
+ITEMS = [(2, 2, 12, 3, 'こはくの宝珠'), (11, 21, 1, 2, 'やくそう'), (42, 19, 5, 2, 'げどくそう'), (34, 27, 13, 1, 'るりの宝珠')]
+HIDDEN = [(15, 21, 2, 1, 'じょうやくそう'), (21, 16, 18, 2, 'しびれとりのは')]
 BOSS = (31, 24)
 GATE_NPCS = {
     GATE_W: [(7, 5, 'guard.png@3x4', 'forest_gate_w.txt')],
@@ -69,7 +69,7 @@ SCRIPTS = {
 #ばんにん
 この さきは %s。\\nむしとりしょうねんたちが あちこちで まちかまえて いるぞ。
 #ばんにん
-くさむらに はいるまえに キズぐすりを よういして おきなさい。
+くさむらに はいるまえに やくそうを よういして おきなさい。
 """ % NAME,
     'forest_gate_e.txt': """// 東の ゲートの おじいさん
 #おじいさん
@@ -110,7 +110,7 @@ SCRIPTS = {
 }
 
 def chest_script(item, count, name, hidden):
-    head = 'きりかぶの なかに なにか ある！' if hidden else 'どうぐぶくろが おちている！'
+    head = 'きりかぶの なかに なにか ある！' if hidden else 'ひかる たまが おちている！'
     return """// %s
 @item %d %d
 #ナレーション
@@ -315,7 +315,7 @@ def main():
     for n, (x, y, item, cnt, nm) in enumerate(ITEMS):
         path = STORY + 'forest_item_%d.txt' % (n + 1)
         with open(path, 'wb') as f: f.write(chest_script(item, cnt, nm, False).replace('\n', '\r\n').encode('cp932'))
-        add(FOREST, x, y, 'ACTION', '', path, 1, 'Data/Image/Event/pouch.png')
+        add(FOREST, x, y, 'ACTION', '', path, 1, 'Data/Image/Event/item_ball.png')
     for n, (x, y, item, cnt, nm) in enumerate(HIDDEN):
         path = STORY + 'forest_hidden_%d.txt' % (n + 1)
         with open(path, 'wb') as f: f.write(chest_script(item, cnt, nm, True).replace('\n', '\r\n').encode('cp932'))
@@ -329,6 +329,7 @@ def main():
     moves = {301: 'WANDER:2', 302: 'LOOK', 303: 'WANDER:2', 304: ''}   # うごきかた（7列め）
     replace_section('Data/CSVData/TrainerSpawn.csv', ['%d,%d,%d,%d,%s,%d,%s' % (FOREST, x, y, tid, d, s, moves.get(tid, '')) for x, y, tid, d, s in TRAINERS])
     replace_section('Data/CSVData/Trainer.csv', ['%d,%s,Data/Image/Character/Npc/%s.png@3x4,%d,%s,%s,%s,%s,%s' % t for t in TRAINER_DATA])
+    import trainer_parties; trainer_parties.apply(quiet=True)   # 手持ちは Tools/trainer_parties.py の 表に そろえる
     try:
         import make_npc_sprites as npc
         for key, style in NPC_STYLES.items():

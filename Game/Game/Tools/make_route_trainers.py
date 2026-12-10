@@ -276,6 +276,7 @@ def main():
             tid += 1
     replace_section('Data/CSVData/TrainerSpawn.csv', spawn)
     replace_section('Data/CSVData/Trainer.csv', data)
+    import trainer_parties; trainer_parties.apply(quiet=True)   # 手持ちは Tools/trainer_parties.py の 表に そろえる
     try:
         import make_npc_sprites as npc
         for k, style in NPC_STYLES.items():

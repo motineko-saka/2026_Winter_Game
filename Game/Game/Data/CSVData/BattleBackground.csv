@@ -100,3 +100,9 @@
 54,Data/Image/Battle/bg_palace_blade.png,ブレイドの宮殿,PALACE_BLADE
 55,Data/Image/Battle/bg_palace_waltz.png,ワルツの宮殿,PALACE_WALTZ
 56,Data/Image/Battle/bg_palace_setoka.png,セトカの宮殿,PALACE_SETOKA
+# ---- ストーリー・ムサホー団の アジト（Tools/make_story.py） ----
+81,Data/Image/Battle/bg_hideout.png,ムサホー団 トモノ支部,
+82,Data/Image/Battle/bg_hideout.png,ムサホー団 トモノ支部 B1F,
+83,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B1F,
+84,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B2F,
+85,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B3F,

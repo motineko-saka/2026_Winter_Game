@@ -17,6 +17,7 @@ namespace
 			{ "EVOLUTION", ItemCategory::EVOLUTION },
 			{ "KEY",       ItemCategory::KEY },
 			{ "HOLD",      ItemCategory::HOLD },
+			{ "SCROLL",    ItemCategory::SCROLL },
 		};
 		return table;
 	}
@@ -43,6 +44,7 @@ namespace
 			{ "HOLD_HEAL",   ItemEffect::HOLD_HEAL },
 			{ "HOLD_CURE",   ItemEffect::HOLD_CURE },
 			{ "HOLD_EXP",    ItemEffect::HOLD_EXP },
+			{ "TEACH_MOVE",  ItemEffect::TEACH_MOVE },
 		};
 		return table;
 	}

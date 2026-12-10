@@ -164,6 +164,10 @@ public:
 		for (const auto& t : tiles) { extraBlockTiles_.insert(t); }
 	}
 
+	// かぎの かかった 扉（扉の チップだが、WarpList.csv に 行き先が ない マス）か
+	//   中に 入れない 家（ハリボテの 家）の 扉。通れない マスに なり、調べると ひとこと 出る
+	bool IsLockedDoor(int tileX, int tileY) const { return lockedDoorTiles_.count(std::make_pair(tileX, tileY)) > 0; }
+
 	// ---------- パレスの しかけ ----------
 
 	// 床の しかけ（FloorGimmick.csv）
@@ -218,6 +222,10 @@ private:
 
 	// 追加の通行不可マス（マス座標）
 	std::set<std::pair<int, int>> extraBlockTiles_;
+
+	// かぎの かかった 扉の マス（ChangeStage で 作りなおす）
+	std::set<std::pair<int, int>> lockedDoorTiles_;
+	void BuildLockedDoors(void);
 
 	// 道のオートタイル：地面レイヤーのうち、道のチップを「まわりに合わせた形」に置きかえたもの（描画だけに使う）
 	// 通行判定・エンカウント・デバッグ表示は、これまでどおり CSV の番号（currentMap.groundTiles）を使う

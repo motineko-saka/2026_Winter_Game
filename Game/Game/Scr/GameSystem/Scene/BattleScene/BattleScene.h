@@ -85,7 +85,7 @@ public:
 	//   MonsterInstance にボールIDを持たせたら、GetBallId の中身をそちらに差し替える
 	//   ボールを投げて捕まえるときは、BallEffect.csv の id に「そのボールのアイテムID」を書いた行の演出になる
 	//   （無ければここで決めたボール、それも無ければ仮のボール）
-	void SetBall(int playerBallId, int enemyBallId = 1) { playerBallId_ = playerBallId; enemyBallId_ = enemyBallId; }
+	void SetBall(int playerBallId, int enemyBallId = 12) { playerBallId_ = playerBallId; enemyBallId_ = enemyBallId; }
 
 	// ボールを投げるプレイヤーのスプライトシート（任意。PushScene の前に呼ぶ）
 	//   投げるモーションを frames コマ並べた画像。未設定ならプレイヤーは描かない
@@ -371,7 +371,7 @@ private:
 	static const int CATCH_SHAKE_END_FRAMES = 16;		// 捕まえる：最後にゆれてから、結果が出るまでの間
 	static const int CATCH_SUCCESS_MIN_FRAMES = 60;		// 捕まえる：成功の光の長さ
 	static const int CATCH_FAIL_MIN_FRAMES = 40;		// 捕まえる：失敗してモンスターが出てくる長さ
-	static constexpr const char* BALL_EFFECT_CSV = "Data/Csv/BallEffect.csv";	// ボール演出の外部ファイル
+	static constexpr const char* BALL_EFFECT_CSV = "Data/CSVData/BallEffect.csv";	// ボール演出の外部ファイル
 
 	// レイアウトの設計基準サイズ（この値を基準に実画面へ拡縮する）
 	static const int BASE_W = 640;
@@ -452,6 +452,19 @@ private:
 
 	int cursor_ = 0;
 
+	// 技えらびの カーソルを モンスターごとに おぼえる（つぎの ターンは 前に えらんだ 技から）
+	std::unordered_map<const MonsterInstance*, int> lastMoveCursor_;
+
+	// 技を わすれさせる ときの 確認（「はい／いいえ」。連打で うっかり わすれない ように）
+	bool learnConfirm_ = false;			// 確認の まどを 出している
+	int learnConfirmCursor_ = 1;		// 0=はい 1=いいえ（いいえ から はじめる）
+	int learnGuardFrames_ = 0;			// 技えらびが 出てから しばらくは 決定キーを うけつけない
+	static const int LEARN_GUARD_FRAMES = 24;
+	void DrawLearnConfirm(void) const;
+
+	// 手持ちの 数（ボールの しるし）。たおれた モンスターは 灰色
+	void DrawPartyBalls(int side, int rightX, int y) const;
+
 	std::unordered_map<std::string, int> images_;	// パス→画像ハンドルのキャッシュ
 
 	std::mt19937 rng_;
@@ -461,8 +474,8 @@ private:
 	BallEffectMaster defaultBall_{};				// CSVに無いときの仮のボール
 	SendOutPlay sendOut_;
 	std::array<bool, 2> hidden_{};					// 出てくるまでモンスターと情報枠を隠す
-	int playerBallId_ = 1;
-	int enemyBallId_ = 1;
+	int playerBallId_ = 12;		// モンスターを だす ときの 宝珠（BallEffect.csv の id＝こはくの宝珠）
+	int enemyBallId_ = 12;
 	std::unordered_map<int, std::vector<int>> ballFrames_;	// ボールID→エフェクトの画像ハンドル
 	std::string playerSpritePath_;
 	int playerSpriteFrames_ = 0;
@@ -477,5 +490,36 @@ private:
 	std::unordered_map<int, std::vector<int>> catchFrames_;	// ボールID→捕まえたときの光の画像ハンドル
 
 	MoveAnimPlay moveAnim_;
+
+	// ---------- 能力変化・状態異常の 演出 ----------
+	// 「こうげきが あがった！」「どくを あびた！」などの メッセージと いっしょに 1回 流す エフェクト
+	//   （技の 追加効果・持ち物で かわった ときも 出る。おなじ エフェクトを 技で 流した 直後は 出さない）
+	struct FxPlay
+	{
+		bool active = false;
+		int side = 0;										// 出す 側（PLAYER / ENEMY）
+		const MoveAnimData* anim = nullptr;
+		const std::vector<int>* frames = nullptr;
+		int timer = 0;
+	};
+	FxPlay fx_;
+	int lastMoveAnimId_ = 0;								// さっきの 技で 流した エフェクトの ID
+	void StartFx(int side, int animId, bool allowSameAsMove = false);
+	void PushSayFx(const std::string& text, int side, int animId);	// メッセージと いっしょに エフェクトを 流す
+	void UpdateFx(void);
+	void DrawFx(void) const;
+	void GetFxCenter(int side, int& x, int& y) const;		// エフェクトを 出す モンスターの まんなか
+	static int StatFxId(RankStat stat, bool up);			// 能力が あがった／さがった ときの エフェクト（MoveAnim.csv の ID）
+	static int AilmentFxId(StatusAilment ailment);			// 状態異常に なった ときの エフェクト
+	static int AilmentAuraId(StatusAilment ailment);		// 状態異常の あいだ ついている エフェクト
+
+	// 状態異常の あいだ モンスターに ついている エフェクト（くりかえし）と、体の 色
+	std::array<const MoveAnimData*, 2> auraAnim_{};
+	std::array<const std::vector<int>*, 2> auraFrames_{};
+	std::array<int, 2> auraId_{};
+	int auraTimer_ = 0;
+	void UpdateAura(void);
+	void DrawAura(int side) const;
+	void AilmentTint(int side, int& r, int& g, int& b) const;	// 状態異常の 体の 色（255,255,255 なら そのまま）
 	std::unordered_map<int, std::vector<int>> animFrames_;	// アニメID→分割した画像ハンドル
 };

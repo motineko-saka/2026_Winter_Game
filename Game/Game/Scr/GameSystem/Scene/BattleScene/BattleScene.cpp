@@ -11,6 +11,7 @@
 #include "../SceneManager.h"
 #include "../PauseScene/PauseScene.h"
 #include "../NameInputScene/NameInputScene.h"
+#include "../../Object/Player/PlayerProfile.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../../AppSystem/Application/Application.h"
 #include "../../Object/Monster/MonsterParty.h"	
@@ -365,7 +366,7 @@ void BattleScene::Init(void)
 		Say(trainer_->name + "が しょうぶを しかけてきた！");
 		if (!trainer_->introMessage.empty())
 		{
-			PushSay(trainer_->name + "「" + trainer_->introMessage + "」");
+			PushSay(trainer_->name + "「" + PlayerProfile::Apply(trainer_->introMessage) + "」");
 		}
 		Push([this]()
 			{
@@ -408,6 +409,8 @@ void BattleScene::Update(void)
 	}
 
 	UpdateMoveAnim();
+	UpdateFx();
+	UpdateAura();
 	UpdateSendOut();
 	UpdateCatch();
 	UpdateHpBars();
@@ -432,8 +435,8 @@ void BattleScene::Update(void)
 			}
 			break;
 		}
-		// 技・ボールの演出中はEnterを受け付けない（演出が終わってから次へ進める）
-		if (!moveAnim_.active && !sendOut_.active && !catch_.active && IsConfirm(InputManager::GetInstance()))
+		// 技・ボール・能力変化の演出中はEnterを受け付けない（演出が終わってから次へ進める）
+		if (!moveAnim_.active && !fx_.active && !sendOut_.active && !catch_.active && IsConfirm(InputManager::GetInstance()))
 		{
 			RunNextStep();
 		}
@@ -530,11 +533,13 @@ void BattleScene::Draw(void)
 			int cx = 0, bottom = 0, size = 0;
 			GetMonsterLayout(side, cx, bottom, size);
 			DrawMonsterImage(side, cx, bottom, size);
+			DrawAura(side);		// 状態異常の あいだ ついている エフェクト
 		}
 	}
 	DrawCatch();	// 捕まえる演出
 	DrawSendOut();	// ボールの演出
 	DrawMoveAnim();	// 技エフェクト（ステータス枠より下に描く）
+	DrawFx();		// 能力変化・状態異常に なった ときの エフェクト
 	DrawTrainerPortrait();	// トレーナーの立ち絵（戦闘の最初と、勝ったあと）
 
 	// 敵（左上）とプレイヤー（右下）の情報
@@ -545,6 +550,13 @@ void BattleScene::Draw(void)
 	if (!hidden_[PLAYER])
 	{
 		DrawStatusBox(PLAYER, SX(370), SY(250));
+	}
+
+	// 手持ちの 数（自分は いつも、トレーナー戦は 相手も）
+	DrawPartyBalls(PLAYER, SX(610), SY(232));
+	if (trainer_ != nullptr && (!hidden_[ENEMY] || showTrainer_))
+	{
+		DrawPartyBalls(ENEMY, SX(270), SY(90));
 	}
 
 	switch (phase_)
@@ -782,6 +794,9 @@ void BattleScene::Finish(void)
 	if (!learnQueue_.empty())
 	{
 		phase_ = Phase::LEARN_SELECT;
+		learnConfirm_ = false;
+		learnConfirmCursor_ = 1;
+		learnGuardFrames_ = LEARN_GUARD_FRAMES;	// メッセージ送りの 連打で、すぐに 技を えらんで しまわない ように
 		return;
 	}
 
@@ -1255,8 +1270,8 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 
 	static const char* const failMsg[4] =
 	{
-		"ああっ！ ボールから でてしまった！",
-		"ううっ！ ボールから でてしまった！",
+		"ああっ！ 宝珠から でてしまった！",
+		"ううっ！ 宝珠から でてしまった！",
 		"ざんねん！ あと すこしだったのに！",
 		"おしい！ もうすこしで つかまえられたのに！",
 	};
@@ -1756,8 +1771,9 @@ void BattleScene::ChangeStatRank(int side, RankStat stat, int delta)
 		PushSay(Name(side) + "の " + statName + "は もう " + (delta > 0 ? "あがらない！" : "さがらない！"));
 		return;
 	}
-	PushSay(Name(side) + "の " + statName + "が "
-		+ (std::abs(delta) >= 2 ? "ぐーんと " : "") + (delta > 0 ? "あがった！" : "さがった！"));
+	PushSayFx(Name(side) + "の " + statName + "が "
+		+ (std::abs(delta) >= 2 ? "ぐーんと " : "") + (delta > 0 ? "あがった！" : "さがった！"),
+		side, StatFxId(stat, delta > 0));
 }
 
 bool BattleScene::InflictAilment(int side, StatusAilment ailment, bool showFail)
@@ -1784,14 +1800,15 @@ bool BattleScene::InflictAilment(int side, StatusAilment ailment, bool showFail)
 	}
 
 	c.mon->ailment = ailment;
+	const int fxId = AilmentFxId(ailment);	// メッセージと いっしょに 流す エフェクト
 	switch (ailment)
 	{
-	case StatusAilment::POISON:		PushSay(Name(side) + "は どくを あびた！"); break;
-	case StatusAilment::PARALYSIS:	PushSay(Name(side) + "は まひして わざが でにくくなった！"); break;
-	case StatusAilment::SLEEP:		c.sleepTurns = 0; PushSay(Name(side) + "は ねむってしまった！"); break;
-	case StatusAilment::BURN:		PushSay(Name(side) + "は やけどを おった！"); break;
-	case StatusAilment::DREAM:		c.dreamTurns = 0; PushSay(Name(side) + "は ゆめの なかへ さそわれた！"); break;
-	case StatusAilment::COLD:		PushSay(Name(side) + "は かぜを ひいてしまった！"); break;
+	case StatusAilment::POISON:		PushSayFx(Name(side) + "は どくを あびた！", side, fxId); break;
+	case StatusAilment::PARALYSIS:	PushSayFx(Name(side) + "は まひして わざが でにくくなった！", side, fxId); break;
+	case StatusAilment::SLEEP:		c.sleepTurns = 0; PushSayFx(Name(side) + "は ねむってしまった！", side, fxId); break;
+	case StatusAilment::BURN:		PushSayFx(Name(side) + "は やけどを おった！", side, fxId); break;
+	case StatusAilment::DREAM:		c.dreamTurns = 0; PushSayFx(Name(side) + "は ゆめの なかへ さそわれた！", side, fxId); break;
+	case StatusAilment::COLD:		PushSayFx(Name(side) + "は かぜを ひいてしまった！", side, fxId); break;
 	default: break;
 	}
 	TryHeldCure(side);		// 持ち物で すぐ治ることがある
@@ -1830,6 +1847,7 @@ void BattleScene::EndOfTurnDamage(int side)
 	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
 	const int dmg = std::min(std::max(1, maxHp / div), c.mon->currentHp);
 	c.mon->currentHp -= dmg;
+	StartFx(side, AilmentFxId(c.mon->ailment), true);	// どく・やけどの エフェクト
 	Say(Name(side) + text);
 	if (c.mon->currentHp <= 0)
 	{
@@ -2225,6 +2243,7 @@ const std::vector<int>* BattleScene::LoadAnimFrames(const MoveAnimData& anim)
 void BattleScene::StartMoveAnim(const MoveData& move, int atk)
 {
 	moveAnim_ = {};
+	lastMoveAnimId_ = 0;
 
 	// オプションで「技の エフェクト：みない」なら、演出を とばす（ダメージや効果は そのまま）
 	if (!GameConfig::GetInstance().IsMoveEffectOn())
@@ -2255,6 +2274,7 @@ void BattleScene::StartMoveAnim(const MoveData& move, int atk)
 	moveAnim_.active = true;
 	moveAnim_.stage = MoveAnimStage::LUNGE;
 	moveAnim_.anim = anim;
+	lastMoveAnimId_ = (anim != nullptr) ? anim->id : 0;	// おなじ エフェクトを 能力変化で もう一度 流さない
 	moveAnim_.frames = frames;
 	moveAnim_.attacker = atk;
 	moveAnim_.side = (anim != nullptr && anim->pos == AnimPos::USER) ? atk : 1 - atk;
@@ -2570,6 +2590,14 @@ void BattleScene::UpdateCommand(void)
 		{
 			phase_ = Phase::MOVE_SELECT;
 			cursor_ = 0;
+
+			// 前の ターンに えらんだ 技に カーソルを おく（その 技が もう ない ときは いちばん 上）
+			auto it = lastMoveCursor_.find(side_[PLAYER].mon);
+			if (it != lastMoveCursor_.end() && it->second >= 0 && it->second < 4
+				&& side_[PLAYER].mon->moves[it->second].moveId != MonsterParty::MOVE_NONE)
+			{
+				cursor_ = it->second;
+			}
 		}
 		else
 		{
@@ -2596,7 +2624,7 @@ void BattleScene::UpdateCommand(void)
 			// 投げられないときはターンを使わず、理由だけ出す
 			steps_.clear();
 			insertIdx_ = 0;
-			PushSay(reason.empty() ? "ボールを もっていない！" : reason);
+			PushSay(reason.empty() ? "宝珠を もっていない！" : reason);
 			StartMessages();
 			break;
 		}
@@ -2646,6 +2674,7 @@ void BattleScene::UpdateMoveSelect(void)
 		const MoveSlot& m = side_[PLAYER].mon->moves[cursor_];
 		if (m.moveId != MonsterParty::MOVE_NONE && m.currentPp > 0)
 		{
+			lastMoveCursor_[side_[PLAYER].mon] = cursor_;	// つぎの ターンは ここから
 			BeginTurn(ActionType::MOVE, cursor_);
 		}
 	}
@@ -2693,17 +2722,57 @@ void BattleScene::UpdatePartySelect(void)
 void BattleScene::UpdateLearnSelect(void)
 {
 	auto* input = InputManager::GetInstance();
-	MoveCursor(5);	// 0〜3：忘れる技、4：あきらめる
 
-	// 戻る／Escなら「あきらめる」にカーソルを移す（確定はしない）
-	if (IsCancel(input))
+	// 出たばかりの あいだは 決定キーを うけつけない（メッセージ送りの 連打で うっかり えらばない）
+	if (learnGuardFrames_ > 0)
 	{
-		cursor_ = 4;
+		learnGuardFrames_--;
 		return;
 	}
 
-	if (!IsConfirm(input))
+	// ---- 確認の まど（はい／いいえ） ----
+	if (learnConfirm_)
 	{
+		if (IsUp(input) || IsDown(input) || IsLeft(input) || IsRight(input))
+		{
+			learnConfirmCursor_ = 1 - learnConfirmCursor_;
+		}
+		if (IsCancel(input))
+		{
+			learnConfirm_ = false;		// えらびなおす
+			return;
+		}
+		if (!IsConfirm(input))
+		{
+			return;
+		}
+		if (learnConfirmCursor_ != 0)
+		{
+			learnConfirm_ = false;		// いいえ：えらびなおす
+			return;
+		}
+		learnConfirm_ = false;
+		// はい：下で 決める
+	}
+	else
+	{
+		MoveCursor(5);	// 0〜3：忘れる技、4：あきらめる
+
+		// 戻る／Escなら「あきらめる」にカーソルを移す（確定はしない）
+		if (IsCancel(input))
+		{
+			cursor_ = 4;
+			return;
+		}
+
+		if (!IsConfirm(input))
+		{
+			return;
+		}
+
+		// 本当に いいか きく（「いいえ」から はじめる）
+		learnConfirm_ = true;
+		learnConfirmCursor_ = 1;
 		return;
 	}
 
@@ -2941,7 +3010,15 @@ void BattleScene::DrawMonsterImage(int side, int cx, int bottomY, int size) cons
 	{
 		SetDrawBright(255, 70, 70);
 	}
+	else
+	{
+		// 状態異常の 体の 色（どく＝むらさき・やけど＝あか・かぜ＝あお など。ゆっくり 明るさが かわる）
+		int r = 255, g = 255, b = 255;
+		AilmentTint(side, r, g, b);
+		SetDrawBright(r, g, b);
+	}
 	DrawImageFit(side_[side].image, cx + ox, bottomY + oy, size);
+	SetDrawBright(255, 255, 255);
 	if (red)
 	{
 		// 赤を重ねて、暗い色のモンスターでも点滅が分かるようにする
@@ -3014,7 +3091,7 @@ void BattleScene::DrawMessageBox(const std::string& text) const
 	DrawFormatString(SX(24), SY(384), UiSkin::TEXT, "%s", text.c_str());
 
 	if ((phase_ == Phase::MESSAGE || phase_ == Phase::END)
-		&& !moveAnim_.active && !sendOut_.active && !catch_.active && !IsMessageTyping())
+		&& !moveAnim_.active && !fx_.active && !sendOut_.active && !catch_.active && !IsMessageTyping())
 	{
 		UiSkin::DrawNextMark(SX(600), SY(450));
 	}
@@ -3144,8 +3221,14 @@ void BattleScene::DrawLearnMenu(void) const
 	const MonsterInstance* p = learnMons_.front();
 	const MoveData* newMove = data_->GetMove(learnQueue_.front());
 
+	if (learnConfirm_)
+	{
+		DrawLearnConfirm();
+		return;
+	}
+
 	DrawMessageBox(p->nickname + "は " + (newMove != nullptr ? newMove->name : "？")
-		+ "を おぼえたい！ わすれる技を えらんでください。");
+		+ "を おぼえたい！\nわすれる技を えらんでください。");
 
 	UiSkin::DrawSubWindow(SX(380), SY(184), SX(620), SY(352));
 	UiSkin::DrawSelectRow(SX(420), SY(202 + cursor_ * 26), SX(608));
@@ -3156,6 +3239,96 @@ void BattleScene::DrawLearnMenu(void) const
 	}
 	DrawString(SX(430), SY(202 + 4 * 26), "あきらめる", black);
 	UiSkin::DrawCursor(SX(405), SY(202 + cursor_ * 26));
+}
+
+void BattleScene::DrawLearnConfirm(void) const
+{
+	const MonsterInstance* p = learnMons_.front();
+	const MoveData* newMove = data_->GetMove(learnQueue_.front());
+	const std::string newName = (newMove != nullptr) ? newMove->name : "？";
+
+	// まだ 何も かわっていない ことが わかる ように、えらんだ 技を 出して きく
+	if (cursor_ < 4)
+	{
+		const MoveData* oldMove = data_->GetMove(p->moves[cursor_].moveId);
+		const std::string oldName = (oldMove != nullptr) ? oldMove->name : "？";
+		DrawMessageBox(p->nickname + "は " + oldName + "を わすれて\n" + newName + "を おぼえる。 よろしいですか？");
+	}
+	else
+	{
+		DrawMessageBox(newName + "を おぼえるのを\nあきらめますか？");
+	}
+
+	UiSkin::DrawSubWindow(SX(470), SY(270), SX(620), SY(352));
+	const char* labels[2] = { "はい", "いいえ" };
+	for (int i = 0; i < 2; i++)
+	{
+		const int y = SY(284 + i * 30);
+		if (i == learnConfirmCursor_)
+		{
+			UiSkin::DrawSelectRow(SX(500), y, SX(608));
+			UiSkin::DrawCursor(SX(485), y);
+		}
+		DrawFormatString(SX(510), y, UiSkin::TEXT, "%s", labels[i]);
+	}
+}
+
+void BattleScene::DrawPartyBalls(int side, int rightX, int y) const
+{
+	// 6つぶん ならべる（右はしを そろえる）。元気＝金、じょうたいいじょう＝むらさき、ひんし＝灰色、いない＝わくだけ
+	const int MAX_SLOTS = 6;
+	const int r = std::max(4, SX(6));
+	const int gap = r * 2 + std::max(2, SX(4));
+
+	int count = 0;
+	std::array<int, MAX_SLOTS> state{};		// 0=いない 1=元気 2=じょうたいいじょう 3=ひんし
+	if (side == PLAYER)
+	{
+		count = std::min(MAX_SLOTS, party_->GetCount());
+		for (int i = 0; i < count; i++)
+		{
+			const MonsterInstance* m = party_->Get(i);
+			state[i] = (m == nullptr || m->currentHp <= 0) ? 3 : (m->ailment != StatusAilment::NONE ? 2 : 1);
+		}
+	}
+	else
+	{
+		count = std::min(MAX_SLOTS, static_cast<int>(enemyParty_.size()));
+		for (int i = 0; i < count; i++)
+		{
+			const MonsterInstance& m = enemyParty_[i];
+			state[i] = (m.currentHp <= 0) ? 3 : (m.ailment != StatusAilment::NONE ? 2 : 1);
+		}
+	}
+
+	for (int i = 0; i < MAX_SLOTS; i++)
+	{
+		const int cx = rightX - r - (MAX_SLOTS - 1 - i) * gap;
+		const int cy = y + r;
+		switch (state[i])
+		{
+		case 1:
+			DrawCircle(cx, cy, r, UiSkin::GOLD, TRUE);
+			DrawLine(cx - r, cy, cx + r, cy, UiSkin::EDGE);			// ボールの まんなかの 線
+			DrawCircle(cx, cy, std::max(1, r / 3), UiSkin::TEXT, TRUE);
+			DrawCircle(cx, cy, r, UiSkin::EDGE, FALSE);
+			break;
+		case 2:
+			DrawCircle(cx, cy, r, UiSkin::AILMENT, TRUE);
+			DrawLine(cx - r, cy, cx + r, cy, UiSkin::EDGE);
+			DrawCircle(cx, cy, r, UiSkin::EDGE, FALSE);
+			break;
+		case 3:
+			DrawCircle(cx, cy, r, UiSkin::TEXT_OFF, TRUE);
+			DrawLine(cx - r / 2, cy - r / 2, cx + r / 2, cy + r / 2, UiSkin::EDGE);	// ×
+			DrawLine(cx - r / 2, cy + r / 2, cx + r / 2, cy - r / 2, UiSkin::EDGE);
+			DrawCircle(cx, cy, r, UiSkin::EDGE, FALSE);
+			break;
+		default:
+			DrawCircle(cx, cy, r, UiSkin::TEXT_OFF, FALSE);
+			break;
+		}
+	}
 }
 
 void BattleScene::DrawBagMenu(void) const
@@ -3341,7 +3514,7 @@ void BattleScene::OnTrainerDefeated(void)
 	Say(trainer_->name + "との しょうぶに かった！");
 	if (!trainer_->defeatMessage.empty())
 	{
-		PushSay(trainer_->name + "「" + trainer_->defeatMessage + "」");
+		PushSay(trainer_->name + "「" + PlayerProfile::Apply(trainer_->defeatMessage) + "」");
 	}
 	if (trainer_->prize > 0)
 	{
@@ -3973,5 +4146,213 @@ void BattleScene::DrawCatch(void) const
 		DrawOpenEffect(cx, centerY, c.timer, std::min(1.0f, t / 0.5f), size, c.openFrames, ball);
 		break;
 	}
+	}
+}
+// =============================================================
+// 能力変化・状態異常の 演出
+// =============================================================
+
+int BattleScene::StatFxId(RankStat stat, bool up)
+{
+	// MoveAnim.csv：300〜304 あがる（こうげき・ぼうぎょ・すばやさ・とくこう・とくぼう）、310〜314 さがる
+	int index = 0;
+	switch (stat)
+	{
+	case RankStat::ATTACK:		index = 0; break;
+	case RankStat::DEFENSE:		index = 1; break;
+	case RankStat::SPEED:		index = 2; break;
+	case RankStat::SP_ATTACK:	index = 3; break;
+	case RankStat::SP_DEFENSE:	index = 4; break;
+	}
+	return (up ? 300 : 310) + index;
+}
+
+int BattleScene::AilmentFxId(StatusAilment ailment)
+{
+	// 状態異常に なった ときに 1回 流す エフェクト（MoveAnim.csv の ID）
+	switch (ailment)
+	{
+	case StatusAilment::POISON:		return 244;		// どくガス
+	case StatusAilment::SLEEP:		return 322;		// Zzz
+	case StatusAilment::BURN:		return 321;		// ほのお
+	case StatusAilment::DREAM:		return 212;		// ゆめの けむり
+	case StatusAilment::COLD:		return 323;		// ゆき
+	case StatusAilment::PARALYSIS:	return 320;		// ばちばち
+	default:						return 0;
+	}
+}
+
+int BattleScene::AilmentAuraId(StatusAilment ailment)
+{
+	// 状態異常の あいだ ずっと ついている エフェクト（MoveAnim.csv の 500〜505）
+	switch (ailment)
+	{
+	case StatusAilment::POISON:		return 500;
+	case StatusAilment::SLEEP:		return 501;
+	case StatusAilment::BURN:		return 502;
+	case StatusAilment::DREAM:		return 503;
+	case StatusAilment::COLD:		return 504;
+	case StatusAilment::PARALYSIS:	return 505;
+	default:						return 0;
+	}
+}
+
+void BattleScene::PushSayFx(const std::string& text, int side, int animId)
+{
+	Push([this, text, side, animId]()
+		{
+			StartFx(side, animId);
+			Say(text);
+		});
+}
+
+void BattleScene::StartFx(int side, int animId, bool allowSameAsMove)
+{
+	fx_ = {};
+	if (animId <= 0 || !GameConfig::GetInstance().IsMoveEffectOn())
+	{
+		return;		// オプションで「技の エフェクト：みない」なら 出さない
+	}
+	if (!allowSameAsMove && animId == lastMoveAnimId_)
+	{
+		return;		// さっきの 技で おなじ エフェクトを 流したばかり（みをかためる → ぼうぎょが あがった など）
+	}
+	const MoveAnimData* anim = data_->GetMoveAnim(animId);
+	const std::vector<int>* frames = (anim != nullptr) ? LoadAnimFrames(*anim) : nullptr;
+	if (frames == nullptr)
+	{
+		return;		// 画像が ない ときは 何も 出さない
+	}
+	fx_.active = true;
+	fx_.side = side;
+	fx_.anim = anim;
+	fx_.frames = frames;
+	fx_.timer = 0;
+}
+
+void BattleScene::UpdateFx(void)
+{
+	if (!fx_.active)
+	{
+		return;
+	}
+	fx_.timer++;
+	if (fx_.timer >= fx_.anim->frameCount * fx_.anim->frameTime * fx_.anim->loops)
+	{
+		fx_ = {};
+	}
+}
+
+void BattleScene::GetFxCenter(int side, int& x, int& y) const
+{
+	// DrawMoveAnim と おなじ 位置（モンスターの まんなか）。前に出る・揺れる ぶんも あわせる
+	if (side == ENEMY)
+	{
+		x = SX(480);
+		y = SY(120);
+	}
+	else
+	{
+		x = SX(170);
+		y = SY(250);
+	}
+	int ox = 0, oy = 0;
+	bool red = false;
+	GetMonsterAnimOffset(side, ox, oy, red);
+	x += ox;
+	y += oy;
+}
+
+void BattleScene::DrawFx(void) const
+{
+	if (!fx_.active || fx_.frames == nullptr || fx_.frames->empty())
+	{
+		return;
+	}
+	const MoveAnimData& a = *fx_.anim;
+	const int index = (fx_.timer / std::max(1, a.frameTime)) % static_cast<int>(fx_.frames->size());
+	int x = 0, y = 0;
+	GetFxCenter(fx_.side, x, y);
+	const double scale = a.scalePercent / 100.0 * screenH_ / BASE_H;
+	if (a.additive)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_ADD, 255);
+	}
+	DrawRotaGraph(x, y, scale, 0.0, (*fx_.frames)[index], TRUE);
+	if (a.additive)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+	}
+}
+
+void BattleScene::UpdateAura(void)
+{
+	auraTimer_++;
+	for (int side = 0; side < 2; side++)
+	{
+		const MonsterInstance* mon = side_[side].mon;
+		const int id = (mon != nullptr && mon->currentHp > 0) ? AilmentAuraId(mon->ailment) : 0;
+		if (id == auraId_[side])
+		{
+			continue;
+		}
+		auraId_[side] = id;
+		auraAnim_[side] = (id > 0) ? data_->GetMoveAnim(id) : nullptr;
+		auraFrames_[side] = (auraAnim_[side] != nullptr) ? LoadAnimFrames(*auraAnim_[side]) : nullptr;
+	}
+}
+
+void BattleScene::DrawAura(int side) const
+{
+	if (auraFrames_[side] == nullptr || auraFrames_[side]->empty() || auraAnim_[side] == nullptr)
+	{
+		return;
+	}
+	const MonsterInstance* mon = side_[side].mon;
+	if (mon == nullptr || mon->currentHp <= 0 || (side == ENEMY && catch_.active))
+	{
+		return;
+	}
+	const MoveAnimData& a = *auraAnim_[side];
+	const int index = (auraTimer_ / std::max(1, a.frameTime)) % static_cast<int>(auraFrames_[side]->size());
+	int x = 0, y = 0;
+	GetFxCenter(side, x, y);
+	const double scale = a.scalePercent / 100.0 * screenH_ / BASE_H;
+	DrawRotaGraph(x, y, scale, 0.0, (*auraFrames_[side])[index], TRUE);
+}
+
+void BattleScene::AilmentTint(int side, int& r, int& g, int& b) const
+{
+	r = g = b = 255;
+	const MonsterInstance* mon = side_[side].mon;
+	if (mon == nullptr || mon->currentHp <= 0)
+	{
+		return;
+	}
+	// 0〜1 を ゆっくり いったり きたり
+	const float wave = 0.5f + 0.5f * std::sin(auraTimer_ * 0.06f);
+	auto mixTo = [wave](int tr, int tg, int tb, float strength, int& outR, int& outG, int& outB)
+		{
+			const float k = strength * (0.55f + 0.45f * wave);
+			outR = static_cast<int>(255 + (tr - 255) * k);
+			outG = static_cast<int>(255 + (tg - 255) * k);
+			outB = static_cast<int>(255 + (tb - 255) * k);
+		};
+	switch (mon->ailment)
+	{
+	case StatusAilment::POISON:		mixTo(200, 130, 255, 0.6f, r, g, b); break;
+	case StatusAilment::BURN:		mixTo(255, 140, 110, 0.55f, r, g, b); break;
+	case StatusAilment::COLD:		mixTo(150, 200, 255, 0.6f, r, g, b); break;
+	case StatusAilment::SLEEP:		mixTo(190, 190, 225, 0.5f, r, g, b); break;
+	case StatusAilment::DREAM:		mixTo(255, 180, 235, 0.5f, r, g, b); break;
+	case StatusAilment::PARALYSIS:
+		// ときどき ぴかっと 黄色く なる
+		if ((auraTimer_ / 6) % 9 == 0)
+		{
+			r = 255; g = 255; b = 120;
+		}
+		break;
+	default:
+		break;
 	}
 }

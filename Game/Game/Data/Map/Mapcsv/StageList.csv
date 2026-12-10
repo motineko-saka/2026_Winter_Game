@@ -87,3 +87,9 @@
 69,Data/Map/Mapcsv/69_mayoi_mansion_2f.csv,Data/Map/Mapcsv/69_mayoi_mansion_2f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,154,まよいやしき 2F
 79,Data/Map/Mapcsv/79_victory_road_1f.csv,Data/Map/Mapcsv/79_victory_road_1f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,154,チャンピオンロード
 80,Data/Map/Mapcsv/80_victory_road_2f.csv,Data/Map/Mapcsv/80_victory_road_2f_obj.csv,Data/Image/Map/mapchip1.png,64,64,10,154,チャンピオンロード 2F
+# ---- ストーリー・ムサホー団の アジト（Tools/make_story.py） ----
+81,Data/Map/Mapcsv/81_musaho_branch_1f.csv,Data/Map/Mapcsv/81_musaho_branch_1f_obj.csv,Data/Image/Map/mapchip_musaho.png,64,64,10,156,ムサホー団 トモノ支部
+82,Data/Map/Mapcsv/82_musaho_branch_b1f.csv,Data/Map/Mapcsv/82_musaho_branch_b1f_obj.csv,Data/Image/Map/mapchip_musaho.png,64,64,10,156,ムサホー団 トモノ支部 B1F
+83,Data/Map/Mapcsv/83_musaho_hq_b1f.csv,Data/Map/Mapcsv/83_musaho_hq_b1f_obj.csv,Data/Image/Map/mapchip_musaho.png,64,64,10,156,ムサホー団 本部 B1F
+84,Data/Map/Mapcsv/84_musaho_hq_b2f.csv,Data/Map/Mapcsv/84_musaho_hq_b2f_obj.csv,Data/Image/Map/mapchip_musaho.png,64,64,10,156,ムサホー団 本部 B2F
+85,Data/Map/Mapcsv/85_musaho_hq_b3f.csv,Data/Map/Mapcsv/85_musaho_hq_b3f_obj.csv,Data/Image/Map/mapchip_musaho.png,64,64,10,156,ムサホー団 本部 B3F

@@ -178,6 +178,19 @@ int MapScene::PlaceOf(int stageId)
 	return (it != parent_.end()) ? it->second : -1;
 }
 
+bool MapScene::IsTown(int stageId)
+{
+	LoadData();
+	for (const Place& p : places_)
+	{
+		if (p.stageId == stageId)
+		{
+			return p.kind == Kind::TOWN;
+		}
+	}
+	return false;
+}
+
 // =============================================================
 // ÉVÅ[Éì
 // =============================================================

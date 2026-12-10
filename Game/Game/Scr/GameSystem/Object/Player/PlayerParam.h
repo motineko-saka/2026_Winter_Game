@@ -19,9 +19,10 @@ enum PlayerAnimation
 };
 
 // 1フレームに すすむ ピクセル数（前は 移動を 2回 足していたので、2.5 と 4.0 で この速さに なっていた）
-static constexpr float WALK_SPEED = 5.0f;
+//   レビュー「マップが 広いので 移動を はやく」を うけて 少し はやくした（前は 5.0 と 8.0）
+static constexpr float WALK_SPEED = 6.0f;
 static constexpr float DUCK_SPEED = 0.5f;
-static constexpr float RUN_SPEED = 8.0f;
+static constexpr float RUN_SPEED = 11.0f;
 
 static constexpr int WALK_ANIM_DELAY = 4;
 static constexpr int RUN_ANIM_DELAY = 1;

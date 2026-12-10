@@ -41,6 +41,9 @@ public:
 	// ステージ → マップの 上の 場所（建物の 中なら 親の 町）。わからなければ -1
 	static int PlaceOf(int stageId);
 
+	// そのステージが 町（FlyMap.csv の 種類が TOWN）か。到着の 演出に つかう
+	static bool IsTown(int stageId);
+
 private:
 
 	enum class Kind { TOWN, ROUTE, SEA, SPOT };

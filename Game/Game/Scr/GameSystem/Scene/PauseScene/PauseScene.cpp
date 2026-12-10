@@ -24,6 +24,7 @@
 #include "../NameInputScene/NameInputScene.h"
 #include "../../UI/StatRadar.h"
 #include "../../UI/UiSkin.h"
+#include "../../Object/Player/PlayerProfile.h"
 
 namespace
 {
@@ -32,6 +33,7 @@ namespace
 	{
 		MENU_PARTY,
 		MENU_BAG,
+		MENU_HEAL,		// まとめて かいふく（もっている くすりを 自動で つかう）
 		MENU_DEX,
 		MENU_BOX,
 		MENU_MAP,
@@ -44,7 +46,7 @@ namespace
 
 	const char* const MENU_LABELS[MENU_COUNT] =
 	{
-		"モンスター", "もちもの", "ずかん", "ボックス", "マップ", "トレーナー", "セーブ", "オプション", "タイトルへ もどる",
+		"モンスター", "もちもの", "まとめて かいふく", "ずかん", "ボックス", "マップ", "トレーナー", "セーブ", "オプション", "タイトルへ もどる",
 	};
 
 	// てもちを選んだあとの項目
@@ -80,8 +82,7 @@ namespace
 
 	const int BAG_VISIBLE = 8;		// もちもの一覧に一度に出す行数
 
-	// プレイヤーの なまえ（ストーリーの 主人公）
-	const char* const PLAYER_NAME = "まりあ";
+	// プレイヤーの なまえは PlayerProfile（はじめから／トレーナーカードで かえられる）
 
 	// オプションの項目
 	const int OPTION_COUNT = 4;
@@ -172,6 +173,7 @@ namespace
 		case ItemEffect::REVIVE:
 		case ItemEffect::CURE_STATUS:
 		case ItemEffect::RESTORE_PP:
+		case ItemEffect::TEACH_MOVE:	// まきもの：モンスターを えらんで わざを おぼえさせる
 			return true;
 		default:
 			return false;
@@ -259,6 +261,7 @@ void PauseScene::Update(void)
 	case Mode::TRAINER:			UpdateTrainer();		break;
 	case Mode::OPTION:			UpdateOption();			break;
 	case Mode::CONFIRM_TITLE:	UpdateConfirmTitle();	break;
+	case Mode::HEAL_CONFIRM:	UpdateHealConfirm();	break;
 	case Mode::MESSAGE:			UpdateMessage();		break;
 	}
 }
@@ -299,7 +302,8 @@ void PauseScene::Release(void)
 
 void PauseScene::UpdateMenu(void)
 {
-	if (IsCancel())
+	// ESC・BackSpace のほか、TAB でも とじる（TAB で ひらいて TAB で とじられる）
+	if (IsCancel() || WithSe(Trg(KEY_INPUT_TAB), SoundID::SE_CANCEL))
 	{
 		// メニューを閉じてゲームに戻る
 		SceneManager::GetInstance()->PopScene();
@@ -332,6 +336,39 @@ void PauseScene::UpdateMenu(void)
 		bagCursor_ = 0;
 		mode_ = Mode::BAG;
 		break;
+
+	case MENU_HEAL:
+	{
+		if (party_ == nullptr || party_->GetCount() == 0)
+		{
+			ShowMessage({ "てもちの モンスターが いません" }, Mode::MENU);
+			break;
+		}
+		std::map<int, int> used;
+		int healed = 0;
+		int fainted = 0;
+		bool needHeal = false;
+		RunAutoHeal(false, used, healed, fainted, needHeal);	// ためしに 計算するだけ
+		if (healed > 0)
+		{
+			healUsed_ = used;
+			confirmCursor_ = 0;		// はい から
+			mode_ = Mode::HEAL_CONFIRM;
+		}
+		else if (needHeal)
+		{
+			ShowMessage({ "かいふくの どうぐが たりません。", "ショップで やくそうを かっておこう！" }, Mode::MENU);
+		}
+		else if (fainted > 0)
+		{
+			ShowMessage({ "ひんしの モンスターは まとめて かいふく できません。", "いのちのめぶきを つかうか、せいどうで やすもう。" }, Mode::MENU);
+		}
+		else
+		{
+			ShowMessage({ "みんな げんき いっぱいです！" }, Mode::MENU);
+		}
+		break;
+	}
 
 	case MENU_BOX:
 		// ボックス画面を重ねて開く（閉じるとこのメニューに戻る）
@@ -724,9 +761,209 @@ void PauseScene::UpdateOption(void)
 
 void PauseScene::UpdateTrainer(void)
 {
-	if (IsCancel() || IsDecide())
+	if (IsCancel())
 	{
 		mode_ = Mode::MENU;
+		return;
+	}
+
+	// Enter：主人公の 名前を かえる
+	if (IsDecide())
+	{
+		auto scene = std::make_shared<NameInputScene>();
+		scene->Setup("あなたの なまえは？", PlayerProfile::GetName(),
+			[](bool decided, const std::string& name)
+			{
+				if (decided)
+				{
+					PlayerProfile::SetName(name);
+				}
+			});
+		SceneManager::GetInstance()->PushScene(scene);
+	}
+}
+
+void PauseScene::UpdateHealConfirm(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::MENU;
+		return;
+	}
+	if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN))
+	{
+		confirmCursor_ = 1 - confirmCursor_;
+	}
+	if (!IsDecide())
+	{
+		return;
+	}
+	if (confirmCursor_ != 0)
+	{
+		mode_ = Mode::MENU;
+		return;
+	}
+
+	// ほんとうに つかう
+	std::map<int, int> used;
+	int healed = 0;
+	int fainted = 0;
+	bool needHeal = false;
+	RunAutoHeal(true, used, healed, fainted, needHeal);
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_HEAL);
+
+	std::vector<std::string> lines;
+	lines.push_back(std::to_string(healed) + "ひきを かいふくした！");
+	if (fainted > 0)
+	{
+		lines.push_back("（ひんしの " + std::to_string(fainted) + "ひきは そのまま です）");
+	}
+	ShowMessage(lines, Mode::MENU);
+}
+
+void PauseScene::RunAutoHeal(bool apply, std::map<int, int>& used, int& healed, int& fainted, bool& needHeal)
+{
+	used.clear();
+	healed = 0;
+	fainted = 0;
+	needHeal = false;
+	if (party_ == nullptr || data_ == nullptr || items_ == nullptr || inventory_ == nullptr)
+	{
+		return;
+	}
+
+	// フィールドで つかえる 回復の どうぐ
+	std::vector<const ItemMasterData*> hpItems;		// HPを かいふく（効果値の 小さい 順）
+	std::vector<const ItemMasterData*> cureItems;	// じょうたいいじょうを なおす（その 状態 専用 → ばんのうやくそう の 順）
+	for (const auto& kv : inventory_->GetAll())
+	{
+		const ItemMasterData* item = items_->GetItem(kv.first);
+		if (item == nullptr || kv.second <= 0 || !item->usableInField)
+		{
+			continue;
+		}
+		if (item->effect == ItemEffect::HEAL_HP)
+		{
+			hpItems.push_back(item);
+		}
+		else if (item->effect == ItemEffect::CURE_STATUS)
+		{
+			cureItems.push_back(item);
+		}
+	}
+	std::sort(hpItems.begin(), hpItems.end(),
+		[](const ItemMasterData* a, const ItemMasterData* b) { return a->effectValue < b->effectValue; });
+	std::sort(cureItems.begin(), cureItems.end(),
+		[](const ItemMasterData* a, const ItemMasterData* b)
+		{
+			const bool aAll = (a->cureTarget == StatusAilment::NONE);
+			const bool bAll = (b->cureTarget == StatusAilment::NONE);
+			if (aAll != bAll)
+			{
+				return !aAll;		// 専用の くすりを 先に つかう
+			}
+			return a->price < b->price;
+		});
+
+	// のこり（もっている 数 － つかう 予定の 数）
+	auto left = [this, &used](int id)
+		{
+			auto it = used.find(id);
+			return inventory_->GetCount(id) - ((it != used.end()) ? it->second : 0);
+		};
+
+	for (int i = 0; i < party_->GetCount(); i++)
+	{
+		MonsterInstance* real = party_->Get(i);
+		if (real == nullptr)
+		{
+			continue;
+		}
+		MonsterInstance work = *real;					// ためすときは コピーで
+		MonsterInstance& mon = apply ? *real : work;
+		if (mon.currentHp <= 0)
+		{
+			fainted++;
+			continue;
+		}
+
+		const int maxHp = MonsterParty::GetMaxHp(*data_, mon);
+		if (mon.currentHp < maxHp || mon.ailment != StatusAilment::NONE)
+		{
+			needHeal = true;
+		}
+		bool changed = false;
+
+		// じょうたいいじょう
+		if (mon.ailment != StatusAilment::NONE)
+		{
+			for (const ItemMasterData* cure : cureItems)
+			{
+				if (left(cure->id) <= 0)
+				{
+					continue;
+				}
+				if (cure->cureTarget != StatusAilment::NONE && cure->cureTarget != mon.ailment)
+				{
+					continue;
+				}
+				std::string msg;
+				if (ItemUse::ApplyToMonster(*data_, *cure, mon, msg))
+				{
+					used[cure->id]++;
+					changed = true;
+				}
+				break;
+			}
+		}
+
+		// HP：たりない ぶんを うめられる いちばん 小さい くすり。なければ いちばん 大きい くすり
+		for (int guard = 0; guard < 99 && mon.currentHp < maxHp; guard++)
+		{
+			const int missing = maxHp - mon.currentHp;
+			const ItemMasterData* pick = nullptr;
+			for (const ItemMasterData* item : hpItems)
+			{
+				if (left(item->id) <= 0)
+				{
+					continue;
+				}
+				pick = item;
+				if (item->effectValue >= missing)
+				{
+					break;
+				}
+			}
+			if (pick == nullptr)
+			{
+				break;		// もう くすりが ない
+			}
+			std::string msg;
+			if (!ItemUse::ApplyToMonster(*data_, *pick, mon, msg))
+			{
+				break;
+			}
+			used[pick->id]++;
+			changed = true;
+		}
+
+		if (changed)
+		{
+			healed++;
+		}
+	}
+
+	// ほんとうに つかったら バッグから へらす
+	if (apply)
+	{
+		for (const auto& kv : used)
+		{
+			const ItemMasterData* item = items_->GetItem(kv.first);
+			if (item != nullptr && item->consumable && kv.second > 0)
+			{
+				inventory_->Remove(kv.first, kv.second);
+			}
+		}
 	}
 }
 
@@ -1523,6 +1760,37 @@ void PauseScene::UseItemOnTarget(void)
 	MonsterInstance* target = party_->Get(targetCursor_);
 	std::string result;
 
+	// まきもの：わざを おぼえさせる（わざが いっぱいなら 忘れる わざを えらぶ 画面へ。まきものは へらない）
+	if (item != nullptr && target != nullptr && item->effect == ItemEffect::TEACH_MOVE)
+	{
+		std::string reason;
+		if (inventory_ == nullptr || !inventory_->Has(usingItemId_) || !ItemUse::CanLearnFromScroll(*data_, *item, *target, reason))
+		{
+			ShowMessage({ item->name + "を ひらいた！", reason }, Mode::BAG);
+			return;
+		}
+		const int moveId = item->effectValue;
+		if (item->consumable)
+		{
+			inventory_->Remove(usingItemId_);
+			RefreshBagList();
+			const int last = std::max(0, static_cast<int>(bagList_.size()) - 1);
+			bagCursor_ = std::min(bagCursor_, last);
+		}
+		if (MonsterGrowth::LearnMove(*data_, *target, moveId))
+		{
+			ShowMessage({ item->name + "を ひらいた！", target->nickname + "は " + MoveName(data_, moveId) + "を おぼえた！" }, Mode::BAG);
+		}
+		else
+		{
+			partyCursor_ = targetCursor_;		// LEARN_REPLACE は partyCursor_ の モンスターを つかう
+			learnQueue_.clear();
+			learnQueue_.push_back(moveId);
+			StartLearnReplace(Mode::BAG);
+		}
+		return;
+	}
+
 	if (item != nullptr && target != nullptr && inventory_ != nullptr
 		&& inventory_->Has(usingItemId_)
 		&& ItemUse::ApplyToMonster(*data_, *item, *target, result))
@@ -1605,6 +1873,10 @@ void PauseScene::DrawScreen(Mode mode)
 		DrawMenu();
 		DrawConfirmTitle();
 		break;
+	case Mode::HEAL_CONFIRM:
+		DrawMenu();
+		DrawHealConfirm();
+		break;
 	default:
 		break;
 	}
@@ -1645,7 +1917,7 @@ void PauseScene::DrawPlayerCard(void)
 	const int x1 = SX(20);
 	const int y1 = SY(20);
 	DrawWindow(x1, y1, SX(400), SY(66));
-	DrawFormatString(x1 + SX(16), y1 + SY(14), UiSkin::TEXT, "%s", PLAYER_NAME);
+	DrawFormatString(x1 + SX(16), y1 + SY(14), UiSkin::TEXT, "%s", PlayerProfile::GetName().c_str());
 	DrawFormatString(x1 + SX(200), y1 + SY(14), UiSkin::TEXT, "おかね： %d円", money_);
 }
 
@@ -1677,7 +1949,7 @@ void PauseScene::DrawTrainer(void)
 	const int tx = x1 + SX(200);
 	int y = y1 + SY(62);
 	const int lh = SY(34);
-	DrawFormatString(tx, y, UiSkin::TEXT, "なまえ　　　　%s", PLAYER_NAME);
+	DrawFormatString(tx, y, UiSkin::TEXT, "なまえ　　　　%s", PlayerProfile::GetName().c_str());
 	y += lh;
 	if (money_ >= 0)
 	{
@@ -1701,7 +1973,7 @@ void PauseScene::DrawTrainer(void)
 	DrawFormatString(x1 + SX(24), ry, UiSkin::TEXT, "ロザリオ　%d / %d", rosario_, rosarioMax_);
 	DrawRosarios(x1 + SX(44), ry + SY(52), SX(42));
 
-	DrawFormatString(x1 + SX(24), y2 - SY(26), UiSkin::TEXT_SUB, "Enter／ESC：もどる");
+	DrawFormatString(x1 + SX(24), y2 - SY(26), UiSkin::TEXT_SUB, "Enter：なまえを かえる　　ESC：もどる");
 }
 
 void PauseScene::DrawHpBar(int x, int y, int w, int h, float ratio)
@@ -2049,7 +2321,11 @@ void PauseScene::DrawBag(void)
 			UiSkin::DrawSelectRow(SX(54), y, SX(560));
 			UiSkin::DrawCursor(SX(40), y);
 		}
-		DrawFormatString(SX(64), y, color, "%s", item->name.c_str());
+		if (!item->iconPath.empty())
+		{
+			DrawImageFit(GetImage(item->iconPath), SX(58), y - SY(4), SY(26));	// アイコン（Data/Image/Item/）
+		}
+		DrawFormatString(SX(90), y, color, "%s", item->name.c_str());
 		DrawFormatString(SX(420), y, color, "x%2d", inventory_->GetCount(id));
 	}
 
@@ -2140,6 +2416,45 @@ void PauseScene::DrawConfirmTitle(void)
 			UiSkin::DrawCursor(x - SX(22), SY(280));
 		}
 		DrawFormatString(x, SY(280), UiSkin::TEXT, "%s", labels[i]);
+	}
+}
+
+void PauseScene::DrawHealConfirm(void)
+{
+	// つかう どうぐの 数だけ まどを のばす（多いときは 6行まで）
+	const int MAX_ROWS = 6;
+	const int rows = std::min(MAX_ROWS, static_cast<int>(healUsed_.size()));
+	const int y1 = SY(130);
+	const int y2 = SY(130 + 112 + rows * 26 + 50);
+	DrawWindow(SX(100), y1, SX(540), y2);
+	DrawFormatString(SX(124), y1 + SY(16), UiSkin::TEXT, "もっている くすりで まとめて かいふくします。");
+	DrawFormatString(SX(124), y1 + SY(42), UiSkin::TEXT_SUB, "つかう どうぐ：");
+
+	int y = y1 + SY(70);
+	int shown = 0;
+	for (const auto& kv : healUsed_)
+	{
+		if (shown >= MAX_ROWS)
+		{
+			break;
+		}
+		const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(kv.first) : nullptr;
+		DrawFormatString(SX(150), y, UiSkin::TEXT, "%s", (item != nullptr) ? item->name.c_str() : "？");
+		DrawFormatString(SX(400), y, UiSkin::TEXT, "× %d", kv.second);
+		y += SY(26);
+		shown++;
+	}
+
+	DrawFormatString(SX(124), y + SY(8), UiSkin::TEXT, "よろしいですか？");
+	const char* labels[2] = { "はい", "いいえ" };
+	for (int i = 0; i < 2; i++)
+	{
+		const int x = SX(300 + i * 120);
+		if (i == confirmCursor_)
+		{
+			UiSkin::DrawCursor(x - SX(22), y + SY(8));
+		}
+		DrawFormatString(x, y + SY(8), UiSkin::TEXT, "%s", labels[i]);
 	}
 }
 

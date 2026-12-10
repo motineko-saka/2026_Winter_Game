@@ -2,6 +2,8 @@
 #include "../../../AppSystem/Audio/AudioManager.h"
 
 #include <algorithm>
+#include <queue>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -23,6 +25,8 @@
 #include "../../../Common/DebugView.h"
 #include "../../Object/Stage/StageManager.h"
 #include "../../UI/UiSkin.h"
+#include "../NameInputScene/NameInputScene.h"
+#include "../../Object/Player/PlayerProfile.h"
 
 namespace
 {
@@ -61,6 +65,9 @@ namespace
 	// ※GrandPalace.csv の統率者（グランドマスター）がいればそちらが優先。これは CSV が無いときの予備
 	const int CLEAR_TRAINER_ID = 105;
 
+	// 統率者（グランドマスター）に はじめて 勝ったとき、クリア画面の まえに 再生する エンディングの 台本（Tools/story_scripts.py）
+	const char* const ENDING_SCRIPT = "Data/Story/ending.txt";
+
 	// ---------- はじめからのときの持ち物 ----------
 	// true にすると、テスト用に Item.csv の ID 1〜20 を5個ずつ持たせる（デバッグ用）
 	const bool DEBUG_GIVE_ALL_ITEMS = false;
@@ -78,8 +85,8 @@ namespace
 	// はじめの持ち物：{ アイテムID, 個数 }
 	const int START_ITEMS[][2] =
 	{
-		{ 1, 3 },	// キズぐすり
-		{ 12, 5 },	// モンスターボール
+		{ 1, 3 },	// やくそう
+		{ 12, 10 },	// こはくの宝珠（レビュー「ボールが すくない」で 5 → 10）
 	};
 
 	// 画像をタイルの中央に、高さ TRAINER_DRAW_HEIGHT にそろえて描く（mirror = 左右反転）
@@ -433,6 +440,14 @@ void GameScene::Init(void)
 	healPosX_ = 0.0f;
 	healPosY_ = 0.0f;
 
+	PlayerProfile::SetName("");		// 名前は もとに もどす（つづきから なら セーブデータで 上書き）
+	askPlayerName_ = false;
+
+	warpPhase_ = WarpPhase::NONE;
+	warpTimer_ = 0;
+	arrivalTimer_ = 0;
+	arrivalName_.clear();
+
 	// はじめの持ち物と所持金（DEBUG_GIVE_ALL_ITEMS が true なら、テスト用に全部5個ずつ）
 	if (DEBUG_GIVE_ALL_ITEMS)
 	{
@@ -507,10 +522,38 @@ void GameScene::LoadEnd(void)
 		LoadGame(loadSlot_);
 		loadSlot_ = -1;
 	}
+	else
+	{
+		askPlayerName_ = true;		// 「はじめから」：さいしょに 名前を きめる
+	}
 }
 
 void GameScene::Update(void)
 {
+	// 台本で 出した 人は、台本が おわったら きえる
+	if (!storyActors_.empty() || playerEmoteTimer_ > 0)
+	{
+		storyActors_.clear();
+		playerEmoteTimer_ = 0;
+	}
+
+	// 「はじめから」：さいしょに 主人公の 名前を きめる（何も 入れずに けってい／やめる なら もとの 名前）
+	if (askPlayerName_)
+	{
+		askPlayerName_ = false;
+		auto scene = std::make_shared<NameInputScene>();
+		scene->Setup("あなたの なまえは？", PlayerProfile::DefaultName(),
+			[](bool decided, const std::string& name)
+			{
+				if (decided)
+				{
+					PlayerProfile::SetName(name);
+				}
+			});
+		SceneManager::GetInstance()->PushScene(scene);
+		return;
+	}
+
 	// プレイ時間
 	playFrames_++;
 
@@ -574,8 +617,22 @@ void GameScene::Update(void)
 		return;
 	}
 
-	// ポーズ画面を積む
-	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE))
+	// 扉・階段の ワープ中（暗転・明転）は操作を受け付けない
+	if (warpPhase_ != WarpPhase::NONE)
+	{
+		UpdateWarp();
+		return;
+	}
+
+	// 到着の 演出（はじめて おとずれた 町）は 時間で 消える（そのあいだも 歩ける）
+	if (arrivalTimer_ > 0)
+	{
+		arrivalTimer_--;
+	}
+
+	// ポーズ画面を積む（ESC か TAB）
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE)
+		|| InputManager::GetInstance()->IsTrgDown(KEY_INPUT_TAB))
 	{
 		// メニュー画面を積む（手持ち・バッグ・セーブ処理を渡す）
 		auto pause = std::make_shared<PauseScene>();
@@ -617,6 +674,22 @@ void GameScene::Update(void)
 
 	player_->Update();
 
+	// 扉・階段に 乗ったら、すぐには とばずに 画面を 暗くしてから 行き先へ（UpdateWarp）
+	{
+		int warpStage = -1;
+		float warpX = 0.0f;
+		float warpY = 0.0f;
+		if (player_->TakePendingWarp(warpStage, warpX, warpY))
+		{
+			warpStageId_ = warpStage;
+			warpPosX_ = warpX;
+			warpPosY_ = warpY;
+			warpPhase_ = WarpPhase::FADE_OUT;
+			warpTimer_ = 0;
+			return;
+		}
+	}
+
 	// うごく トレーナー（あたりを 見まわす・いったり きたり・うろうろ）
 	UpdateTrainerMoves();
 
@@ -624,25 +697,40 @@ void GameScene::Update(void)
 	StageManager::GetInstance()->NotifyStep(static_cast<float>(player_->GetWorldPosX()), static_cast<float>(player_->GetWorldPosY() + 12));
 
 	// ステージが切り替わったら、トレーナーが立っているマスを通行不可にし直す
-	if (StageManager::GetInstance()->GetCurrentStageId() != lastStageId_)
+	const bool stageChanged = (StageManager::GetInstance()->GetCurrentStageId() != lastStageId_);
+	if (stageChanged)
 	{
 		lastStageId_ = StageManager::GetInstance()->GetCurrentStageId();
 		RebuildTrainerBlocks();
 
 		// 行ったことの ある 場所を おぼえる（マップ画面で 明るく なり、そらをとぶで 行ける。建物の 中は その 町）
 		const int place = MapScene::PlaceOf(lastStageId_);
+		bool firstVisit = false;
 		if (place >= 0)
 		{
+			firstVisit = !flags_.IsOn("visited_" + std::to_string(place));
 			flags_.On("visited_" + std::to_string(place));
+		}
+
+		// はじめて おとずれた 町なら「ようやく ついた！」の 演出（大きな 地名）
+		if (firstVisit && place == lastStageId_ && MapScene::IsTown(lastStageId_))
+		{
+			const std::string townName = StageManager::GetInstance()->GetStageName(lastStageId_);
+			if (!townName.empty())
+			{
+				arrivalName_ = townName;
+				arrivalTimer_ = ARRIVAL_FRAMES;
+				AudioManager::GetInstance()->PlaySE(SoundID::SE_ITEM);
+			}
 		}
 
 		// 地名を出す（StageList.csv の9列目）。同じ名前のマップどうしの移動では出さない
 		// 地名が空のマップ（家の中など）では何も出さず、前の地名を覚えたままにする
 		// （家から外に出たときに、町の名前がもう一度出ないように）
 		const std::string name = StageManager::GetInstance()->GetStageName(lastStageId_);
-		if (!name.empty() && name != stageName_)
+		if (!name.empty() && name != stageName_ && arrivalTimer_ <= 0)
 		{
-			stageNameTimer_ = STAGE_NAME_FRAMES;
+			stageNameTimer_ = STAGE_NAME_FRAMES;	// 到着の 演出を 出すときは 小さい 地名は 出さない
 		}
 		if (!name.empty())
 		{
@@ -669,6 +757,12 @@ void GameScene::Update(void)
 
 	// マップ上のイベント（手持ちがいなくても動く）
 	if (CheckEvents())
+	{
+		return;
+	}
+
+	// かぎの かかった 扉（中に 入れない 家）を 調べた
+	if (CheckLockedDoor())
 	{
 		return;
 	}
@@ -709,7 +803,9 @@ void GameScene::Draw(void)
 	StageManager::GetInstance()->Draw();
 	DrawTrainers();
 	DrawEvents();
+	DrawStoryActors(true);		// プレイヤーより うえ（おく）に いる 人
 	player_->Draw();
+	DrawStoryActors(false);		// プレイヤーより した（てまえ）に いる 人・ふきだし
 
 	// 鳥居の 上の 横木など、くぐる ものは キャラより 上に 描く（TileAnim.csv の OVER）
 	StageManager::GetInstance()->DrawOver();
@@ -737,6 +833,12 @@ void GameScene::Draw(void)
 
 	// 地名
 	DrawStageName();
+
+	// はじめて おとずれた 町の 到着演出
+	DrawArrival();
+
+	// 扉・階段の 暗転
+	DrawWarpFade();
 
 	// 全滅演出（暗転とメッセージ）
 	DrawDefeat();
@@ -827,12 +929,19 @@ void GameScene::StartStory(const std::string& scriptPath, const std::string& scr
 		{
 			return OnStoryCommand(name, args);
 		});
+	// 台本の @actor・@walk など：人を 毎フレーム うごかし、うごいている あいだは 台本を とめる
+	novel->SetFieldTick([this]() { UpdateStoryActors(); }, [this]() { return IsStoryActorBusy(); });
 	SceneManager::GetInstance()->PushScene(novel);
 }
 
 // 台本から呼ばれる、フィールド側のコマンド
 bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::string>& args)
 {
+	if (StoryActorCommand(name, args))
+	{
+		return true;
+	}
+
 	// @rematch トレーナーID：台本が終わったら、そのトレーナーと もう一度 勝負する（再戦の確認で「はい」）
 	if (name == "rematch")
 	{
@@ -901,6 +1010,564 @@ bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::s
 		return true;
 	}
 	return false;
+}
+
+
+// ---------------------------------------------------------------------------
+// ストーリーの 人（台本から マップに 人を 出して うごかす）
+//
+//   @actor 名前 絵 X Y [むき]   人を 出す。絵は Npc の ファイル名（musaho_m など）か Trainer.csv と おなじ 書き方
+//                              X Y … 数字＝マス／ ~2 ~-1 ＝プレイヤーから の ずれ／ near 4 ＝プレイヤーから 4マスくらいの 入れる マス
+//   @walk 名前 R R U ...       1マスずつ あるく（U D L R）。名前は「a,b」で いっしょに うごかせる
+//   @walkto 名前 X Y           その マスまで みちを さがして あるく
+//   @approach 名前             プレイヤーの となりまで あるいてきて、おたがいに むきあう
+//   @leave 名前 [マス]         プレイヤーから はなれる ほうへ あるいて きえる（ふつう 6マス）
+//   @face 名前|player むき|player|名前   むきを かえる
+//   @emote 名前|player ! ? … ♪   頭の 上に ふきだし
+//   @remove 名前|all           すぐに けす
+//   あるく・ふきだしの あいだは 台本が とまる。台本が おわると 人は きえる
+// ---------------------------------------------------------------------------
+namespace
+{
+	const int ACTOR_EMOTE_FRAMES = 45;		// ふきだしを 出す 長さ
+	const int ACTOR_SEARCH_LIMIT = 40;		// みちを さがす はんい（マス）
+
+	bool ParseActorDir(const std::string& s, TrainerDir& out)
+	{
+		if (s == "U" || s == "UP" || s == "u" || s == "up")		{ out = TrainerDir::UP;		return true; }
+		if (s == "D" || s == "DOWN" || s == "d" || s == "down")	{ out = TrainerDir::DOWN;	return true; }
+		if (s == "L" || s == "LEFT" || s == "l" || s == "left")	{ out = TrainerDir::LEFT;	return true; }
+		if (s == "R" || s == "RIGHT" || s == "r" || s == "right")	{ out = TrainerDir::RIGHT;	return true; }
+		return false;
+	}
+
+	TrainerDir DirFromStep(int dx, int dy)
+	{
+		if (std::abs(dx) >= std::abs(dy) && dx != 0)
+		{
+			return (dx < 0) ? TrainerDir::LEFT : TrainerDir::RIGHT;
+		}
+		return (dy < 0) ? TrainerDir::UP : TrainerDir::DOWN;
+	}
+
+	// 「~2」＝ base + 2 ／「5」＝ 5
+	int ParseActorCoord(const std::string& s, int base)
+	{
+		if (!s.empty() && s[0] == '~')
+		{
+			return base + std::atoi(s.c_str() + 1);
+		}
+		return std::atoi(s.c_str());
+	}
+
+	// 「a,b」→ { a, b }
+	std::vector<std::string> SplitActorIds(const std::string& s)
+	{
+		std::vector<std::string> out;
+		std::string cur;
+		for (char c : s)
+		{
+			if (c == ',')
+			{
+				if (!cur.empty()) out.push_back(cur);
+				cur.clear();
+			}
+			else
+			{
+				cur += c;
+			}
+		}
+		if (!cur.empty()) out.push_back(cur);
+		return out;
+	}
+
+	// 頭の 上の ふきだし（「!」は いつもの ふきだし、ほかは 白い ふきだしに もじ）
+	void DrawActorEmote(const std::string& emote, int cx, int bottom)
+	{
+		if (emote == "!")
+		{
+			UiSkin::DrawExclaim(cx, bottom);
+			return;
+		}
+		const int w = GetDrawStringWidth(emote.c_str(), static_cast<int>(emote.size()));
+		const int h = GetFontSize();
+		const int bw = std::max(w + 16, h + 12);
+		const int bh = h + 12;
+		const int x1 = cx - bw / 2;
+		const int y1 = bottom - 8 - bh;
+		DrawRoundRect(x1 - 2, y1 - 2, x1 + bw + 2, y1 + bh + 2, 10, 10, GetColor(60, 40, 50), TRUE);
+		DrawRoundRect(x1, y1, x1 + bw, y1 + bh, 8, 8, GetColor(255, 255, 255), TRUE);
+		DrawTriangle(cx - 6, y1 + bh, cx + 6, y1 + bh, cx, bottom, GetColor(255, 255, 255), TRUE);
+		DrawString(cx - w / 2, y1 + 6, emote.c_str(), GetColor(60, 40, 50));
+	}
+}
+
+void GameScene::GetPlayerTile(int& tx, int& ty) const
+{
+	StageManager* sm = StageManager::GetInstance();
+	tx = player_->GetWorldPosX() / std::max(1, sm->GetChipSizeX());
+	ty = player_->GetWorldPosY() / std::max(1, sm->GetChipSizeY());
+}
+
+StoryActor* GameScene::FindStoryActor(const std::string& id)
+{
+	for (StoryActor& a : storyActors_)
+	{
+		if (a.id == id)
+		{
+			return &a;
+		}
+	}
+	return nullptr;
+}
+
+bool GameScene::IsActorTileFree(int tx, int ty, const StoryActor* self) const
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (tx < 0 || ty < 0)
+	{
+		return false;
+	}
+	if (sm->IsBlocked(static_cast<float>(tx * csx + csx / 2), static_cast<float>(ty * csy + csy / 2)))
+	{
+		return false;
+	}
+	int px, py;
+	GetPlayerTile(px, py);
+	if (tx == px && ty == py)
+	{
+		return false;
+	}
+	for (const StoryActor& a : storyActors_)
+	{
+		if (&a == self)
+		{
+			continue;
+		}
+		if (a.tileX == tx && a.tileY == ty)
+		{
+			return false;
+		}
+		// これから いく マス（さいご）も あけておく
+		if (!a.path.empty() && a.path.back().first == tx && a.path.back().second == ty)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// sx,sy から gx,gy（adjacent なら gx,gy の となり）までの みち。out には 1歩目から ゴールまでの マスが はいる
+bool GameScene::FindActorPath(int sx, int sy, int gx, int gy, bool adjacent, const StoryActor* self,
+	std::vector<std::pair<int, int>>& out) const
+{
+	out.clear();
+	auto isGoal = [&](int x, int y)
+		{
+			return adjacent ? (std::abs(x - gx) + std::abs(y - gy) == 1) : (x == gx && y == gy);
+		};
+	if (isGoal(sx, sy))
+	{
+		return true;
+	}
+	std::map<std::pair<int, int>, std::pair<int, int>> from;
+	std::queue<std::pair<int, int>> q;
+	q.push({ sx, sy });
+	from[{ sx, sy }] = { sx, sy };
+	const int dxs[4] = { 0, 0, -1, 1 };
+	const int dys[4] = { -1, 1, 0, 0 };
+	while (!q.empty())
+	{
+		const std::pair<int, int> cur = q.front();
+		q.pop();
+		for (int i = 0; i < 4; i++)
+		{
+			const int nx = cur.first + dxs[i];
+			const int ny = cur.second + dys[i];
+			if (from.count({ nx, ny }) > 0) continue;
+			if (std::abs(nx - sx) > ACTOR_SEARCH_LIMIT || std::abs(ny - sy) > ACTOR_SEARCH_LIMIT) continue;
+			if (!IsActorTileFree(nx, ny, self)) continue;
+			from[{ nx, ny }] = cur;
+			if (isGoal(nx, ny))
+			{
+				std::pair<int, int> p = { nx, ny };
+				while (!(p.first == sx && p.second == sy))
+				{
+					out.push_back(p);
+					p = from[p];
+				}
+				std::reverse(out.begin(), out.end());
+				return true;
+			}
+			q.push({ nx, ny });
+		}
+	}
+	return false;
+}
+
+// プレイヤーから あるいて distance マスの ところ（とどかなければ いちばん とおい ところ）。プレイヤーの むいている ほうを 優先
+bool GameScene::FindNearTile(int distance, int& outX, int& outY) const
+{
+	int px, py;
+	GetPlayerTile(px, py);
+	int fdx = 0, fdy = 0;
+	player_->GetFacingStep(fdx, fdy);
+	std::vector<std::pair<int, int>> dirs = { { fdx, fdy }, { 0, 1 }, { 0, -1 }, { -1, 0 }, { 1, 0 } };
+	std::map<std::pair<int, int>, int> depth;
+	std::queue<std::pair<int, int>> q;
+	q.push({ px, py });
+	depth[{ px, py }] = 0;
+	bool found = false;
+	int bestDepth = -1;
+	while (!q.empty())
+	{
+		const std::pair<int, int> cur = q.front();
+		q.pop();
+		const int d = depth[cur];
+		if (d > 0 && d > bestDepth)
+		{
+			bestDepth = d;
+			outX = cur.first;
+			outY = cur.second;
+			found = true;
+		}
+		if (d >= distance) continue;
+		for (const auto& v : dirs)
+		{
+			if (v.first == 0 && v.second == 0) continue;
+			const std::pair<int, int> n = { cur.first + v.first, cur.second + v.second };
+			if (depth.count(n) > 0 || !IsActorTileFree(n.first, n.second, nullptr)) continue;
+			depth[n] = d + 1;
+			q.push(n);
+		}
+	}
+	return found;
+}
+
+bool GameScene::StoryActorCommand(const std::string& name, const std::vector<std::string>& args)
+{
+	auto arg = [&](size_t i) { return (i < args.size()) ? args[i] : std::string(); };
+	int px, py;
+	GetPlayerTile(px, py);
+
+	if (name == "actor")
+	{
+		if (args.size() < 4)
+		{
+			return false;
+		}
+		StoryActor a;
+		a.id = arg(0);
+		a.image = arg(1);
+		if (a.image.find('/') == std::string::npos)
+		{
+			a.image = "Data/Image/Character/Npc/" + a.image + ".png@3x4";	// musaho_m → 町の 人の 絵
+		}
+		int tx = 0, ty = 0;
+		bool ok = false;
+		if (arg(2) == "near")
+		{
+			ok = FindNearTile(std::max(1, std::atoi(arg(3).c_str())), tx, ty);
+		}
+		else
+		{
+			tx = ParseActorCoord(arg(2), px);
+			ty = ParseActorCoord(arg(3), py);
+			ok = IsActorTileFree(tx, ty, nullptr) || FindNearTile(3, tx, ty);
+		}
+		if (!ok)
+		{
+			tx = px;
+			ty = py + 1;		// どこにも 入れない ときは プレイヤーの した（かさなって 見えても 台本は すすむ）
+		}
+		a.tileX = tx;
+		a.tileY = ty;
+		TrainerDir d;
+		a.dir = ParseActorDir(arg(4), d) ? d : DirFromStep(px - tx, py - ty);
+		GetTrainerSprite(a.image);		// 絵を さきに よんでおく
+		if (StoryActor* old = FindStoryActor(a.id))
+		{
+			*old = a;
+		}
+		else
+		{
+			storyActors_.push_back(a);
+		}
+		return true;
+	}
+
+	if (name == "remove")
+	{
+		if (arg(0) == "all" || arg(0).empty())
+		{
+			storyActors_.clear();
+			return true;
+		}
+		for (const std::string& id : SplitActorIds(arg(0)))
+		{
+			storyActors_.erase(std::remove_if(storyActors_.begin(), storyActors_.end(),
+				[&](const StoryActor& a) { return a.id == id; }), storyActors_.end());
+		}
+		return true;
+	}
+
+	if (name == "walk" || name == "walkto" || name == "approach" || name == "leave")
+	{
+		const std::vector<std::string> ids = SplitActorIds(arg(0));
+		StoryActor* first = nullptr;
+		for (const std::string& id : ids)
+		{
+			StoryActor* a = FindStoryActor(id);
+			if (a == nullptr)
+			{
+				continue;
+			}
+			if (first == nullptr) first = a;
+			a->path.clear();
+			a->pathIndex = 0;
+			if (name == "walk")
+			{
+				int x = a->tileX, y = a->tileY;
+				for (size_t i = 1; i < args.size(); i++)
+				{
+					TrainerDir d;
+					if (!ParseActorDir(args[i], d)) continue;
+					int dx = 0, dy = 0;
+					DirToVector(d, dx, dy);
+					x += dx;
+					y += dy;
+					a->path.push_back({ x, y });
+				}
+			}
+			else if (name == "walkto")
+			{
+				FindActorPath(a->tileX, a->tileY, ParseActorCoord(arg(1), px), ParseActorCoord(arg(2), py), false, a, a->path);
+			}
+			else if (name == "approach")
+			{
+				FindActorPath(a->tileX, a->tileY, px, py, true, a, a->path);
+			}
+			else	// leave：プレイヤーから いちばん はなれる マスへ（N マス いない）
+			{
+				const int limit = arg(1).empty() ? 6 : std::max(1, std::atoi(arg(1).c_str()));
+				std::map<std::pair<int, int>, std::pair<int, int>> from;
+				std::map<std::pair<int, int>, int> depth;
+				std::queue<std::pair<int, int>> q;
+				const std::pair<int, int> start = { a->tileX, a->tileY };
+				q.push(start);
+				from[start] = start;
+				depth[start] = 0;
+				std::pair<int, int> best = start;
+				int bestScore = 0;
+				while (!q.empty())
+				{
+					const std::pair<int, int> cur = q.front();
+					q.pop();
+					const int score = std::abs(cur.first - px) + std::abs(cur.second - py);
+					if (score > bestScore)
+					{
+						bestScore = score;
+						best = cur;
+					}
+					if (depth[cur] >= limit) continue;
+					const int dxs[4] = { 0, 0, -1, 1 };
+					const int dys[4] = { -1, 1, 0, 0 };
+					for (int i = 0; i < 4; i++)
+					{
+						const std::pair<int, int> n = { cur.first + dxs[i], cur.second + dys[i] };
+						if (from.count(n) > 0 || !IsActorTileFree(n.first, n.second, a)) continue;
+						from[n] = cur;
+						depth[n] = depth[cur] + 1;
+						q.push(n);
+					}
+				}
+				for (std::pair<int, int> p = best; p != start; p = from[p])
+				{
+					a->path.push_back(p);
+				}
+				std::reverse(a->path.begin(), a->path.end());
+				a->removeWhenDone = true;
+			}
+		}
+		// approach：プレイヤーは さいしょの 人の ほうを むく（ついた マスで）
+		if (name == "approach" && first != nullptr)
+		{
+			const std::pair<int, int> goal = first->path.empty() ? std::make_pair(first->tileX, first->tileY) : first->path.back();
+			player_->FaceStep((goal.first > px) - (goal.first < px), (goal.second > py) - (goal.second < py));
+		}
+		return true;
+	}
+
+	if (name == "face")
+	{
+		const std::string target = arg(1);
+		int tx = 0, ty = 0;
+		bool toPoint = false;
+		TrainerDir d = TrainerDir::DOWN;
+		const bool byDir = ParseActorDir(target, d);
+		if (!byDir)
+		{
+			if (target == "player")
+			{
+				tx = px; ty = py; toPoint = true;
+			}
+			else if (StoryActor* t = FindStoryActor(target))
+			{
+				tx = t->path.empty() ? t->tileX : t->path.back().first;
+				ty = t->path.empty() ? t->tileY : t->path.back().second;
+				toPoint = true;
+			}
+		}
+		if (arg(0) == "player")
+		{
+			int dx = 0, dy = 0;
+			if (byDir)
+			{
+				DirToVector(d, dx, dy);
+			}
+			else if (toPoint)
+			{
+				dx = (tx > px) - (tx < px);
+				dy = (ty > py) - (ty < py);
+				if (dx != 0 && dy != 0) dy = 0;
+			}
+			player_->FaceStep(dx, dy);
+			return true;
+		}
+		for (const std::string& id : SplitActorIds(arg(0)))
+		{
+			StoryActor* a = FindStoryActor(id);
+			if (a == nullptr) continue;
+			a->dir = byDir ? d : (toPoint ? DirFromStep(tx - a->tileX, ty - a->tileY) : a->dir);
+		}
+		return true;
+	}
+
+	if (name == "emote")
+	{
+		const std::string mark = arg(1).empty() ? "!" : arg(1);
+		if (arg(0) == "player")
+		{
+			playerEmote_ = mark;
+			playerEmoteTimer_ = ACTOR_EMOTE_FRAMES;
+			return true;
+		}
+		for (const std::string& id : SplitActorIds(arg(0)))
+		{
+			if (StoryActor* a = FindStoryActor(id))
+			{
+				a->emote = mark;
+				a->emoteTimer = ACTOR_EMOTE_FRAMES;
+			}
+		}
+		return true;
+	}
+	return false;
+}
+
+void GameScene::UpdateStoryActors(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (playerEmoteTimer_ > 0)
+	{
+		playerEmoteTimer_--;
+	}
+	for (StoryActor& a : storyActors_)
+	{
+		if (a.emoteTimer > 0)
+		{
+			a.emoteTimer--;
+		}
+		if (!a.moving && a.pathIndex < a.path.size())
+		{
+			const std::pair<int, int> next = a.path[a.pathIndex++];
+			a.dir = DirFromStep(next.first - a.tileX, next.second - a.tileY);
+			a.tileX = next.first;
+			a.tileY = next.second;
+			a.moving = true;
+			a.walked = 0;
+		}
+		if (a.moving)
+		{
+			int dx = 0, dy = 0;
+			DirToVector(a.dir, dx, dy);
+			const int dist = (dx != 0) ? csx : csy;
+			a.walked += TRAINER_WALK_SPEED;
+			a.animPixels += TRAINER_WALK_SPEED;
+			if (a.walked >= dist)
+			{
+				a.walked = 0;
+				a.moving = false;
+			}
+		}
+	}
+	// あるき おわった @leave の 人は きえる
+	storyActors_.erase(std::remove_if(storyActors_.begin(), storyActors_.end(),
+		[](const StoryActor& a) { return a.removeWhenDone && !a.moving && a.pathIndex >= a.path.size(); }), storyActors_.end());
+}
+
+bool GameScene::IsStoryActorBusy(void) const
+{
+	if (playerEmoteTimer_ > 0)
+	{
+		return true;
+	}
+	for (const StoryActor& a : storyActors_)
+	{
+		if (a.moving || a.pathIndex < a.path.size() || a.emoteTimer > 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void GameScene::DrawStoryActors(bool beforePlayer)
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	int px, py;
+	GetPlayerTile(px, py);
+	Camera2D* cam = Camera2D::GetInstance();
+
+	for (const StoryActor& a : storyActors_)
+	{
+		if ((a.tileY <= py) != beforePlayer)
+		{
+			continue;
+		}
+		int offX = 0, offY = 0;
+		if (a.moving)
+		{
+			int dx = 0, dy = 0;
+			DirToVector(a.dir, dx, dy);
+			const int dist = (dx != 0) ? csx : csy;
+			offX = -dx * (dist - a.walked);
+			offY = -dy * (dist - a.walked);
+		}
+		const int x = cam->WorldToScreenX(a.tileX * csx + offX);
+		const int y = cam->WorldToScreenY(a.tileY * csy + offY);
+		const TrainerSprite& sprite = GetTrainerSprite(a.image);
+		const int img = PickFrame(sprite.frames[static_cast<int>(a.dir)], a.moving, a.animPixels);
+		if (img >= 0)
+		{
+			DrawTrainerImage(img, x, y, csx, csy, sprite.mirror[static_cast<int>(a.dir)]);
+		}
+		if (a.emoteTimer > 0)
+		{
+			DrawActorEmote(a.emote, x + csx / 2, y - 4);
+		}
+	}
+	// プレイヤーの ふきだしは さいごに
+	if (!beforePlayer && playerEmoteTimer_ > 0)
+	{
+		DrawActorEmote(playerEmote_, cam->WorldToScreenX(player_->GetWorldPosX()), cam->WorldToScreenY(player_->GetWorldPosY() - csy / 2) - 4);
+	}
 }
 
 void GameScene::PlaceAtNewGameStart(void)
@@ -988,7 +1655,9 @@ void GameScene::CheckBattleResult(void)
 		const int clearId = (palaceData_.GetGrandMasterId() > 0) ? palaceData_.GetGrandMasterId() : CLEAR_TRAINER_ID;
 		if (trainerId == clearId)
 		{
+			// クリア画面を 先に 積んで、その上で エンディングの 台本を 再生する（台本が 終わると クリア画面が 出る）
 			SceneManager::GetInstance()->PushScene(std::make_shared<GameClearScene>());
+			StartStory(ENDING_SCRIPT);
 		}
 	}
 
@@ -1242,6 +1911,9 @@ bool GameScene::SaveGame(void)
 		// 4行目：最後に回復した場所（ステージID,X,Y）。全滅したらここに戻る
 		ofs << healStageId_ << "," << static_cast<int>(healPosX_) << "," << static_cast<int>(healPosY_) << "\n";
 
+		// 5行目：主人公の 名前（古い セーブには ない。そのときは もとの 名前）
+		ofs << PlayerProfile::GetName() << "\n";
+
 		ofs.flush();
 		if (!ofs)
 		{
@@ -1286,11 +1958,16 @@ bool GameScene::LoadGame(int slot)
 	{
 		return false;
 	}
-	std::string header, line2, line3, line4;
+	std::string header, line2, line3, line4, line5;
 	std::getline(ifs, header);
 	std::getline(ifs, line2);
 	std::getline(ifs, line3);
 	std::getline(ifs, line4);		// 古いセーブには無い（そのときは、はじまりの位置に戻る）
+	std::getline(ifs, line5);		// 主人公の 名前（古いセーブには無い）
+	if (!line5.empty() && line5.back() == '\r')
+	{
+		line5.pop_back();
+	}
 	if (header.compare(0, 4, "GAME") != 0)
 	{
 		return false;
@@ -1361,6 +2038,7 @@ bool GameScene::LoadGame(int slot)
 	}
 	playFrames_ = info.playSeconds * 60;
 	currentSlot_ = slot;					// このあとのセーブは、このスロットに上書きする
+	PlayerProfile::SetName(line5);			// 空なら もとの 名前
 
 	// ステージが変わったので、通行不可マスやイベントの判定をやり直す
 	lastStageId_ = -1;
@@ -2058,4 +2736,199 @@ void GameScene::FlyTo(int stageId, int tileX, int tileY)
 	player_->SetWorldPos(x, y);
 	Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
 	// lastStageId_ は そのまま にして、次の Update で 地名・トレーナー・イベントを やりなおす
+}
+
+// ---------------------------------------------------------------------------
+// 扉・階段の ワープ（暗転 → 行き先へ → 明転）
+// ---------------------------------------------------------------------------
+
+void GameScene::UpdateWarp(void)
+{
+	switch (warpPhase_)
+	{
+	case WarpPhase::FADE_OUT:
+		if (++warpTimer_ >= WARP_FADE_OUT_FRAMES)
+		{
+			// まっくらに なったところで 行き先へ
+			StageManager* sm = StageManager::GetInstance();
+			if (warpStageId_ != sm->GetCurrentStageId())
+			{
+				sm->ChangeStage(warpStageId_);
+			}
+			player_->ApplyWarp(warpPosX_, warpPosY_);
+			player_->LockMoveUntilRelease(WARP_MOVE_LOCK_FRAMES);	// ついたら いったん 止まる
+			prevFramePosX_ = warpPosX_;
+			prevFramePosY_ = warpPosY_;
+			hasStepBack_ = false;
+			Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
+			warpPhase_ = WarpPhase::FADE_IN;
+			warpTimer_ = 0;
+		}
+		break;
+
+	case WarpPhase::FADE_IN:
+		if (++warpTimer_ >= WARP_FADE_IN_FRAMES)
+		{
+			warpPhase_ = WarpPhase::NONE;
+			warpTimer_ = 0;
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void GameScene::DrawWarpFade(void) const
+{
+	if (warpPhase_ == WarpPhase::NONE)
+	{
+		return;
+	}
+	int alpha = 255;
+	if (warpPhase_ == WarpPhase::FADE_OUT)
+	{
+		alpha = 255 * warpTimer_ / WARP_FADE_OUT_FRAMES;
+	}
+	else
+	{
+		alpha = 255 - 255 * warpTimer_ / WARP_FADE_IN_FRAMES;
+	}
+	alpha = std::max(0, std::min(255, alpha));
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
+	DrawBox(0, 0, Application::SCREEN_SIZE_X, Application::SCREEN_SIZE_Y, GetColor(0, 0, 0), true);
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+}
+
+// ---------------------------------------------------------------------------
+// はじめて おとずれた 町の 到着演出（画面の まんなかに 大きな 地名）
+// ---------------------------------------------------------------------------
+
+void GameScene::DrawArrival(void) const
+{
+	if (arrivalTimer_ <= 0 || arrivalName_.empty())
+	{
+		return;
+	}
+
+	const int elapsed = ARRIVAL_FRAMES - arrivalTimer_;
+	const int IN_FRAMES = 24;		// 出てくるまで
+	const int OUT_FRAMES = 40;		// 消えるまで
+
+	// 濃さ（出てくる → しばらく → 消える）
+	int alpha = 255;
+	if (elapsed < IN_FRAMES)
+	{
+		alpha = 255 * elapsed / IN_FRAMES;
+	}
+	else if (arrivalTimer_ < OUT_FRAMES)
+	{
+		alpha = 255 * arrivalTimer_ / OUT_FRAMES;
+	}
+
+	// 帯の 高さは 出てくる ときに ひらく
+	const float open = (elapsed < IN_FRAMES) ? static_cast<float>(elapsed) / IN_FRAMES : 1.0f;
+	const int cy = Application::SCREEN_SIZE_Y * 3 / 10;
+	const int halfH = static_cast<int>(64 * open);
+
+	// 半透明の 黒い 帯と、金の 線
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha * 170 / 255);
+	DrawBox(0, cy - halfH, Application::SCREEN_SIZE_X, cy + halfH, GetColor(20, 5, 8), true);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
+	UiSkin::DrawDivider(Application::SCREEN_SIZE_X / 8, cy - halfH, Application::SCREEN_SIZE_X * 7 / 8);
+	UiSkin::DrawDivider(Application::SCREEN_SIZE_X / 8, cy + halfH - 2, Application::SCREEN_SIZE_X * 7 / 8);
+
+	if (open >= 1.0f)
+	{
+		// 大きな 地名（左右から すこし すべりこむ）
+		const int font = UiSkin::TitleFont();
+		const int slide = (elapsed < IN_FRAMES + 16) ? (IN_FRAMES + 16 - elapsed) * 3 : 0;
+		const std::string title = "～ " + arrivalName_ + " ～";
+		if (font >= 0)
+		{
+			const int w = GetDrawStringWidthToHandle(title.c_str(), static_cast<int>(title.size()), font);
+			DrawStringToHandle(Application::SCREEN_SIZE_X / 2 - w / 2 + slide, cy - 34, title.c_str(), UiSkin::GOLD, font, UiSkin::EDGE);
+		}
+		else
+		{
+			const int w = GetDrawStringWidth(title.c_str(), static_cast<int>(title.size()));
+			DrawString(Application::SCREEN_SIZE_X / 2 - w / 2 + slide, cy - 24, title.c_str(), UiSkin::GOLD);
+		}
+
+		// した の ことば
+		const std::string sub = "はじめて おとずれた！";
+		const int sw = GetDrawStringWidth(sub.c_str(), static_cast<int>(sub.size()));
+		DrawString(Application::SCREEN_SIZE_X / 2 - sw / 2 - slide, cy + 20, sub.c_str(), UiSkin::TEXT);
+
+		// きらきら（帯の まわりに ちらばる）
+		for (int i = 0; i < 6; i++)
+		{
+			const int t = (elapsed * 2 + i * 37) % 120;
+			const double scale = 0.4 + 0.6 * std::sin(t / 120.0 * DX_PI);
+			const int sx = Application::SCREEN_SIZE_X / 8 + (i * 197) % (Application::SCREEN_SIZE_X * 3 / 4);
+			const int sy = cy - halfH + ((i * 53) % (halfH * 2));
+			UiSkin::DrawSparkle(sx, sy, scale, elapsed * 0.03 + i);
+		}
+	}
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+}
+
+// ---------------------------------------------------------------------------
+// かぎの かかった 扉（WarpList.csv に 行き先の ない 扉）
+// ---------------------------------------------------------------------------
+
+bool GameScene::CheckLockedDoor(void)
+{
+	const InputManager* input = InputManager::GetInstance();
+	const bool actionKey = input->IsTrgDown(KEY_INPUT_RETURN)
+		|| input->IsTrgDown(KEY_INPUT_SPACE)
+		|| input->IsTrgDown(KEY_INPUT_Z);
+	if (!actionKey)
+	{
+		return false;
+	}
+
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0)
+	{
+		return false;
+	}
+	int dx = 0;
+	int dy = 0;
+	player_->GetFacingStep(dx, dy);
+	const int tx = player_->GetWorldPosX() / csx + dx;
+	const int ty = player_->GetWorldPosY() / csy + dy;
+	if (!sm->IsLockedDoor(tx, ty))
+	{
+		return false;
+	}
+	StartStory("", BuildLockedDoorScript(sm->GetCurrentStageId(), tx, ty));
+	return true;
+}
+
+std::string GameScene::BuildLockedDoorScript(int stageId, int tileX, int tileY) const
+{
+	// 家ごとに いつも おなじ ひとことが 出るように、場所から えらぶ
+	static const char* const LINES[] =
+	{
+		"かぎが かかっている。\\nなかから おおきな いびきが きこえる……。",
+		"かぎが かかっている。\\nドアに「ただいま りょこうちゅう」の はりがみが ある。",
+		"かぎが かかっている。\\nなかから おいしそうな カレーの においが する！",
+		"かぎが かかっている。\\nポストに てがみが ぎっしり つまっている……。",
+		"かぎが かかっている。\\nドアの むこうで モンスターが くんくん においを かいでいる。",
+		"かぎが かかっている。\\n「セールス おことわり」と かいてある。",
+		"コンコン…… ノックしてみた。\\nへんじが ない。るすの ようだ。",
+		"かぎが かかっている。\\nまどから テレビの おとが もれてくる。",
+		"かぎが かかっている。\\nなかで だれかが ピアノの れんしゅうを している。",
+		"かぎが かかっている。\\nげんかんに ちいさな くつが きちんと ならんでいる。",
+	};
+	const int count = static_cast<int>(sizeof(LINES) / sizeof(LINES[0]));
+	const int index = std::abs(stageId * 31 + tileX * 7 + tileY * 13) % count;
+
+	std::string s;
+	s += "#ナレーション\n";
+	s += std::string(LINES[index]) + "\n";
+	return s;
 }

@@ -169,11 +169,11 @@ TRAINERS = {
 }
 # たからばこ（あらわれる じゅん）：(道具ID, 個数, 道具名)
 CHESTS = {
-    32: [(2, 2, 'いいキズぐすり'), (13, 3, 'スーパーボール')],
-    33: [(25, 1, 'はやてのくつ'), (19, 2, 'ゆめさまし')],
-    46: [(10, 1, 'げんきのかたまり'), (17, 1, 'しんかのいし')],
-    47: [(23, 1, 'まりょくのティアラ'), (14, 3, 'ハイパーボール')],
-    48: [(4, 2, 'まんたんのくすり')],
+    32: [(2, 2, 'じょうやくそう'), (13, 3, 'るりの宝珠')],
+    33: [(25, 1, 'はやてのくつ'), (19, 2, 'うつつのみ')],
+    46: [(10, 1, 'よみがえりのはな'), (17, 1, 'めざめのいし')],
+    47: [(23, 1, 'まりょくのティアラ'), (14, 3, 'こうぎょくの宝珠')],
+    48: [(4, 2, 'りゅうのしずく')],
 }
 
 TRAINER_DATA = [
@@ -405,6 +405,7 @@ def main():
     replace_section('Data/CSVData/TrainerSpawn.csv', spawn)
     replace_section('Data/CSVData/Trainer.csv', [
         '%d,%s,Data/Image/Character/Npc/%s.png@3x4,%d,%s,%s,%s,%s,%s' % t for t in TRAINER_DATA])
+    import trainer_parties; trainer_parties.apply(quiet=True)   # 手持ちは Tools/trainer_parties.py の 表に そろえる
     try:
         import make_npc_sprites as npc
         for key, style in NPC_STYLES.items():

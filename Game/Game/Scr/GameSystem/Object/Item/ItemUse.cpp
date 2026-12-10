@@ -12,6 +12,7 @@ bool ItemUse::NeedsTarget(const ItemMasterData& item)
 	case ItemEffect::CURE_STATUS:
 	case ItemEffect::RESTORE_PP:
 	case ItemEffect::EVOLVE:
+	case ItemEffect::TEACH_MOVE:
 		return true;
 	default:
 		return false;
@@ -62,6 +63,9 @@ bool ItemUse::CanUseOnMonster(const MonsterData& data, const ItemMasterData& ite
 
 	case ItemEffect::EVOLVE:
 		return GetItemEvolution(data, mon, item.id) != 0;
+
+	case ItemEffect::TEACH_MOVE:
+		return CanLearnFromScroll(data, item, mon, reason);
 
 	default:
 		return false;
@@ -122,6 +126,38 @@ bool ItemUse::ApplyToMonster(const MonsterData& data, const ItemMasterData& item
 		message = "つかっても こうかがない！";
 		return false;
 	}
+}
+
+bool ItemUse::CanLearnFromScroll(const MonsterData& data, const ItemMasterData& item,
+	const MonsterInstance& mon, std::string& reason)
+{
+	reason = mon.nickname + "は この わざを おぼえられない！";
+	const MoveData* move = data.GetMove(item.effectValue);
+	const MonsterMasterData* master = data.GetMonster(mon.monsterId);
+	if (move == nullptr || master == nullptr)
+	{
+		return false;
+	}
+	for (const MoveSlot& slot : mon.moves)
+	{
+		if (slot.moveId == move->id)
+		{
+			reason = mon.nickname + "は もう " + move->name + "を おぼえている！";
+			return false;
+		}
+	}
+	if (move->type == ElementType::NORMAL || move->type == master->type1 || move->type == master->type2)
+	{
+		return true;
+	}
+	for (const LearnEntry& e : master->learnset)
+	{
+		if (e.moveId == move->id)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 int ItemUse::GetItemEvolution(const MonsterData& data, const MonsterInstance& mon, int itemId)

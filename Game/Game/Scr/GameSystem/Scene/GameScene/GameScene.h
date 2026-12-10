@@ -30,6 +30,25 @@ struct TrainerSprite
 	std::array<bool, 4> mirror{};		// true の向きは、左右反転して描く（左向きは右向きの画像を反転して使う）
 };
 
+// ストーリーで マップに 出てくる 人（台本の @actor で 出して @walk・@approach・@leave で うごかす）
+//   台本が おわると きえる。うごいている あいだは 台本が とまる（NovelScene::SetFieldTick）
+struct StoryActor
+{
+	std::string id;						// 台本で よぶ 名前（@actor の 1つめ）
+	std::string image;					// 絵の 指定（Trainer.csv と おなじ 書き方）
+	int tileX = 0;						// いる マス（あるいて いる ときは 行き先の マス）
+	int tileY = 0;
+	TrainerDir dir = TrainerDir::DOWN;	// むき
+	std::vector<std::pair<int, int>> path;	// これから あるく マス（先頭から じゅんに）
+	size_t pathIndex = 0;
+	bool moving = false;				// 1マス あるいている とちゅう
+	int walked = 0;						// その マスで あるいた ピクセル
+	int animPixels = 0;					// あるきの アニメ用（あるいた ぶんだけ ふえる）
+	bool removeWhenDone = false;		// あるき おわったら きえる（@leave）
+	std::string emote;					// 頭の 上の ふきだし（! ? … ♪ など）
+	int emoteTimer = 0;
+};
+
 class GameScene : public SceneBase
 {
 public:
@@ -206,10 +225,55 @@ private:
 	// 台本から呼ばれる、フィールド側のコマンド（@stepback）。処理したら true
 	bool OnStoryCommand(const std::string& name, const std::vector<std::string>& args);
 
+	// ---------- ストーリーの 人（@actor・@walk・@walkto・@approach・@leave・@face・@emote・@remove） ----------
+	bool StoryActorCommand(const std::string& name, const std::vector<std::string>& args);	// あつかったら true
+	void UpdateStoryActors(void);					// 1フレームぶん うごかす（台本の あいだは NovelScene から 毎フレーム）
+	bool IsStoryActorBusy(void) const;				// あるいている・ふきだしを 出している 人が いるか
+	void DrawStoryActors(bool beforePlayer);		// プレイヤーより うしろ（上）の 人／まえ（下）の 人を 描く
+	StoryActor* FindStoryActor(const std::string& id);
+	bool IsActorTileFree(int tx, int ty, const StoryActor* self) const;	// 人が はいれる マスか（かべ・プレイヤー・ほかの 人）
+	bool FindActorPath(int sx, int sy, int gx, int gy, bool adjacent, const StoryActor* self, std::vector<std::pair<int, int>>& out) const;
+	bool FindNearTile(int distance, int& outX, int& outY) const;	// プレイヤーから distance マスくらい はなれた 入れる マス
+	void GetPlayerTile(int& tx, int& ty) const;
+	std::vector<StoryActor> storyActors_;
+	std::string playerEmote_;						// プレイヤーの 頭の 上の ふきだし
+	int playerEmoteTimer_ = 0;
+
 	// 「はじめから」の開始位置（自分の家の2階）に置く
 	void PlaceAtNewGameStart(void);
+
+	// 「はじめから」：最初の Update で 主人公の 名前を きく
+	bool askPlayerName_ = false;
 
 	// 全滅演出
 	DefeatPhase defeatPhase_ = DefeatPhase::NONE;
 	int defeatTimer_ = 0;
+
+	// ---------- 扉・階段の ワープ（暗転して ひと呼吸 おく） ----------
+	enum class WarpPhase
+	{
+		NONE,		// ワープしていない
+		FADE_OUT,	// 画面が 暗くなる（プレイヤーは 扉の 上で とまっている）
+		FADE_IN,	// 行き先で 明るくなる
+	};
+	static const int WARP_FADE_OUT_FRAMES = 16;	// 暗くなるまで
+	static const int WARP_FADE_IN_FRAMES = 18;	// 明るくなるまで
+	static const int WARP_MOVE_LOCK_FRAMES = 18;	// ついたあと、方向キーを おしっぱなしでも 止まっている フレーム数
+	WarpPhase warpPhase_ = WarpPhase::NONE;
+	int warpTimer_ = 0;
+	int warpStageId_ = -1;
+	float warpPosX_ = 0.0f;
+	float warpPosY_ = 0.0f;
+	void UpdateWarp(void);						// ワープの 暗転・明転を すすめる
+	void DrawWarpFade(void) const;				// 暗転の 黒い まく
+
+	// ---------- はじめて おとずれた 町の 到着演出 ----------
+	static const int ARRIVAL_FRAMES = 210;		// 出しておく フレーム数
+	int arrivalTimer_ = 0;						// のこり（0 なら 出さない）
+	std::string arrivalName_;					// 出す 地名
+	void DrawArrival(void) const;
+
+	// ---------- かぎの かかった 扉（中に 入れない 家） ----------
+	bool CheckLockedDoor(void);					// 向いている 扉を 調べたら ひとこと 出す（出したら true）
+	std::string BuildLockedDoorScript(int stageId, int tileX, int tileY) const;
 };

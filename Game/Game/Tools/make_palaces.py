@@ -1253,6 +1253,7 @@ def main():
     replace_section(CSVDIR + 'Event.csv', events)
     replace_section(CSVDIR + 'TrainerSpawn.csv', spawns)
     replace_section(CSVDIR + 'Trainer.csv', trainers_rows)
+    import trainer_parties; trainer_parties.apply(quiet=True)   # 手持ちは Tools/trainer_parties.py の 表に そろえる
     replace_section(CSVDIR + 'PalaceQuiz.csv', quiz_rows)
     replace_section(MAPDIR + 'WarpList.csv', warps)
     replace_section(MAPDIR + 'FlagTile.csv', flagrows, header=[

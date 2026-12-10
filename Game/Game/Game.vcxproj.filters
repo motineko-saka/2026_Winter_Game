@@ -239,6 +239,9 @@
     <ClInclude Include="Scr\GameSystem\Object\Player\PlayerParam.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Object\Player\PlayerProfile.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Scr\AppSystem\Camera\Camera2D.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>

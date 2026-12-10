@@ -100,13 +100,36 @@ namespace SoundTable
 
 	SoundID GetFieldBgm(int stageId)
 	{
-		// ステージ専用の曲（増やすときはここに足す）
+		// ステージ専用の曲（増やすときはここに足す。下の「町」「宮殿」より 先に 見る）
 		static const std::unordered_map<int, SoundID> FIELD_BGM =
 		{
 			{ 3, SoundID::BGM_FIELD_3 },
 			{ 4, SoundID::BGM_FIELD_4 },
 		};
 		auto it = FIELD_BGM.find(stageId);
-		return (it != FIELD_BGM.end()) ? it->second : SoundID::BGM_FIELD;
+		if (it != FIELD_BGM.end())
+		{
+			return it->second;
+		}
+
+		// 町の 中（町・建物の 中）は 町の 曲、宮殿は 宮殿の 曲、それ以外（道路・森・洞窟など）は フィールドの 曲
+		//   ステージIDは Data/Map/Mapcsv/StageList.csv を 見る
+		const bool town =
+			(stageId == 0)							// シモウミタウン
+			|| (stageId >= 6 && stageId <= 15)		// シモウミ・カミシロの 建物の 中
+			|| (stageId >= 16 && stageId <= 24)		// リュウシ地方の 町
+			|| (stageId >= 60 && stageId <= 78);	// 町の 聖堂・ショップ
+		if (town)
+		{
+			return SoundID::BGM_FIELD_3;
+		}
+		const bool palace =
+			(stageId == 5)							// 大宮殿
+			|| (stageId >= 50 && stageId <= 56);	// 各地の 宮殿
+		if (palace)
+		{
+			return SoundID::BGM_FIELD_4;
+		}
+		return SoundID::BGM_FIELD;
 	}
 }

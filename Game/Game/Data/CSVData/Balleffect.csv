@@ -1,4 +1,8 @@
 #id,name,ballimage,openimage,ballsize,bounces,effectimage,columns,framecount,framew,frameh,frametime,scalepercent,additive,glowr,glowg,glowb,catchimage,catchcolumns,catchframecount,catchframew,catchframeh,catchframetime,catchscalepercent
-# 捕まえる演出：idにボールのアイテムIDを書くと、そのボールを投げたときの演出になります
-# 捕まえるときの吸い込み・出てくる演出は effectimage を使い回します。catch～は成功したときの光です（空欄でもOK）
-1,モンスターボール,,,28,2,,1,1,0,0,3,100,1,255,255,255,,1,1,0,0,3,100
+# 宝珠の 演出（Tools/make_orb_images.py が 作る）。id は 宝珠の アイテムID（Item.csv）
+# モンスターを だす ときは こはくの宝珠（12）。画像を かえる ときは Data/Image/Battle/Orb/ の PNG を さしかえても よい
+12,こはくの宝珠,Data/Image/Battle/Orb/12_ball.png,Data/Image/Battle/Orb/12_open.png,28,2,Data/Image/Battle/Orb/12_open_fx.png,4,8,128,128,3,100,1,255,200,110,Data/Image/Battle/Orb/12_catch_fx.png,4,8,128,128,3,100
+13,るりの宝珠,Data/Image/Battle/Orb/13_ball.png,Data/Image/Battle/Orb/13_open.png,28,2,Data/Image/Battle/Orb/13_open_fx.png,4,8,128,128,3,100,1,120,180,255,Data/Image/Battle/Orb/13_catch_fx.png,4,8,128,128,3,100
+30,つきあかりの宝珠,Data/Image/Battle/Orb/30_ball.png,Data/Image/Battle/Orb/30_open.png,28,2,Data/Image/Battle/Orb/30_open_fx.png,4,8,128,128,3,100,1,230,235,255,Data/Image/Battle/Orb/30_catch_fx.png,4,8,128,128,3,100
+14,こうぎょくの宝珠,Data/Image/Battle/Orb/14_ball.png,Data/Image/Battle/Orb/14_open.png,28,2,Data/Image/Battle/Orb/14_open_fx.png,4,8,128,128,3,100,1,255,120,140,Data/Image/Battle/Orb/14_catch_fx.png,4,8,128,128,3,100
+29,こくようの宝珠,Data/Image/Battle/Orb/29_ball.png,Data/Image/Battle/Orb/29_open.png,28,2,Data/Image/Battle/Orb/29_open_fx.png,4,8,128,128,3,100,1,190,120,255,Data/Image/Battle/Orb/29_catch_fx.png,4,8,128,128,3,100

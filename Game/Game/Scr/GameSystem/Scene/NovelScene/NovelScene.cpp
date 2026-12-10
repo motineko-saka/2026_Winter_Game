@@ -5,6 +5,7 @@
 #include "../SceneManager.h"
 #include "../BattleScene/BattleScene.h"
 #include "../NameInputScene/NameInputScene.h"
+#include "../../Object/Player/PlayerProfile.h"
 #include "../BattleTransition/BattleTransitionScene.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../Object/Monster/MonsterData.h"
@@ -72,6 +73,9 @@ void NovelScene::Init(void)
 			return OnCommand(name, args);
 		});
 
+	// 台本の {player} を プレイヤーの 名前に する
+	novel_.preprocess = [](const std::string& text) { return PlayerProfile::Apply(text); };
+
 	// 読み込めなければ何も表示せず、最初の Update で閉じる（Load が警告を出す）
 	if (!scriptText_.empty())
 	{
@@ -99,6 +103,21 @@ void NovelScene::LoadEnd(void)
 
 void NovelScene::Update(void)
 {
+	// フィールドの 人（@actor など）を うごかす。@walk などの あとは うごき おわるまで 台本を とめる
+	if (fieldTick_)
+	{
+		fieldTick_();
+	}
+	if (waitingField_)
+	{
+		if (fieldBusy_ && fieldBusy_())
+		{
+			return;
+		}
+		waitingField_ = false;
+		novel_.Wait(0);	// 待ちを 解除して、つぎの 行から 再開する
+	}
+
 	// ニックネームの 入力画面から もどってきた：つづきから 再開する
 	if (waitingName_)
 	{
@@ -302,7 +321,15 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 	// ここで処理しないコマンドは、フィールド側に回す（@stepback など）
 	if (extraCommand_)
 	{
-		return extraCommand_(name, args);
+		const bool handled = extraCommand_(name, args);
+		if (handled && fieldBusy_ && fieldBusy_())
+		{
+			// 人が あるいている あいだは メッセージを けして まつ（再開は Update 側）
+			waitingField_ = true;
+			novel_.ClearPage();
+			novel_.Wait(1000000000);
+		}
+		return handled;
 	}
 	return false;
 }

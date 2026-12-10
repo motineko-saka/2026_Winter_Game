@@ -76,6 +76,10 @@ public:
 	// このシーンで処理しないコマンドを受け取る関数（処理したら true を返す。省略可）
 	void SetExtraCommand(std::function<bool(const std::string&, const std::vector<std::string>&)> f) { extraCommand_ = std::move(f); }
 
+	// フィールドの 人（台本の @actor・@walk など）を うごかす
+	//   tick … 毎フレーム よぶ（人を 1フレーム ぶん うごかす）／ busy … うごいている あいだ true（その あいだ 台本を とめる）
+	void SetFieldTick(std::function<void()> tick, std::function<bool()> busy) { fieldTick_ = std::move(tick); fieldBusy_ = std::move(busy); }
+
 	// スクリプト内の変数を読む（終了後のフラグ確認用。PopScene後もshared_ptrを持っていれば読める）
 	int GetVar(const std::string& name) const { return novel_.GetVar(name); }
 
@@ -98,6 +102,9 @@ private:
 	std::function<void(void)> onHeal_;	// @heal のときに呼ぶ（なくてもよい）
 	const TrainerData* trainers_ = nullptr;	// トレーナーの定義（なくてもよい）
 	std::function<bool(const std::string&, const std::vector<std::string>&)> extraCommand_;	// フィールド側のコマンド
+	std::function<void()> fieldTick_;	// フィールドの 人を うごかす（毎フレーム）
+	std::function<bool()> fieldBusy_;	// フィールドの 人が うごいているか
+	bool waitingField_ = false;			// フィールドの 人が うごき おわるのを まっている
 	MonsterDex* dex_ = nullptr;			// 図鑑（なくてもよい）	// ゲーム全体のフラグ（台本の $名前）。nullptrなら $名前 もこのシーン限り
 
 	// @nickname：入力画面が とじるまで ノベルを 止める

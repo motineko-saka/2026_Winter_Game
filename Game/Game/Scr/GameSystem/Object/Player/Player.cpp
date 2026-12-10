@@ -74,6 +74,8 @@ void Player::Init(void)
 	reverseFlg_ = false;
 	isRun_ = false;
 	facing_ = FACING_DOWN;
+	hasPendingWarp_ = false;
+	moveLockFrames_ = 0;
 
 	// 初期向きを記憶
 	reverseFlg_ = initialReverseFlg_;
@@ -259,6 +261,27 @@ void Player::MoveController(void)
 	if (UpdateForcedMove())
 	{
 		return;
+	}
+
+	// ワープの 予約中は うごかない（暗転が おわるのを まつ）
+	if (hasPendingWarp_)
+	{
+		this->SetMoveState(MOVE_STATE_IDLE);
+		return;
+	}
+
+	// ワープの あと：方向キーを いったん はなすまで（または しばらく たつまで）止まっておく
+	if (moveLockFrames_ > 0)
+	{
+		InputManager* in = InputManager::GetInstance();
+		const bool holding = in->IsNew(KEY_INPUT_W) || in->IsNew(KEY_INPUT_A)
+			|| in->IsNew(KEY_INPUT_S) || in->IsNew(KEY_INPUT_D);
+		moveLockFrames_ = holding ? (moveLockFrames_ - 1) : 0;
+		if (holding)
+		{
+			this->SetMoveState(MOVE_STATE_IDLE);
+			return;
+		}
 	}
 
 	MoveState moveState = MOVE_STATE_IDLE;
@@ -505,23 +528,86 @@ void Player::MoveEnd(void)
 	float newPx, newPy;
 
 	// 現在のプレイヤーのワールド座標（GetWorldPosX, GetWorldPosY）を使ってチェック
-	if (StageManager::GetInstance()->CheckWarp(GetWorldPosX(), GetWorldPosY(), nextStageId, newPx, newPy))
+	//   すぐには とばずに 予約だけ する（GameScene が 画面を 暗くしてから ApplyWarp で とばす）
+	if (!hasPendingWarp_ && StageManager::GetInstance()->CheckWarp(GetWorldPosX(), GetWorldPosY(), nextStageId, newPx, newPy))
 	{
-		// ステージIDを指定してステージを切り替える
-		StageManager::GetInstance()->ChangeStage(nextStageId);
+		hasPendingWarp_ = true;
+		pendingStageId_ = nextStageId;
+		pendingX_ = newPx;
+		pendingY_ = newPy;
 
-		// プレイヤーの座標を移動先のピクセル座標へワープさせる
-		image_.pos.x = newPx;
-		image_.pos.y = newPy;
-
-		// ワープしたら 流されるのは おしまい（ワープ先の マスを「いま いる マス」に する）
+		// 流されている とちゅうでも ここで とまる
 		forceDx_ = 0;
 		forceDy_ = 0;
-		if (StageManager::GetInstance()->GetChipSizeX() > 0 && StageManager::GetInstance()->GetChipSizeY() > 0)
-		{
-			lastTileX_ = static_cast<int>(newPx) / StageManager::GetInstance()->GetChipSizeX();
-			lastTileY_ = static_cast<int>(newPy) / StageManager::GetInstance()->GetChipSizeY();
-		}
+	}
+}
+
+bool Player::TakePendingWarp(int& stageId, float& x, float& y)
+{
+	if (!hasPendingWarp_)
+	{
+		return false;
+	}
+	stageId = pendingStageId_;
+	x = pendingX_;
+	y = pendingY_;
+	hasPendingWarp_ = false;
+	return true;
+}
+
+void Player::ApplyWarp(float x, float y)
+{
+	// プレイヤーの座標を移動先のピクセル座標へワープさせる
+	image_.pos.x = x;
+	image_.pos.y = y;
+	hasPendingWarp_ = false;
+
+	// ワープしたら 流されるのは おしまい（ワープ先の マスを「いま いる マス」に する）
+	forceDx_ = 0;
+	forceDy_ = 0;
+	lastDirX_ = 0;
+	lastDirY_ = 0;
+	StageManager* sm = StageManager::GetInstance();
+	if (sm->GetChipSizeX() > 0 && sm->GetChipSizeY() > 0)
+	{
+		lastTileX_ = static_cast<int>(x) / sm->GetChipSizeX();
+		lastTileY_ = static_cast<int>(y) / sm->GetChipSizeY();
+	}
+	SetIdleAnim();
+}
+
+void Player::FaceStep(int dx, int dy)
+{
+	if (dx < 0)
+	{
+		facing_ = FACING_SIDE;
+		reverseFlg_ = true;
+	}
+	else if (dx > 0)
+	{
+		facing_ = FACING_SIDE;
+		reverseFlg_ = false;
+	}
+	else if (dy < 0)
+	{
+		facing_ = FACING_UP;
+	}
+	else if (dy > 0)
+	{
+		facing_ = FACING_DOWN;
+	}
+	SetIdleAnim();
+}
+
+void Player::GetFacingStep(int& dx, int& dy) const
+{
+	dx = 0;
+	dy = 0;
+	switch (facing_)
+	{
+	case FACING_UP:		dy = -1; break;
+	case FACING_DOWN:	dy = 1; break;
+	case FACING_SIDE:	dx = reverseFlg_ ? -1 : 1; break;
 	}
 }
 

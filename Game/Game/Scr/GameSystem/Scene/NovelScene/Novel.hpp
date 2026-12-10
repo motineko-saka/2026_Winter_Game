@@ -95,12 +95,15 @@ namespace Novel {
 			if (!f) { Warn("script not found: " + path); return false; }
 			std::stringstream ss; ss << f.rdbuf();
 			scriptPath_ = path;
-			return Parse(ss.str());
+			return Parse(preprocess ? preprocess(ss.str()) : ss.str());
 		}
 		bool LoadFromString(const std::string& text) {
 			scriptPath_.clear();
-			return Parse(text);
+			return Parse(preprocess ? preprocess(text) : text);
 		}
+
+		// Optional: rewrites the script text before parsing (e.g. replaces {player} with the player's name).
+		std::function<std::string(const std::string&)> preprocess;
 
 		bool IsFinished() const { return state_ == State::Finished; }
 		bool IsRunning()  const { return !IsFinished(); }
@@ -184,6 +187,7 @@ namespace Novel {
 		void SetGlobalFlags(std::map<std::string, int>* g) { globals_ = g; }
 
 		void Wait(int ms) { waitMs_ = ms; state_ = State::Wait; }
+		void ClearPage() { page_.clear(); chars_.clear(); }	// メッセージを けす（フィールドの 人が うごく あいだ）
 
 		const std::vector<std::string>& Warnings() const { return warnings_; }
 		std::function<void(const std::string&)> onWarning;
