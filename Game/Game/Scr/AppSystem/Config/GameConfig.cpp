@@ -74,6 +74,10 @@ void GameConfig::Load(void)
 		{
 			moveEffect_ = (ToIntOr(c[1], moveEffect_ ? 1 : 0) != 0);
 		}
+		else if (c[0] == "battle_style")
+		{
+			SetBattleStyle(ToIntOr(c[1], battleStyle_));
+		}
 	}
 }
 
@@ -94,6 +98,7 @@ bool GameConfig::Save(void) const
 	}
 	ofs << "text_speed," << textSpeed_ << "\n";
 	ofs << "move_effect," << (moveEffect_ ? 1 : 0) << "\n";
+	ofs << "battle_style," << battleStyle_ << "\n";
 	return static_cast<bool>(ofs);
 }
 

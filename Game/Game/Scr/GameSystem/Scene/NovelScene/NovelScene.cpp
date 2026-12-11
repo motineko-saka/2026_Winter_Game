@@ -11,6 +11,7 @@
 #include "../../Object/Monster/MonsterData.h"
 #include "../../Object/Monster/MonsterParty.h"
 #include "../../Object/Item/Inventory.h"
+#include "../../Object/Monster/MonsterDex.h"
 #include "../../Flag/GameFlags.h"
 #include "../../Object/NPC/TrainerData.h"
 
@@ -144,6 +145,10 @@ void NovelScene::Update(void)
 		if (result == BattleScene::Result::WIN)
 		{
 			value = 1;
+			if (onPrize_ && battle_->GetPrize() > 0)
+			{
+				onPrize_(battle_->GetPrize());	// トレーナー戦の 賞金
+			}
 		}
 		else if (result == BattleScene::Result::LOSE)
 		{
@@ -224,6 +229,87 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		return true;
 	}
 
+	// @trade ほしい図鑑番号 あげる図鑑番号 レベル [ニックネーム]
+	//   手持ちの さいしょの「ほしい」モンスターと こうかんする。結果は 変数 trade_result（1=した 0=いない）
+	if (name == "trade")
+	{
+		if (args.size() < 3)
+		{
+			return false;
+		}
+		const int want = std::atoi(args[0].c_str());
+		const int give = std::atoi(args[1].c_str());
+		const int level = std::atoi(args[2].c_str());
+		int index = -1;
+		for (int i = 0; i < party_->GetCount(); i++)
+		{
+			if (party_->Get(i)->monsterId == want)
+			{
+				index = i;
+				break;
+			}
+		}
+		MonsterInstance monster;
+		if (index < 0 || !MonsterParty::Create(*data_, give, level, monster))
+		{
+			novel_.SetVar("trade_result", 0);
+			return true;
+		}
+		if (args.size() > 3 && !args[3].empty())
+		{
+			monster.nickname = args[3];
+		}
+		*party_->Get(index) = monster;
+		if (dex_ != nullptr)
+		{
+			dex_->MarkCaught(give);
+		}
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_ITEM);
+		novel_.SetVar("trade_result", 1);
+		return true;
+	}
+
+	// @check has 図鑑番号 ／ @check lead 図鑑番号 ／ @check dex 数 ／ @check item 道具番号 [数]
+	//   しらべた 結果は 変数 check（1=あてはまる 0=ちがう）。図鑑の 数は 変数 dex_count にも 入る
+	if (name == "check")
+	{
+		if (args.size() < 2)
+		{
+			return false;
+		}
+		const std::string& kind = args[0];
+		const int value = std::atoi(args[1].c_str());
+		bool ok = false;
+		if (kind == "has")
+		{
+			for (int i = 0; i < party_->GetCount() && !ok; i++)
+			{
+				ok = (party_->Get(i)->monsterId == value);
+			}
+		}
+		else if (kind == "lead")
+		{
+			ok = party_->GetCount() > 0 && party_->Get(0)->monsterId == value;
+		}
+		else if (kind == "dex")
+		{
+			const int count = (dex_ != nullptr) ? dex_->CountCaught() : 0;
+			novel_.SetVar("dex_count", count);
+			ok = (count >= value);
+		}
+		else if (kind == "item")
+		{
+			const int need = (args.size() > 2) ? std::atoi(args[2].c_str()) : 1;
+			ok = (inventory_ != nullptr && inventory_->Has(value, need));
+		}
+		else
+		{
+			return false;
+		}
+		novel_.SetVar("check", ok ? 1 : 0);
+		return true;
+	}
+
 	// @nickname （直前の @give で もらった モンスターに 名前を つける）
 	if (name == "nickname")
 	{
@@ -274,6 +360,10 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		battle_->Setup(data_, party_, std::atoi(args[0].c_str()), std::atoi(args[1].c_str()));
 		battle_->SetItems(items_, inventory_);
 		battle_->SetDex(dex_);
+		if (box_ != nullptr)
+		{
+			battle_->SetBox(box_);
+		}
 		battle_->SetPlayerImages({
 		"Data/Image/Player/1.png",
 		"Data/Image/Player/2.png",
@@ -304,6 +394,10 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		battle_->SetupTrainer(data_, party_, trainer);
 		battle_->SetItems(items_, inventory_);
 		battle_->SetDex(dex_);
+		if (box_ != nullptr)
+		{
+			battle_->SetBox(box_);
+		}
 		battle_->SetPlayerImages({
 		"Data/Image/Player/1.png",
 		"Data/Image/Player/2.png",

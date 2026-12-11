@@ -65,6 +65,9 @@ public:
 	// 「トレーナー」画面に出す プレイじかん（秒）
 	void SetPlayTime(int seconds) { playSeconds_ = seconds; }
 
+	// つぎの もくてき（メニューの 左に 出す。から なら 出さない）
+	void SetObjective(const std::string& text) { objective_ = text; }
+
 private:
 
 	// 今どの画面か
@@ -174,6 +177,7 @@ private:
 	const ItemData* items_ = nullptr;
 	MonsterBox* box_ = nullptr;			// ボックス（外部から渡される）
 	const MonsterDex* dex_ = nullptr;	// 図鑑（外部から渡される）
+	std::string objective_;				// つぎの もくてき
 	int money_ = -1;					// おかね（-1なら表示しない）
 	int rosario_ = 0;					// 持っているロザリオの数
 	int rosarioMax_ = 0;				// ロザリオの数（パレスの数）

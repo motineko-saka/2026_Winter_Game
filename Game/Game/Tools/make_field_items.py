@@ -239,6 +239,8 @@ def main():
             gv, ov = g[y][x], (o[y][x] if o else -1)
             if gv in ROAD or gv in gimmick or gv in DOORS or ov != -1:
                 continue
+            if o and (o[y - 1][x] == 1010 or o[y][x + 1] == 1013 or o[y][x - 1] == 1014):
+                continue                                  # 段差の おりる ところには おかない
             walls = sum(1 for dx, dy in DIRS if not walk(x + dx, y + dy, set()))
             if walls >= 4:
                 continue
@@ -260,6 +262,9 @@ def main():
                 continue
             now = {k for k, ok in satisfied(seen) if ok}
             if not need <= now:
+                continue
+            # 行けて いた マスは ぜんぶ 行けたまま（段差の 下などが ふくろ小路に なって 出られなく ならない ように）
+            if not (base - extra) <= seen:
                 continue
             placed.append((x, y))
         if len(placed) < count:

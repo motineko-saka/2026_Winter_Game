@@ -34,6 +34,9 @@ public:
 	// 床の しかけで 流されている とちゅうか
 	bool IsForcedMoving(void) const { return forceDx_ != 0 || forceDy_ != 0; }
 
+	// 段差を とびおりている とちゅうか
+	bool IsJumping(void) const { return jumpFrame_ > 0; }
+
 	// ---------- ワープ（扉・階段） ----------
 	// ワープの マスに 乗ったら、すぐには とばずに「予約」する（GameScene が 暗転してから ApplyWarp を よぶ）
 	//   予約が あれば true を かえして、行き先を 入れる（予約は 消える）
@@ -89,6 +92,12 @@ private:
 	int lastTileY_ = -1;
 	int lastDirX_ = 0;					// 前の フレームに 進んだ 向き
 	int lastDirY_ = 0;
+
+	// 段差の ジャンプ
+	bool TryStartLedgeJump(int dx, int dy);		// 進めなかった 向きに 段差が あれば とぶ
+	int jumpFrame_ = 0;					// のこりフレーム（0 なら とんでいない）
+	float jumpStepX_ = 0.0f;			// 1フレームに すすむ 量
+	float jumpStepY_ = 0.0f;
 
 	// ワープの 予約
 	bool hasPendingWarp_ = false;

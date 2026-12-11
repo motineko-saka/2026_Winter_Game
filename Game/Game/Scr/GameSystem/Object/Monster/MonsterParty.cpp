@@ -153,10 +153,13 @@ namespace
 
 		// 持ち物・個体値・努力値（"H21," "I1/2/3/4/5/6," "E…," の形のときだけ。どれも 省略できる）
 		int heldItemId = 0;
+		int ballId = 0;
+		int nature = -1;
+		int abilitySlot = -1;
 		std::array<int, STAT_COUNT> iv{};
 		std::array<int, STAT_COUNT> ev{};
 		bool hasIv = false;
-		for (int guard = 0; guard < 3; guard++)
+		for (int guard = 0; guard < 6; guard++)
 		{
 			const size_t comma = nickname.find(',');
 			if (comma == std::string::npos || comma < 2)
@@ -168,6 +171,18 @@ namespace
 			if (token[0] == 'H' && ToIntStrict(token.substr(1), value) && value > 0)
 			{
 				heldItemId = value;
+			}
+			else if (token[0] == 'B' && ToIntStrict(token.substr(1), value) && value > 0)
+			{
+				ballId = value;		// つかまえた 宝珠（ふるい セーブには ない）
+			}
+			else if (token[0] == 'N' && ToIntStrict(token.substr(1), value) && value >= 0 && value < MonsterParty::NATURE_COUNT)
+			{
+				nature = value;		// せいかく（ふるい セーブには ない）
+			}
+			else if (token[0] == 'A' && ToIntStrict(token.substr(1), value) && value >= 0 && value <= 1)
+			{
+				abilitySlot = value;	// とくせいの どちらか（ふるい セーブには ない）
 			}
 			else if (token[0] == 'I' && ParseSix(token.substr(1), iv, MonsterParty::IV_MAX))
 			{
@@ -217,6 +232,20 @@ namespace
 		out.currentHp = std::max(0, std::min(nums[3], maxHp));
 		out.ailment = static_cast<StatusAilment>(nums[4]);
 		out.heldItemId = heldItemId;
+		if (ballId > 0)
+		{
+			out.ballId = ballId;
+		}
+		// せいかく・とくせいが なかった 古いセーブ：ここで きめる（つぎの セーブから のこる）
+		MonsterParty::RollNature(out);
+		if (nature >= 0)
+		{
+			out.nature = nature;
+		}
+		if (abilitySlot >= 0)
+		{
+			out.abilitySlot = abilitySlot;
+		}
 
 		for (size_t i = 0; i < out.moves.size(); i++)
 		{
@@ -362,6 +391,7 @@ bool MonsterParty::Create(const MonsterData& data, int monsterId, int level, Mon
 	out.level = level;
 	out.exp = MonsterGrowth::GetExpForLevel(master->growthRate, level);	// そのレベルの最低経験値
 	RollIvs(out);								// 個体値は 生まれたときに きまる
+	RollNature(out);							// せいかく・とくせいも 生まれたときに きまる
 	out.currentHp = CalcMaxHp(*master, out);
 	out.ailment = StatusAilment::NONE;
 
@@ -440,7 +470,79 @@ int MonsterParty::CalcStat(const MonsterMasterData& master, const MonsterInstanc
 	const int iv = std::max(0, std::min(monster.iv[stat], IV_MAX));
 	const int ev = std::max(0, std::min(monster.ev[stat], EV_MAX));
 	const int core = (BaseOf(master, stat) * 2 + iv + ev / 4) * level / 100;
-	return (stat == STAT_HP) ? core + level + 10 : core + 5;
+	if (stat == STAT_HP)
+	{
+		return core + level + 10;
+	}
+	int value = core + 5;
+	if (stat == NatureUpStat(monster.nature))
+	{
+		value = value * 110 / 100;
+	}
+	else if (stat == NatureDownStat(monster.nature))
+	{
+		value = value * 90 / 100;
+	}
+	return value;
+}
+
+namespace
+{
+	// せいかくで かわる 能力の ならび（番号 n：n/5 が あがる、n%5 が さがる）
+	const int NATURE_STATS[5] = { STAT_ATK, STAT_DEF, STAT_SPATK, STAT_SPDEF, STAT_SPD };
+	const char* const NATURE_NAMES[MonsterParty::NATURE_COUNT] =
+	{
+		"ひたむき", "むてっぽう", "ちからじまん", "けんかっぱやい", "どっしり",
+		"やさしい", "かたぶつ", "がんじょう", "いじっぱり", "のんびりや",
+		"ものしり", "ゆめみがち", "まじめ", "うっかりや", "ていねい",
+		"しとやか", "きまぐれ", "しんちょう", "おじょうさま", "おおらか",
+		"おくびょう", "せっかち", "ようき", "むじゃき", "すなお",
+	};
+}
+
+const char* MonsterParty::NatureName(int nature)
+{
+	return (nature >= 0 && nature < NATURE_COUNT) ? NATURE_NAMES[nature] : "";
+}
+
+int MonsterParty::NatureUpStat(int nature)
+{
+	if (nature < 0 || nature >= NATURE_COUNT || nature / 5 == nature % 5)
+	{
+		return -1;
+	}
+	return NATURE_STATS[nature / 5];
+}
+
+int MonsterParty::NatureDownStat(int nature)
+{
+	if (nature < 0 || nature >= NATURE_COUNT || nature / 5 == nature % 5)
+	{
+		return -1;
+	}
+	return NATURE_STATS[nature % 5];
+}
+
+const char* MonsterParty::StatShortName(int stat)
+{
+	switch (stat)
+	{
+	case STAT_HP:		return "HP";
+	case STAT_ATK:		return "こうげき";
+	case STAT_DEF:		return "ぼうぎょ";
+	case STAT_SPATK:	return "とくこう";
+	case STAT_SPDEF:	return "とくぼう";
+	case STAT_SPD:		return "すばやさ";
+	default:			return "";
+	}
+}
+
+void MonsterParty::RollNature(MonsterInstance& monster)
+{
+	std::uniform_int_distribution<int> nature(0, NATURE_COUNT - 1);
+	std::uniform_int_distribution<int> slot(0, 1);
+	monster.nature = nature(Rng());
+	monster.abilitySlot = slot(Rng());
 }
 
 void MonsterParty::RollIvs(MonsterInstance& monster)
@@ -598,6 +700,15 @@ std::string MonsterParty::ToSaveLine(const MonsterInstance& monster)
 	{
 		oss << ",H" << monster.heldItemId;	// 持ち物
 	}
+	if (monster.ballId > 0)
+	{
+		oss << ",B" << monster.ballId;		// つかまえた 宝珠
+	}
+	if (monster.nature >= 0)
+	{
+		oss << ",N" << monster.nature;		// せいかく
+	}
+	oss << ",A" << monster.abilitySlot;		// とくせいの どちらか
 	// 個体値・努力値
 	oss << ",I";
 	for (int i = 0; i < STAT_COUNT; i++)

@@ -33,6 +33,10 @@ namespace
 	// すべる床・矢印の 床で 流される はやさ（ピクセル／フレーム。マスの 大きさ 64 を わりきれる 数）
 	const float FORCE_SPEED = 8.0f;
 
+	// 段差の ジャンプ：かかる フレームと とぶ 高さ（ピクセル）
+	const int JUMP_FRAMES = 22;
+	const float JUMP_HEIGHT = 18.0f;
+
 	// 角に 少しだけ ひっかかったときに、自動で ずらして とおす 量（ピクセル）
 	const int CORNER_ASSIST = 20;
 
@@ -110,6 +114,17 @@ void Player::Draw(void)
 	// 修正：ワールド座標 → スクリーン座標 に変換して描画
 	int screenX = Camera2D::GetInstance()->WorldToScreenX(GetWorldPosX());
 	int screenY = Camera2D::GetInstance()->WorldToScreenY(GetWorldPosY());
+
+	// 段差を とんでいる とちゅう：足もとに かげ、からだは 上に うく
+	if (jumpFrame_ > 0)
+	{
+		const float t = 1.0f - static_cast<float>(jumpFrame_) / JUMP_FRAMES;
+		const int lift = static_cast<int>(JUMP_HEIGHT * std::sin(t * 3.14159265f));
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 110);
+		DrawOval(screenX, screenY + 14, 10, 4, GetColor(0, 0, 0), TRUE);
+		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+		screenY -= lift;
+	}
 
 	DrawRotaGraph(
 		screenX,
@@ -257,6 +272,15 @@ void Player::MoveController(void)
 	movedPos_.x = 0.0f;
 	movedPos_.y = 0.0f;
 
+	// 段差を とんでいる とちゅう（キーは きかない）
+	if (jumpFrame_ > 0)
+	{
+		movedPos_.x = jumpStepX_;
+		movedPos_.y = jumpStepY_;
+		jumpFrame_--;
+		return;
+	}
+
 	// すべる床・矢印の 床で 流されている あいだは、キーで うごかせない
 	if (UpdateForcedMove())
 	{
@@ -349,6 +373,8 @@ void Player::MoveController(void)
 
 	// 進む先で 足もとの 四角が 通れない マスに かかるなら 止まる（向きとアニメーションはそのまま）
 	//   ただし 角に 少しだけ ひっかかっている ときは、横（縦）に ずらして とおれるように する
+	const int wantDx = (movedPos_.x > 0.0f) ? 1 : ((movedPos_.x < 0.0f) ? -1 : 0);
+	const int wantDy = (movedPos_.y > 0.0f) ? 1 : ((movedPos_.y < 0.0f) ? -1 : 0);
 	if (movedPos_.x != 0.0f || movedPos_.y != 0.0f)
 	{
 		const float x = image_.pos.x;
@@ -382,12 +408,51 @@ void Player::MoveController(void)
 		}
 	}
 
+	// 進めなかった 向きに 段差が あれば とびおりる
+	if (movedPos_.x == 0.0f && movedPos_.y == 0.0f && (wantDx != 0 || wantDy != 0) && TryStartLedgeJump(wantDx, wantDy))
+	{
+		this->SetMoveState(moveState);
+		return;
+	}
+
 	// 進んだ 向きを おぼえる（すべる床に 入った ときの 向きに つかう）
 	lastDirX_ = (movedPos_.x > 0.0f) ? 1 : ((movedPos_.x < 0.0f) ? -1 : 0);
 	lastDirY_ = (movedPos_.y > 0.0f) ? 1 : ((movedPos_.y < 0.0f) ? -1 : 0);
 
 	// 移動状態をセット
 	this->SetMoveState(moveState);
+}
+
+// 段差：下・左・右 に すすもうとして とまったとき、その さきが 同じ 向きの 段差なら 2マス さきへ とぶ
+bool Player::TryStartLedgeJump(int dx, int dy)
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0 || dy < 0)
+	{
+		return false;	// 上には とべない
+	}
+	const int tx = static_cast<int>(image_.pos.x) / csx;
+	const int ty = static_cast<int>(image_.pos.y) / csy;
+	const int need = (dy > 0) ? 1 : ((dx < 0) ? 2 : 3);
+	if (sm->GetLedgeDir(tx + dx, ty + dy) != need)
+	{
+		return false;
+	}
+	// （マスの まんなかから ずれていても とべる。おりる ときは マスの まんなかへ よせる）
+	const float landX = static_cast<float>((tx + dx * 2) * csx + csx / 2);
+	const float landY = static_cast<float>((ty + dy * 2) * csy + csy / 2);
+	if (HitBlocked(landX, landY))
+	{
+		return false;	// おりる ところが ふさがっている
+	}
+	jumpFrame_ = JUMP_FRAMES;
+	jumpStepX_ = (landX - image_.pos.x) / JUMP_FRAMES;
+	jumpStepY_ = (landY - image_.pos.y) / JUMP_FRAMES;
+	forceDx_ = 0;
+	forceDy_ = 0;
+	return true;
 }
 
 bool Player::UpdateForcedMove(void)

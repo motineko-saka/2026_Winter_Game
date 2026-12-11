@@ -1,0 +1,15 @@
+// 町の イベント（Tools/make_world_detail.py）：momfriend
+@if $wd_momfriend done
+#おかあさんの ともだち
+あら、たびに でるの？\nおかあさんから きいてるわよ。これ もっていきなさい。
+@item 1 5
+@on wd_momfriend
+#ナレーション
+やくそうを 5こ てにいれた！
+#{player}
+まあ！　ありがとう ございますわ～！
+@jump fin
+*done
+#おかあさんの ともだち
+けがを したら すぐ つかうのよ。
+*fin

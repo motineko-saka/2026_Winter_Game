@@ -603,6 +603,13 @@ void GameScene::Update(void)
 		stageNameTimer_--;
 	}
 
+	// 相打ちで 勝った などで、手持ちが みんな たおれたまま フィールドに もどってきたら 全滅あつかい
+	if (defeatPhase_ == DefeatPhase::NONE && battle_ == nullptr
+		&& monsterParty_.GetCount() > 0 && !monsterParty_.HasAlive())
+	{
+		StartDefeat();
+	}
+
 	// 全滅演出中は操作を受け付けない
 	if (defeatPhase_ != DefeatPhase::NONE)
 	{
@@ -642,6 +649,7 @@ void GameScene::Update(void)
 		pause->SetDex(&dex_);				// メニューの「ずかん」で開けるように
 		pause->SetPlayerInfo(money_, palaceData_.SyncRosarioFlags(flags_), palaceData_.GetRequiredRosarios());
 		pause->SetPlayTime(playFrames_ / 60);	// 「トレーナー」画面の プレイじかん
+		pause->SetObjective(GetObjectiveText());	// メニューに「つぎの もくてき」
 		SceneManager::GetInstance()->PushScene(pause);
 	}
 
@@ -755,6 +763,9 @@ void GameScene::Update(void)
 	// プレイヤーのワールド座標を渡す
 	Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
 
+	// なみのり：足もとが 水なら なみのり中（ワープで 水の 上に 来たときも）、陸に あがったら おわり
+	UpdateSurf();
+
 	// マップ上のイベント（手持ちがいなくても動く）
 	if (CheckEvents())
 	{
@@ -763,6 +774,12 @@ void GameScene::Update(void)
 
 	// かぎの かかった 扉（中に 入れない 家）を 調べた
 	if (CheckLockedDoor())
+	{
+		return;
+	}
+
+	// 水の ほうを 向いて しらべた：なみのり
+	if (CheckSurfStart())
 	{
 		return;
 	}
@@ -804,6 +821,7 @@ void GameScene::Draw(void)
 	DrawTrainers();
 	DrawEvents();
 	DrawStoryActors(true);		// プレイヤーより うえ（おく）に いる 人
+	DrawSurfRide();				// なみのり中の のりもの（プレイヤーの 下）
 	player_->Draw();
 	DrawStoryActors(false);		// プレイヤーより した（てまえ）に いる 人・ふきだし
 
@@ -924,6 +942,8 @@ void GameScene::StartStory(const std::string& scriptPath, const std::string& scr
 	}
 	novel->SetOnHeal([this]() { RememberHealPoint(); });	// 台本の @heal で回復したら、ここを復活地点にする
 	novel->SetDex(&dex_);
+	novel->SetBox(&monsterBox_);							// 手持ちが いっぱいでも つかまえた モンスターは ボックスへ
+	novel->SetOnPrize([this](int prize) { money_ += prize; });	// 台本の トレーナー戦でも 賞金を もらう
 	novel->SetTrainers(&trainerData_);	// 台本の @trainer（はかせとの お試しバトル）
 	novel->SetExtraCommand([this](const std::string& name, const std::vector<std::string>& args)
 		{
@@ -939,6 +959,46 @@ bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::s
 {
 	if (StoryActorCommand(name, args))
 	{
+		return true;
+	}
+
+	// @berry きのみの木の番号 道具番号 [数]：プレイ時間で 30分 ごとに 実が なる（さいしょは すぐ とれる）
+	//   とれたら フラグ berry_ok が 1（台本で「@if $berry_ok とれた」）
+	if (name == "berry")
+	{
+		if (args.size() < 2)
+		{
+			return false;
+		}
+		const std::string key = "berry_" + args[0];
+		const int minutes = playFrames_ / 3600 + 1;			// 0 は「まだ とっていない」に つかう
+		const int last = flags_.Get(key);
+		const bool ripe = (last == 0) || (minutes - last >= BERRY_MINUTES);
+		if (ripe)
+		{
+			inventory_.Add(std::atoi(args[1].c_str()), (args.size() > 2) ? std::max(1, std::atoi(args[2].c_str())) : 1);
+			flags_.Set(key, minutes);
+		}
+		flags_.Set("berry_ok", ripe ? 1 : 0);
+		return true;
+	}
+
+	// @surf：なみのりを はじめる（向いている 水の マスへ のる）
+	if (name == "surf")
+	{
+		StageManager* sm = StageManager::GetInstance();
+		const int csx = sm->GetChipSizeX();
+		const int csy = sm->GetChipSizeY();
+		int dx = 0, dy = 0;
+		player_->GetFacingStep(dx, dy);
+		const int tx = player_->GetWorldPosX() / csx + dx;
+		const int ty = player_->GetWorldPosY() / csy + dy;
+		if (csx > 0 && csy > 0 && sm->IsWaterTile(tx, ty))
+		{
+			sm->SetSurfing(true);
+			player_->SetWorldPos(static_cast<float>(tx * csx + csx / 2), static_cast<float>(ty * csy + csy / 2));
+			Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
+		}
 		return true;
 	}
 
@@ -1678,6 +1738,52 @@ void GameScene::CheckBattleResult(void)
 	}
 }
 
+// つぎの もくてき：Data/CSVData/Objective.csv を 上から しらべて、条件が あう 最初の 行の 文
+// （ファイルが ない・どれも あわない ときは から。{rosario} は ロザリオの 数、{player} は 名前に かわる）
+std::string GameScene::GetObjectiveText(void)
+{
+	if (!objectivesLoaded_)
+	{
+		objectivesLoaded_ = true;
+		std::ifstream ifs("Data/CSVData/Objective.csv");
+		std::string line;
+		while (std::getline(ifs, line))
+		{
+			if (!line.empty() && line.back() == '\r')
+			{
+				line.pop_back();
+			}
+			if (line.empty() || line[0] == '#')
+			{
+				continue;
+			}
+			const size_t comma = line.find(',');
+			if (comma == std::string::npos)
+			{
+				continue;
+			}
+			objectives_.emplace_back(line.substr(0, comma), line.substr(comma + 1));
+		}
+	}
+
+	palaceData_.SyncRosarioFlags(flags_);
+	for (const auto& row : objectives_)
+	{
+		if (!flags_.Check(row.first))
+		{
+			continue;
+		}
+		std::string text = row.second;
+		const std::string key = "{rosario}";
+		for (size_t p = text.find(key); p != std::string::npos; p = text.find(key))
+		{
+			text.replace(p, key.size(), std::to_string(flags_.Get("rosario")));
+		}
+		return PlayerProfile::Apply(text);
+	}
+	return "";
+}
+
 void GameScene::StartDefeat(void)
 {
 	defeatPhase_ = DefeatPhase::FADE_OUT;
@@ -2170,8 +2276,8 @@ bool GameScene::CheckTrainerTalk(void)
 		int oy = s.tileY;
 		GetTrainerTile(s, ox, oy);
 
-		// 上下左右のとなり（イベントの ACTION と同じ判定）
-		if (std::abs(px - ox) + std::abs(py - oy) == 1)
+		// 向いている ほうの すぐ前（イベントの ACTION と同じ判定）
+		if (std::abs(px - ox) + std::abs(py - oy) == 1 && IsActionReachable(ox, oy))
 		{
 			// 話しかけられたら、プレイヤーのほうを向く
 			TrainerDir face;
@@ -2437,8 +2543,8 @@ bool GameScene::CheckEvents(void)
 		switch (e.trigger)
 		{
 		case EventTrigger::ACTION:
-			// 同じマス、または上下左右の隣で、決定キーを押した
-			fire = actionKey && (std::abs(px - e.tileX) + std::abs(py - e.tileY) <= 1);
+			// 同じマスか、向いている ほうの すぐ前で 決定キーを押した
+			fire = actionKey && IsActionReachable(e.tileX, e.tileY);
 			break;
 		case EventTrigger::TOUCH:
 			fire = tileChanged && px == e.tileX && py == e.tileY;
@@ -2876,6 +2982,148 @@ void GameScene::DrawArrival(void) const
 // ---------------------------------------------------------------------------
 // かぎの かかった 扉（WarpList.csv に 行き先の ない 扉）
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// なみのり
+// ---------------------------------------------------------------------------
+
+// 話しかけ・しらべる が とどくか：同じマス、または 向いている ほうの すぐ前（中心どうしが 0.85マス いない）
+// （まえは「となりの マス」なら どこでも よかったので、マスの はしに いると はなれていても 話しかけられた）
+bool GameScene::IsActionReachable(int tileX, int tileY) const
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0)
+	{
+		return false;
+	}
+	const int px = player_->GetWorldPosX();
+	const int py = player_->GetWorldPosY();
+	if (px / csx == tileX && py / csy == tileY)
+	{
+		return true;
+	}
+	int fx = 0, fy = 0;
+	player_->GetFacingStep(fx, fy);
+	const float dx = static_cast<float>(tileX * csx + csx / 2 - px);
+	const float dy = static_cast<float>(tileY * csy + csy / 2 - py);
+	const float along = dx * fx + dy * fy;					// 向いている ほうへの きょり
+	const float side = std::abs(dx * fy) + std::abs(dy * fx);	// よこの ずれ
+	const float size = static_cast<float>((fx != 0) ? csx : csy);
+	return along > 0.0f && along <= size * 0.85f && side <= size * 0.6f;
+}
+
+void GameScene::UpdateSurf(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0)
+	{
+		return;
+	}
+	const bool water = sm->IsWaterTile(player_->GetWorldPosX() / csx, player_->GetWorldPosY() / csy);
+	if (sm->IsSurfing() != water)
+	{
+		sm->SetSurfing(water);
+	}
+}
+
+std::string GameScene::SurfUserName(void) const
+{
+	for (int i = 0; i < monsterParty_.GetCount(); i++)
+	{
+		const MonsterInstance* m = monsterParty_.Get(i);
+		for (const MoveSlot& s : m->moves)
+		{
+			if (s.moveId == SURF_MOVE_ID)
+			{
+				return m->nickname;
+			}
+		}
+	}
+	return "";
+}
+
+bool GameScene::CheckSurfStart(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	if (sm->IsSurfing())
+	{
+		return false;
+	}
+	const InputManager* input = InputManager::GetInstance();
+	const bool actionKey = input->IsTrgDown(KEY_INPUT_RETURN)
+		|| input->IsTrgDown(KEY_INPUT_SPACE)
+		|| input->IsTrgDown(KEY_INPUT_Z);
+	if (!actionKey)
+	{
+		return false;
+	}
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	if (csx <= 0 || csy <= 0)
+	{
+		return false;
+	}
+	int dx = 0, dy = 0;
+	player_->GetFacingStep(dx, dy);
+	const int tx = player_->GetWorldPosX() / csx + dx;
+	const int ty = player_->GetWorldPosY() / csy + dy;
+	if (!sm->IsWaterTile(tx, ty))
+	{
+		return false;
+	}
+
+	const std::string who = SurfUserName();
+	std::string s;
+	s += "#ナレーション\n";
+	if (who.empty())
+	{
+		s += "うみが ひろがっている。\\nなみのりが できれば わたれそうだ。\n";
+	}
+	else
+	{
+		s += "うみが ひろがっている。\\n" + who + "の なみのりで わたりますか？\n";
+		s += "@choice \"はい\" yes \"いいえ\" no\n";
+		s += "*yes\n";
+		s += "#{player}\n";
+		s += "では " + who + "、おねがいしますわね！\\nいざ、うみへ～！\n";
+		s += "@surf\n";
+		s += "*no\n";
+	}
+	StartStory("", s);
+	return true;
+}
+
+void GameScene::DrawSurfRide(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	if (!sm->IsSurfing())
+	{
+		return;
+	}
+	Camera2D* cam = Camera2D::GetInstance();
+	const int csx = sm->GetChipSizeX();
+	const int csy = sm->GetChipSizeY();
+	const int x = cam->WorldToScreenX(player_->GetWorldPosX());
+	const int bob = static_cast<int>(2.0 * std::sin(playFrames_ / 12.0));
+	const int y = cam->WorldToScreenY(player_->GetWorldPosY()) + csy / 4 + bob;
+	const int rx = csx * 9 / 20;
+	const int ry = csy / 5;
+
+	// なみの わ（ひろがって きえる）
+	const int t = playFrames_ % 60;
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 200 - t * 3);
+	DrawOval(x, y + ry / 2, rx + t / 3, ry + t / 6, GetColor(230, 245, 255), FALSE);
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+	// 宝珠の いかだ（しんじゅいろの からと ふち）
+	DrawOval(x, y + 3, rx, ry, GetColor(40, 60, 110), TRUE);
+	DrawOval(x, y, rx, ry, GetColor(245, 230, 240), TRUE);
+	DrawOval(x, y, rx, ry, GetColor(180, 120, 160), FALSE);
+	DrawOval(x - rx / 3, y - ry / 3, rx / 4, ry / 3, GetColor(255, 255, 255), TRUE);
+}
 
 bool GameScene::CheckLockedDoor(void)
 {

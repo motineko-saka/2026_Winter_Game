@@ -81,7 +81,10 @@ private:
 	void FinishTrainerEvent(void);							// 演出が終わったので、トレーナー戦を始める
 	void GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY) const;	// トレーナーが今立っているマス
 	void StartTrainerBattle(const TrainerSpawn& spawn);		// トレーナー戦を始める
-	std::string BuildRematchScript(int trainerId) const;	// 倒したトレーナーに話しかけたときの「再戦する？ はい／いいえ」の台本
+	std::string BuildRematchScript(int trainerId) const;
+	std::string GetObjectiveText(void);					// つぎの もくてき（Objective.csv の 条件が あう 最初の 行）
+	std::vector<std::pair<std::string, std::string>> objectives_;	// Objective.csv（条件, 文）
+	bool objectivesLoaded_ = false;	// 倒したトレーナーに話しかけたときの「再戦する？ はい／いいえ」の台本
 	bool CheckTrainerTalk(void);			// 隣のトレーナーに話しかけたら勝負（視線0のトレーナーはこれでしか始まらない）
 	bool CheckTrainerSight(void);							// プレイヤーがトレーナーに見つかったか（見つかったら戦闘開始）
 	void RebuildTrainerBlocks(void);						// トレーナーと、画像つきイベントが立っているマスを通行不可にする
@@ -276,4 +279,13 @@ private:
 	// ---------- かぎの かかった 扉（中に 入れない 家） ----------
 	bool CheckLockedDoor(void);					// 向いている 扉を 調べたら ひとこと 出す（出したら true）
 	std::string BuildLockedDoorScript(int stageId, int tileX, int tileY) const;
+
+	// ---------- なみのり ----------
+	static const int BERRY_MINUTES = 30;			// きのみが また なるまでの プレイ時間（分）
+	static const int SURF_MOVE_ID = 1001;		// なみのり（Tools/make_battle_ext.py の SURF_MOVE_ID と そろえる）
+	bool IsActionReachable(int tileX, int tileY) const;	// 話しかけ・しらべる が とどくか（向いている ほうの すぐ前）
+	void UpdateSurf(void);						// 足もとが 水なら なみのり中、陸なら おわり
+	bool CheckSurfStart(void);					// 水の ほうを 向いて しらべたら「なみのりを つかいますか？」
+	std::string SurfUserName(void) const;		// なみのりを おぼえている 手持ち（いなければ 空）
+	void DrawSurfRide(void);					// なみのり中：プレイヤーの 下に のりもの（宝珠の いかだ）
 };

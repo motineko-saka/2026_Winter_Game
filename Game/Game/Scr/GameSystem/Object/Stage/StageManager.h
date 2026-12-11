@@ -120,6 +120,17 @@ public:
 	// 四角（ワールド座標の 左・上・右・下）が 通れない マスに 少しでも かかっていれば true
 	bool IsAreaBlocked(float left, float top, float right, float bottom) const;
 
+	// ---------- なみのり ----------
+	// 水の マス（海・池。チップ 6,7,8,16,17,18,27,28）か。オブジェクトが のっていれば false
+	bool IsWaterTile(int tileX, int tileY) const;
+	// なみのり中は 水の マスを 通れる（陸にも 上がれる）
+	void SetSurfing(bool on) { surfing_ = on; }
+	bool IsSurfing(void) const { return surfing_; }
+
+	// ---------- 段差（上から だけ とびおりられる） ----------
+	// その マスの 段差の 向き：0=なし 1=下へ 2=左へ 3=右へ（チップ 1010/1013/1014。Tools/make_world_detail.py）
+	int GetLedgeDir(int tileX, int tileY) const;
+
 	// デバッグ用：ワールド座標のマスと、そのマスのチップ番号を取得する（マップの外ならfalse）
 	bool GetChipNos(float worldX, float worldY, int& outTileX, int& outTileY, int& outGround, int& outObject) const;
 
@@ -222,6 +233,7 @@ private:
 
 	// 追加の通行不可マス（マス座標）
 	std::set<std::pair<int, int>> extraBlockTiles_;
+	bool surfing_ = false;		// なみのり中
 
 	// かぎの かかった 扉の マス（ChangeStage で 作りなおす）
 	std::set<std::pair<int, int>> lockedDoorTiles_;

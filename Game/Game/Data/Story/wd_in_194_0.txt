@@ -1,0 +1,19 @@
+// 町の イベント（Tools/make_world_detail.py）：errB
+@if $wd_errB_done done
+@if $wd_errB started
+#かじや
+ワルツタウンに おどりこの むすめが いるの。\nこの てつの おうぎを とどけて くれないかい？
+@on wd_errB
+#ナレーション
+てつの おうぎを あずかった！
+#{player}
+おまかせ くださいませ！　かならず とどけますわ。
+@jump fin
+*started
+#かじや
+ワルツタウンの おどりこの むすめに てつの おうぎ、\nよろしくね。
+@jump fin
+*done
+#かじや
+とどけて くれたんだね。\nほんとうに ありがとう。
+*fin

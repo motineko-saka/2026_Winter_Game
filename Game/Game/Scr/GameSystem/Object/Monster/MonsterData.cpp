@@ -63,6 +63,56 @@ namespace
 			{ "SPATK_DOWN", MoveEffect::SPATK_DOWN },
 			{ "SPDEF_UP",  MoveEffect::SPDEF_UP },
 			{ "SPDEF_DOWN", MoveEffect::SPDEF_DOWN },
+			{ "FLINCH",    MoveEffect::FLINCH },
+			{ "MULTI_HIT", MoveEffect::MULTI_HIT },
+			{ "DRAIN",     MoveEffect::DRAIN },
+			{ "HIGH_CRIT", MoveEffect::HIGH_CRIT },
+			{ "RECHARGE",  MoveEffect::RECHARGE },
+			{ "PROTECT",   MoveEffect::PROTECT },
+			{ "BIND",      MoveEffect::BIND },
+			{ "WEATHER",   MoveEffect::WEATHER },
+			{ "ATK_SPD_UP", MoveEffect::ATK_SPD_UP },
+			{ "ATK_DEF_UP", MoveEffect::ATK_DEF_UP },
+			{ "SPATK_SPDEF_UP", MoveEffect::SPATK_SPDEF_UP },
+			{ "FAKE_OUT",  MoveEffect::FAKE_OUT },
+		};
+		return table;
+	}
+
+	const std::unordered_map<std::string, AbilityEffect>& AbilityEffectTable(void)
+	{
+		static const std::unordered_map<std::string, AbilityEffect> table =
+		{
+			{ "NONE", AbilityEffect::NONE }, { "PINCH", AbilityEffect::PINCH }, { "TYPE_BOOST", AbilityEffect::TYPE_BOOST },
+			{ "ABSORB", AbilityEffect::ABSORB }, { "IMMUNE", AbilityEffect::IMMUNE }, { "RESIST", AbilityEffect::RESIST },
+			{ "INTIMIDATE", AbilityEffect::INTIMIDATE }, { "CONTACT_STATUS", AbilityEffect::CONTACT_STATUS },
+			{ "STATUS_IMMUNE", AbilityEffect::STATUS_IMMUNE }, { "GUTS", AbilityEffect::GUTS },
+			{ "SPEED_BOOST", AbilityEffect::SPEED_BOOST }, { "REGEN", AbilityEffect::REGEN }, { "STURDY", AbilityEffect::STURDY },
+			{ "TECHNICIAN", AbilityEffect::TECHNICIAN }, { "ADAPTABILITY", AbilityEffect::ADAPTABILITY },
+			{ "SERENE", AbilityEffect::SERENE }, { "INNER_FOCUS", AbilityEffect::INNER_FOCUS }, { "CRIT_UP", AbilityEffect::CRIT_UP },
+			{ "WEATHER_SET", AbilityEffect::WEATHER_SET }, { "WEATHER_SPEED", AbilityEffect::WEATHER_SPEED },
+			{ "WEATHER_HEAL", AbilityEffect::WEATHER_HEAL }, { "CLEAR_BODY", AbilityEffect::CLEAR_BODY },
+			{ "MULTISCALE", AbilityEffect::MULTISCALE }, { "RUN_AWAY", AbilityEffect::RUN_AWAY },
+			{ "ACCURACY", AbilityEffect::ACCURACY }, { "MOXIE", AbilityEffect::MOXIE },
+		};
+		return table;
+	}
+
+	const std::unordered_map<std::string, StatusAilment>& AilmentTable(void)
+	{
+		static const std::unordered_map<std::string, StatusAilment> table =
+		{
+			{ "POISON", StatusAilment::POISON }, { "SLEEP", StatusAilment::SLEEP }, { "BURN", StatusAilment::BURN },
+			{ "DREAM", StatusAilment::DREAM }, { "COLD", StatusAilment::COLD }, { "PARALYSIS", StatusAilment::PARALYSIS },
+		};
+		return table;
+	}
+
+	const std::unordered_map<std::string, Weather>& WeatherTable(void)
+	{
+		static const std::unordered_map<std::string, Weather> table =
+		{
+			{ "SUN", Weather::SUN }, { "RAIN", Weather::RAIN }, { "SAND", Weather::SAND }, { "SNOW", Weather::SNOW },
 		};
 		return table;
 	}
@@ -190,6 +240,11 @@ void MonsterData::Load(void)
 	ok &= LoadLearnset("Data/CSVData/MonsterLearnset.csv");
 	ok &= LoadEvolution("Data/CSVData/MonsterEvolution.csv");
 	ok &= LoadMoveAnims("Data/CSVData/MoveAnim.csv");
+
+	// バトルの ついか要素（ファイルが なくても うごく）
+	LoadMoveExtras("Data/CSVData/MoveExtra.csv");
+	LoadAbilities("Data/CSVData/Ability.csv");
+	LoadMonsterAbilities("Data/CSVData/MonsterAbility.csv");
 
 	//// 失敗したらパスやCSVの内容（タイプの綴りなど）を確認する
 	//assert(ok && "CSVの読み込みに失敗しました");
@@ -572,6 +627,158 @@ bool MonsterData::LoadMoveAnims(const std::string& path)
 		return false;
 	}
 	return true;
+}
+
+// ---------------------------------------------------------------------------
+// バトルの ついか要素：とくせい・技の 追加効果
+// ---------------------------------------------------------------------------
+
+bool MonsterData::LoadMoveExtras(const std::string& path)
+{
+	// 技ID,追加効果,効果の数値,発動確率,いりょく(空なら そのまま),優先度(空なら そのまま)
+	std::vector<std::vector<std::string>> rows;
+	if (!ReadCsv(path, rows))
+	{
+		return false;
+	}
+	bool ok = true;
+	for (const auto& r : rows)
+	{
+		try
+		{
+			if (r.size() < 4)
+			{
+				ok = false;
+				continue;
+			}
+			auto it = moves_.find(ToInt(r[0]));
+			MoveEffect effect = MoveEffect::NONE;
+			if (it == moves_.end() || !ParseEnum(EffectTable(), r[1], effect))
+			{
+				ok = false;
+				continue;
+			}
+			MoveData& m = it->second;
+			m.effect = effect;
+			m.effectValue = ToInt(r[2]);
+			m.effectChance = ToInt(r[3]);
+			if (r.size() > 4 && !r[4].empty())
+			{
+				m.power = ToInt(r[4]);
+			}
+			if (r.size() > 5 && !r[5].empty())
+			{
+				m.priority = ToInt(r[5]);
+			}
+		}
+		catch (const std::exception&)
+		{
+			ok = false;
+		}
+	}
+	return ok;
+}
+
+bool MonsterData::LoadAbilities(const std::string& path)
+{
+	// ID,名前,はたらき,対象,数値,説明
+	std::vector<std::vector<std::string>> rows;
+	if (!ReadCsv(path, rows))
+	{
+		return false;
+	}
+	abilities_.clear();
+	bool ok = true;
+	for (const auto& r : rows)
+	{
+		try
+		{
+			if (r.size() < 5)
+			{
+				ok = false;
+				continue;
+			}
+			AbilityData a;
+			a.id = ToInt(r[0]);
+			a.name = r[1];
+			if (!ParseEnum(AbilityEffectTable(), r[2], a.effect))
+			{
+				ok = false;
+				continue;
+			}
+			// 対象は タイプ・じょうたいいじょう・天気 の どれか（空でもよい）
+			const std::string& target = r[3];
+			if (!target.empty()
+				&& !ParseEnum(WeatherTable(), target, a.weather)
+				&& !ParseEnum(AilmentTable(), target, a.ailment)
+				&& !ParseEnum(ElementTable(), target, a.type))
+			{
+				ok = false;
+				continue;
+			}
+			a.value = ToInt(r[4]);
+			a.description = (r.size() > 5) ? r[5] : "";
+			abilities_[a.id] = a;
+		}
+		catch (const std::exception&)
+		{
+			ok = false;
+		}
+	}
+	return ok;
+}
+
+bool MonsterData::LoadMonsterAbilities(const std::string& path)
+{
+	// 図鑑番号,とくせい1,とくせい2
+	std::vector<std::vector<std::string>> rows;
+	if (!ReadCsv(path, rows))
+	{
+		return false;
+	}
+	bool ok = true;
+	for (const auto& r : rows)
+	{
+		try
+		{
+			auto it = monsters_.find(ToInt(r[0]));
+			if (it == monsters_.end())
+			{
+				ok = false;
+				continue;
+			}
+			it->second.abilities.clear();
+			for (size_t i = 1; i < r.size() && i <= 2; i++)
+			{
+				if (!r[i].empty() && abilities_.count(ToInt(r[i])) > 0)
+				{
+					it->second.abilities.push_back(ToInt(r[i]));
+				}
+			}
+		}
+		catch (const std::exception&)
+		{
+			ok = false;
+		}
+	}
+	return ok;
+}
+
+const AbilityData* MonsterData::GetAbility(int id) const
+{
+	auto it = abilities_.find(id);
+	return (it != abilities_.end()) ? &it->second : nullptr;
+}
+
+const AbilityData* MonsterData::GetAbilityOf(const MonsterInstance& mon) const
+{
+	const MonsterMasterData* master = GetMonster(mon.monsterId);
+	if (master == nullptr || master->abilities.empty())
+	{
+		return nullptr;
+	}
+	const int slot = std::max(0, std::min(mon.abilitySlot, static_cast<int>(master->abilities.size()) - 1));
+	return GetAbility(master->abilities[slot]);
 }
 
 const MoveAnimData* MonsterData::GetMoveAnim(int id) const

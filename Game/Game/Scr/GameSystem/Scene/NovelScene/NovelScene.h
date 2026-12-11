@@ -14,6 +14,7 @@ class Inventory;
 class BattleScene;
 class GameFlags;
 class MonsterDex;
+class MonsterBox;
 class TrainerData;
 
 // ストーリー（ノベルパート）を再生するシーン
@@ -70,6 +71,12 @@ public:
 	// 図鑑（台本の @battle で見たモンスターを記録する。省略可）
 	void SetDex(MonsterDex* dex) { dex_ = dex; }
 
+	// 預かりボックス（手持ちが いっぱいでも 台本の バトルで つかまえられる）
+	void SetBox(MonsterBox* box) { box_ = box; }
+
+	// 台本の トレーナー戦に 勝ったときの 賞金を うけとる
+	void SetOnPrize(std::function<void(int)> f) { onPrize_ = std::move(f); }
+
 	// トレーナーの定義（台本の @trainer で使う。省略すると @trainer は何もしない）
 	void SetTrainers(const TrainerData* trainers) { trainers_ = trainers; }
 
@@ -105,6 +112,8 @@ private:
 	std::function<void()> fieldTick_;	// フィールドの 人を うごかす（毎フレーム）
 	std::function<bool()> fieldBusy_;	// フィールドの 人が うごいているか
 	bool waitingField_ = false;			// フィールドの 人が うごき おわるのを まっている
+	MonsterBox* box_ = nullptr;			// 預かりボックス（なくてもよい）
+	std::function<void(int)> onPrize_;	// 賞金を わたす 先（なくてもよい）
 	MonsterDex* dex_ = nullptr;			// 図鑑（なくてもよい）	// ゲーム全体のフラグ（台本の $名前）。nullptrなら $名前 もこのシーン限り
 
 	// @nickname：入力画面が とじるまで ノベルを 止める

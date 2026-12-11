@@ -34,7 +34,9 @@ namespace
 	const std::set<std::string> GROWTHS = { "FAST", "MEDIUM", "SLOW" };
 	const std::set<std::string> MOVE_EFFECTS = {
 		"NONE", "POISON", "PARALYSIS", "ATK_UP", "DEF_DOWN", "HEAL", "RECOIL", "SLEEP", "BURN", "DREAM",
-		"COLD", "ATK_DOWN", "DEF_UP", "SPD_UP", "SPD_DOWN", "SPATK_UP", "SPATK_DOWN", "SPDEF_UP", "SPDEF_DOWN" };
+		"COLD", "ATK_DOWN", "DEF_UP", "SPD_UP", "SPD_DOWN", "SPATK_UP", "SPATK_DOWN", "SPDEF_UP", "SPDEF_DOWN",
+		"FLINCH", "MULTI_HIT", "DRAIN", "HIGH_CRIT", "RECHARGE", "PROTECT", "BIND", "WEATHER",
+		"ATK_SPD_UP", "ATK_DEF_UP", "SPATK_SPDEF_UP", "FAKE_OUT" };
 	const std::set<std::string> MOVE_CATEGORIES = { "", "PHYSICAL", "SPECIAL", "STATUS" };
 	const std::set<std::string> ANIM_BLENDS = { "", "NORMAL", "ADD" };
 	const std::set<std::string> ANIM_POSITIONS = { "", "TARGET", "USER", "CENTER" };
@@ -51,7 +53,8 @@ namespace
 		"bg", "chara", "hide", "bgm", "bgmstop", "se", "wait", "clear", "jump", "end", "set", "on", "off",
 		"if", "else", "endif", "choice", "choicecard",
 		"give", "heal", "battle", "item", "trainer", "stepback", "nickname", "warp", "rematch",
-		"actor", "walk", "walkto", "approach", "leave", "face", "emote", "remove" };
+		"actor", "walk", "walkto", "approach", "leave", "face", "emote", "remove",
+		"surf", "trade", "check", "berry" };
 
 	// ---------------------------------------------------------------------
 	// 文字列の 補助

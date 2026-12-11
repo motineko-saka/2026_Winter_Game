@@ -55,6 +55,38 @@ enum class MoveEffect
 	SPATK_DOWN,     // 特攻ランク低下（相手）
 	SPDEF_UP,       // 特防ランク上昇（自分）
 	SPDEF_DOWN,     // 特防ランク低下（相手）
+	// ---- バトルの ついか要素（MoveExtra.csv で もとの 技にも つけられる） ----
+	FLINCH,         // ひるみ（さきに 当てたときだけ。相手は そのターン うごけない）
+	MULTI_HIT,      // 2～5かい れんぞくで あたる（効果の数値が あれば その回数）
+	DRAIN,          // あたえた ダメージの 効果の数値%（0なら50%）を かいふく
+	HIGH_CRIT,      // きゅうしょに あたりやすい
+	RECHARGE,       // つぎの ターンは はんどうで うごけない
+	PROTECT,        // そのターン 相手の 技を うけない（つづけて つかうと しっぱい しやすい）
+	BIND,           // 4～5ターン しめつけて、ターンの おわりに 最大HPの 1/8 の ダメージ
+	WEATHER,        // 天気を かえる（効果の数値：1=ひざし 2=あめ 3=すなあらし 4=ゆき。5ターン）
+	ATK_SPD_UP,     // こうげき と すばやさ が あがる
+	ATK_DEF_UP,     // こうげき と ぼうぎょ が あがる
+	SPATK_SPDEF_UP, // とくこう と とくぼう が あがる
+	FAKE_OUT,       // 出てきた さいしょの ターンだけ つかえて、かならず ひるませる
+};
+
+// バトルの 天気
+enum class Weather
+{
+	NONE,
+	SUN,    // ひざしが つよい：ほのお 1.5ばい・みず 0.5ばい
+	RAIN,   // あめ：みず 1.5ばい・ほのお 0.5ばい
+	SAND,   // すなあらし：まいターン ダメージ（つち・ほうせき・きかい は へいき）。つち・ほうせき の とくぼう 1.5ばい
+	SNOW,   // ゆき：まいターン ダメージ（こおり は へいき）。こおり の ぼうぎょ 1.5ばい
+};
+
+// とくせいの はたらき（Ability.csv の 3列目。いみは Tools/make_battle_ext.py の 上の ほう）
+enum class AbilityEffect
+{
+	NONE,
+	PINCH, TYPE_BOOST, ABSORB, IMMUNE, RESIST, INTIMIDATE, CONTACT_STATUS, STATUS_IMMUNE, GUTS,
+	SPEED_BOOST, REGEN, STURDY, TECHNICIAN, ADAPTABILITY, SERENE, INNER_FOCUS, CRIT_UP,
+	WEATHER_SET, WEATHER_SPEED, WEATHER_HEAL, CLEAR_BODY, MULTISCALE, RUN_AWAY, ACCURACY, MOXIE,
 };
 
 // 状態異常
@@ -191,6 +223,22 @@ struct MonsterMasterData
 
 	// 図鑑用
 	std::string description; // 説明
+
+	// とくせいの こうほ（MonsterAbility.csv。1つか 2つ。個体ごとに どちらかを もつ）
+	std::vector<int> abilities;
+};
+
+// とくせい（Ability.csv）
+struct AbilityData
+{
+	int id = 0;
+	std::string name;
+	AbilityEffect effect = AbilityEffect::NONE;
+	ElementType type = ElementType::NONE;			// 対象の タイプ（PINCH・ABSORB など）
+	StatusAilment ailment = StatusAilment::NONE;	// 対象の じょうたいいじょう（CONTACT_STATUS・STATUS_IMMUNE）
+	Weather weather = Weather::NONE;				// 対象の 天気（WEATHER_SET など）
+	int value = 0;									// 数値（かくりつ・ばいりつ など）
+	std::string description;
 };
 
 // ---------- 個体データ（手持ち1匹分・セーブ対象） ----------
@@ -210,7 +258,10 @@ struct MonsterInstance
 	int currentHp;       // 現在のHP
 	StatusAilment ailment; // 状態異常
 	std::array<MoveSlot, 4> moves; // 技のスロット
+	int ballId = 12;     // つかまえた 宝珠のID（出す ときの 演出に つかう。12=こはくの宝珠）
 	int heldItemId = 0;  // 持たせているアイテムのID（0なら何も持っていない）
+	int nature = -1;     // せいかく（0～24。-1 は まだ きまっていない＝補正なし）
+	int abilitySlot = 0; // とくせいの どちら を もつか（0 か 1）
 	std::array<int, STAT_COUNT> iv{};	// 個体値（0～31。生まれつき。StatIndex の順）
 	std::array<int, STAT_COUNT> ev{};	// 努力値（0～252。合計 510 まで。倒した モンスターで ふえる）
 };
@@ -267,6 +318,13 @@ public:
 	// 技エフェクトのデータを取得する関数
 	const MoveAnimData* GetMoveAnim(int id) const;
 
+	// ---------- バトルの ついか要素 ----------
+	bool LoadAbilities(const std::string& path);			// Ability.csv
+	bool LoadMonsterAbilities(const std::string& path);		// MonsterAbility.csv（LoadMonsters の あと）
+	bool LoadMoveExtras(const std::string& path);			// MoveExtra.csv（LoadMoves の あと。追加効果を うわがき）
+	const AbilityData* GetAbility(int id) const;
+	const AbilityData* GetAbilityOf(const MonsterInstance& mon) const;	// その 個体の とくせい（なければ nullptr）
+
 private:
 
 	TypeChart typeChart_;   // [攻撃側][防御側]
@@ -275,5 +333,6 @@ private:
 	std::unordered_map<int, MonsterMasterData> monsters_;
 	std::unordered_map<int, MoveData> moves_;
 	std::unordered_map<int, MoveAnimData> moveAnims_;
+	std::unordered_map<int, AbilityData> abilities_;
 };
 

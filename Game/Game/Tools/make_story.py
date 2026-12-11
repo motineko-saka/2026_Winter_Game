@@ -248,6 +248,7 @@ def main():
     add(82, qx, qy, 'ACTION', '!st_b4', S + 'branch_cage_locked.txt', 0, EVENT_IMG + 'cage_spring.png')
     add(82, qx, qy, 'ACTION', 'st_b4&!harukaze_done', S + 'st_harukaze.txt', 0, EVENT_IMG + 'cage_spring.png')
     # 5. 11ばんどうろ：セバス 2
+    add(TOMONO, 0, 0, 'AUTO', 'st_b4&!got_surf_scroll', S + 'surf_scroll_late.txt', 1)   # なみのりのまきもの（ふるい セーブ）
     add(38, 0, 0, 'AUTO', 'st_b4&rosario>=4&!st_rival2', S + 'st_rival2.txt', 1)
     # 6. セトカシティ：ズボラ
     add(23, 0, 0, 'AUTO', 'st_b4&rosario>=5&!st_b7', S + 'st_b7_setoka.txt', 0)
@@ -289,6 +290,7 @@ def main():
             write_story(path, SS.item_script(item_ids[nm], cnt, nm))
             add(sid, x, y, 'ACTION', '', S + path, 1, EVENT_IMG + 'item_ball.png')
     replace_section('Data/CSVData/Event.csv', ev)
+    write_objectives()
 
     # ---- トレーナー ----
     spawn = []
@@ -361,6 +363,46 @@ def make_battle_bg():
     plat(240, 77, 54, 10)
     plat(85, 128, 72, 14)
     im.resize((W * 4, H * 4), Image.NEAREST).save('Data/Image/Battle/bg_hideout.png')
+
+
+# ---- つぎの もくてき（メニューに 出す。上から しらべて、さいしょに 条件が あう 行を 出す） ----
+#   {rosario} は ロザリオの 数に、{player} は プレイヤーの 名前に かわる
+OBJECTIVES = [
+    ('trainer_105_won', 'リュウシ地方を じゆうに たびしよう！　ずかんを うめるのも おすすめ ですわ'),
+    ('st_rival3', 'せきしょの町の おくの 大宮殿で、守護者の四柱と グランドマスターに いどもう'),
+    ('st_hq_clear&st_b9&grand_palace_open', 'せきしょの町へ むかおう。大宮殿の 門が ひらいている'),
+    ('st_hq_clear&!st_b9', '黒宝を カミシロタウンの 黒宝の聖堂へ かえしに いこう'),
+    ('st_hq_clear', '宮殿を めぐって ロザリオを 8つ あつめよう（いま {rosario}こ）'),
+    ('st_hq_vandal', '本部 B3Fの 黒宝を しらべて、めざめた ラセツと むきあおう'),
+    ('st_hq_gasatsu', '本部 B3Fの おく、玉座の ヴァンダルを たおそう'),
+    ('st_hq_zubora', '本部 B2Fの 下りかいだんから B3Fへ すすもう'),
+    ('hq_shutter_a&hq_shutter_b', '本部 B2Fの おくで ズボラを たおそう'),
+    ('st_hq_open', 'ムサホー団 本部の おくへ すすもう（B2Fは そうさばんで シャッターを あける）'),
+    ('st_b7&rosario>=7', 'グランドシティ みなみの ビル（ムサホー団 本部）に カードキーで のりこもう'),
+    ('st_b7', '宮殿を めぐって ロザリオを 7つ にしよう。そろったら 本部へ（いま {rosario}こ）'),
+    ('st_b4&rosario>=5', 'セトカシティの ラーメン屋で 幹部ズボラを さがそう'),
+    ('st_b4', '宮殿を めぐって ロザリオを 5つ にしよう。そろったら セトカシティへ（いま {rosario}こ）'),
+    ('st_branch_open&musaho_shutter_1', 'トモノ支部 B1Fの おくで ガサツを たおそう'),
+    ('st_branch_open', 'トモノ支部の B1Fへ。そうさばんで シャッターを あけよう'),
+    ('st_b3&rosario>=2', 'トモノタウンの いちばん ひがしの 家（ムサホー団の 支部）に のりこもう'),
+    ('st_b3', 'ガサツは トモノタウンへ にげた。ロザリオを 2つ にして おいかけよう（いま {rosario}こ）'),
+    ('st_b1&rosario>=1', 'カミシロタウンの 黒宝の聖堂が あぶない！ カミシロタウンへ いそごう'),
+    ('st_b1', '宮殿の しれんに いどんで、さいしょの ロザリオを てにいれよう'),
+    ('lab_battle_done', 'たびに でよう！　まずは 宮殿の ある グランドシティを めざそう'),
+    ('got_starter', 'けんきゅうじょで はかせと はなそう'),
+    ('talked_mom', 'けんきゅうじょで はかせから モンスターを もらおう'),
+    ('', '1かいに おりて、おかあさんに あいさつしよう'),
+]
+
+
+def write_objectives():
+    lines = ['#条件,つぎの もくてき（上から しらべて、さいしょに 条件が あう 行を メニューに 出す）',
+             '#  条件は Event.csv と おなじ（& で つなぐ・!で ぎゃく・rosario>=N）。空なら いつでも',
+             '#  {rosario} は ロザリオの 数、{player} は プレイヤーの 名前に かわる',
+             '#  Tools/make_story.py の OBJECTIVES から 作っています']
+    lines += ['%s,%s' % (c, s) for c, s in OBJECTIVES]
+    with open('Data/CSVData/Objective.csv', 'wb') as f:
+        f.write(('\r\n'.join(lines) + '\r\n').encode('cp932'))
 
 
 if __name__ == '__main__':

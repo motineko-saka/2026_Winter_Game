@@ -6,6 +6,7 @@
 //   ・BGM / SE の音量（値そのものは AudioManager が持つ。ここでは読み書きだけ）
 //   ・文字の はやさ
 //   ・技の エフェクト
+//   ・バトルの ルール（いれかえ／かちぬき）
 class GameConfig
 {
 public:
@@ -28,6 +29,13 @@ public:
 	bool IsMoveEffectOn(void) const { return moveEffect_; }
 	void SetMoveEffectOn(bool on) { moveEffect_ = on; }
 
+	// バトルの ルール：いれかえ＝トレーナーが つぎを 出す まえに「いれかえますか？」と きく
+	//                  かちぬき＝きかずに そのまま つづける
+	static const int BATTLE_STYLE_SHIFT = 0;
+	static const int BATTLE_STYLE_SET = 1;
+	int GetBattleStyle(void) const { return battleStyle_; }
+	void SetBattleStyle(int style) { battleStyle_ = (style == BATTLE_STYLE_SET) ? BATTLE_STYLE_SET : BATTLE_STYLE_SHIFT; }
+
 private:
 
 	GameConfig(void) = default;
@@ -37,4 +45,5 @@ private:
 
 	int textSpeed_ = 1;				// 文字の はやさ（0〜2）
 	bool moveEffect_ = true;		// 技の エフェクトを みるか
+	int battleStyle_ = BATTLE_STYLE_SHIFT;	// バトルの ルール
 };

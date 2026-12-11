@@ -111,6 +111,7 @@ private:
 		EVOLVE_SELECT,	// 進化先を選ぶ（分岐進化）
 		NICKNAME_ASK,	// つかまえた モンスターに ニックネームを つけるか（はい／いいえ）
 		NICKNAME_WAIT,	// ニックネームの 入力画面が とじるのを まつ
+		SHIFT_ASK,		// トレーナーが つぎを 出す まえに「いれかえますか？」（オプションが いれかえ のとき）
 		END,			// 終了（Enterでシーンを閉じる）
 	};
 
@@ -134,6 +135,15 @@ private:
 		int spDefRank = 0;		// -6〜+6（特防）
 		int sleepTurns = 0;		// 睡眠の残りターン（戦闘中のみ）
 		int dreamTurns = 0;		// ゆめの残りターン（戦闘中のみ）
+		// ---- バトルの ついか要素（出ている あいだだけ。交代すると もとに もどる） ----
+		bool acted = false;		// このターン もう 行動したか（ひるみの 判定）
+		bool flinch = false;	// ひるんだ（このターン うごけない）
+		bool protecting = false;	// まもりのかまえ 中（このターン）
+		bool usedProtect = false;	// このターン まもりのかまえを つかった
+		int protectChain = 0;	// つづけて まもりのかまえを せいこう させた 回数
+		bool recharge = false;	// つぎの ターンは はんどうで うごけない
+		int bindTurns = 0;		// しめつけの のこりターン
+		int turnsOut = 0;		// 出てから すぎた ターン数（FAKE_OUT）
 		float dispHp = 0.0f;	// HPバーの表示用（なめらかに減らす）
 		int image = -1;			// 表示する画像ハンドル（敵＝正面、味方＝背面）
 	};
@@ -259,7 +269,26 @@ private:
 	const ItemMasterData* HeldItemOf(const MonsterInstance* mon) const;	// 持たせている道具（なければnullptr）
 	void EndOfTurnHeld(int side);			// ターンの終わりの持ち物の効果（回復）
 	void TryHeldCure(int side);				// 状態異常になったとき、持ち物で治す
-	void ChangeStatRank(int side, RankStat stat, int delta);
+	void ChangeStatRank(int side, RankStat stat, int delta, bool byFoe = false);	// byFoe＝相手の 技・とくせいで さげられた（おじょうさまのほこり で ふせぐ）
+
+	// ---------- バトルの ついか要素（とくせい・天気・ひるみ など） ----------
+	static const int SLOT_RECHARGE = -2;	// はんどうで うごけない ターン（ExecMove の slot）
+	const AbilityData* AbilityOf(int side) const;					// 出ている モンスターの とくせい
+	bool HasAbility(int side, AbilityEffect effect) const;
+	std::string AbilityTag(int side) const;							// 「○○の △△！」
+	void OnEnterField(int side);									// 出てきたとき（いあつ・天気）
+	void SetWeather(Weather weather, int turns, bool announce);		// 天気を かえる（turns<0 なら ずっと）
+	static std::string WeatherStartText(Weather weather);
+	static std::string WeatherNowText(Weather weather);
+	void EndOfTurnField(void);										// ターンの おわり（天気・とくせい・しめつけ）
+	void EndOfTurnWeatherDamage(int side);
+	void EndOfTurnAbility(int side);
+	void EndOfTurnBind(int side);
+	void EndOfTurnWeatherCount(void);
+	float WeatherMoveMul(ElementType type) const;
+	int CalcMoveDamage(int atk, const MoveData& move, float eff, bool& crit);	// 1かいぶんの ダメージ（ダメージ計算の 本体）
+	void DrawWeather(void) const;
+	void LoadStageWeather(void);									// BattleWeather.csv（マップごとの はじめの 天気）
 	// 状態異常にする（すでに何かなっている・タイプで防げるときは失敗。showFail=失敗メッセージを出すか）
 	bool InflictAilment(int side, StatusAilment ailment, bool showFail);
 	void EndOfTurnDamage(int side);
@@ -287,6 +316,10 @@ private:
 	void UpdateMoveSelect(void);
 	void UpdatePartySelect(void);
 	void UpdateLearnSelect(void);
+	void BeginLearnPrompt(void);
+	void AskShift(void);				// いれかえ ルール：トレーナーが つぎを 出す まえに きく
+	void UpdateShiftAsk(void);
+	void DrawShiftAsk(void) const;		// 技を おぼえる 画面を その場で ひらく（レベルアップの メッセージの すぐあと）
 	void UpdateBag(void);
 	void UpdateItemTarget(void);
 	void UpdateEvolve(void);
@@ -321,7 +354,7 @@ private:
 	void DrawBallSprite(int x, int y, int size, double angle, int alpha, int img) const;
 	void DrawThrower(void) const;				// ボールを投げるプレイヤー
 	int SendOutStageFrames(void) const;			// 今のステージの長さ
-	int GetBallId(int side) const { return (side == PLAYER) ? playerBallId_ : enemyBallId_; }
+	int GetBallId(int side) const;	// 出す ときの 宝珠（プレイヤーは その モンスターを つかまえた 宝珠。きろくが なければ こはく）
 	void GetMonsterLayout(int side, int& cx, int& bottomY, int& size) const;	// モンスター画像の配置（DrawとDrawSendOutで共通）
 	const std::vector<int>* LoadBallFrames(const BallEffectMaster& ball);	// エフェクトのシートを分割して読み込む（キャッシュあり）
 
@@ -394,6 +427,9 @@ private:
 	Phase phase_ = Phase::MESSAGE;
 	Result result_ = Result::NONE;
 	int runAttempts_ = 0;
+	Weather weather_ = Weather::NONE;	// 天気
+	int weatherTurns_ = 0;				// 天気の のこりターン（-1 なら ずっと）
+	int weatherFrame_ = 0;				// 天気の 演出の フレーム
 	const ItemData* items_ = nullptr;	// アイテムのマスターデータ（外部から渡される）
 	Inventory* inventory_ = nullptr;	// 所持アイテム（外部から渡される）
 	MonsterBox* box_ = nullptr;			// 捕まえたモンスターの送り先（手持ちが満員のとき。外部から渡される）
@@ -415,6 +451,8 @@ private:
 	bool said_ = false;
 	// つかまえた モンスターの ニックネーム
 	int nicknameCursor_ = 0;		// 0=はい 1=いいえ
+	int shiftCursor_ = 0;			// いれかえますか？ 0=はい 1=いいえ
+	bool shiftSelect_ = false;		// いれかえ ルールで 出す モンスターを えらんでいる
 	bool nicknameDone_ = false;		// 入力画面が とじた
 	void AskNickname(void);			// 「ニックネームを つけますか？」
 	void UpdateNicknameAsk(void);

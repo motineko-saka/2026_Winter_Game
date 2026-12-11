@@ -39,7 +39,7 @@ HIDDEN = [(15, 21, 2, 1, 'じょうやくそう'), (21, 16, 18, 2, 'しびれと
 BOSS = (31, 24)
 GATE_NPCS = {
     GATE_W: [(7, 5, 'guard.png@3x4', 'forest_gate_w.txt')],
-    GATE_E: [(11, 5, 'elder.png@3x4', 'forest_gate_e.txt')],
+    GATE_E: [(11, 4, 'elder.png@3x4', 'forest_gate_e.txt'), (11, 5, '', 'forest_gate_e.txt')],   # カウンターの おく（まえは カウンターの 上に いた）。(11,5) は カウンターごしに 話す ため
 }
 
 TRAINER_DATA = [
@@ -323,7 +323,7 @@ def main():
     add(FOREST, BOSS[0], BOSS[1], 'ACTION', '!forest_boss_done', STORY + 'forest_boss.txt', 0, 'Data/Image/Event/big_mushroom.png')
     for sid, npcs in GATE_NPCS.items():
         for x, y, img, script in npcs:
-            add(sid, x, y, 'ACTION', '', STORY + script, 0, 'Data/Image/Character/Npc/' + img)
+            add(sid, x, y, 'ACTION', '', STORY + script, 0, ('Data/Image/Character/Npc/' + img) if img else '')
     replace_section('Data/CSVData/Event.csv', ev)
 
     moves = {301: 'WANDER:2', 302: 'LOOK', 303: 'WANDER:2', 304: ''}   # うごきかた（7列め）

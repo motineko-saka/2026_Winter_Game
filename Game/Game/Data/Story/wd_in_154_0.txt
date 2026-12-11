@@ -1,0 +1,15 @@
+// 町の イベント（Tools/make_world_detail.py）：oshirase
+@if $wd_oshirase done
+#こうこがくしゃ
+いせきで ひろった おふだが あまって いてね。\nたびの おまもりに どうぞ。
+@item 15 2
+@on wd_oshirase
+#ナレーション
+ちからのおふだを 2こ てにいれた！
+#{player}
+まあ！　ありがとう ございますわ～！
+@jump fin
+*done
+#こうこがくしゃ
+ちからのおふだは バトルの とちゅうで つかうと こうげきが\nあがるよ。
+*fin

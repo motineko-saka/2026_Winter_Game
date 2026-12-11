@@ -1,0 +1,19 @@
+// 町の イベント（Tools/make_world_detail.py）：errA
+@if $wd_errA_done done
+@if $wd_errA started
+#おばあさん
+トモノタウンに まごが いるの。\nこの おまもりを とどけて くれないかい？
+@on wd_errA
+#ナレーション
+おまもりを あずかった！
+#{player}
+おまかせ くださいませ！　かならず とどけますわ。
+@jump fin
+*started
+#おばあさん
+トモノタウンの まごに おまもり、よろしくね。
+@jump fin
+*done
+#おばあさん
+とどけて くれたんだね。\nほんとうに ありがとう。
+*fin

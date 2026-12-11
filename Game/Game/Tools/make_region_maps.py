@@ -1149,14 +1149,19 @@ if __name__ == '__main__':
     import make_dungeons                     # 洞窟・雪山・おばけやしき・チャンピオンロード
     make_dungeons.main()
     make_palaces.main()                      # パレスの 中（しかけ・クイズ・主）
+    import make_world_detail                 # 道路を くねくね道に・町の 建物の 中と 住人・イベント（トレーナーより まえ）
+    make_world_detail.main()
     import make_route_trainers               # 道路の トレーナー（いちばん さいご：マップが ぜんぶ できてから おく）
     make_route_trainers.main()
     import make_story                        # ストーリー・ムサホー団の アジト・まりあの せりふ（トレーナーを おいた あと）
     make_story.main()
+    import make_battle_ext                   # とくせい・技の 追加効果・天気・なみのりの 技（どうぐの まえ：まきものが つかう）
+    make_battle_ext.main_data()
     import item_catalog                      # どうぐの 一覧・アイコン・町ごとの ショップ
     item_catalog.main()
     import make_orb_images                   # 宝珠の バトル演出の 画像と BallEffect.csv
     make_orb_images.main()
     import make_field_items                  # フィールドの ボールの アイテム（いちばん さいご：イベントと トレーナーが ぜんぶ おかれてから）
     make_field_items.main()
+    make_battle_ext.main_field()             # 水の 上の モンスター・なみのりで いける 島の どうぐ
     print('done')

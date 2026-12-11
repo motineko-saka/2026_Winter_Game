@@ -7,7 +7,7 @@
   python Tools/move_pack.py --no-fx    … エフェクトの 画像は 作らない（CSV だけ 書きかえる）
 
 なんど 実行しても おなじに なる（前に 足した ぶんを 消してから 足しなおす）：
-  Move.csv            … 技ID 200 から（PACK_FIRST_ID 以上の 行を 作りなおす）
+  Move.csv            … 技ID 200 から（PACK_FIRST_ID〜999 の 行を 作りなおす。1000 から あとは Tools/make_battle_ext.py）
   MoveAnim.csv        … エフェクトID 600 から（PACK_FX_FIRST 以上の 行を 作りなおす）
   MonsterLearnset.csv … 技ID 200 以上を おぼえる 行を 作りなおす
 
@@ -210,7 +210,7 @@ def fx_csv_lines_only(new_square, new_full):
 def write_moves(moves):
     path = os.path.join(CSV_DIR, 'Move.csv')
     lines, nl = read_csv_lines(path)
-    keep = [l for l in lines if not (l[:1].isdigit() and int(l.split(',')[0]) >= PACK_FIRST_ID) and not l.startswith('# ---- 追加の 技')]
+    keep = [l for l in lines if not (l[:1].isdigit() and PACK_FIRST_ID <= int(l.split(',')[0]) < 1000) and not l.startswith('# ---- 追加の 技')]
     keep = [l for l in keep if l != '']
     keep.append('# ---- 追加の 技（Tools/move_pack.py で 作った。データは Tools/move_pack_data.py）----')
     for m in moves:
@@ -256,7 +256,7 @@ def write_learnsets(moves):
     path = os.path.join(CSV_DIR, 'MonsterLearnset.csv')
     lines, nl = read_csv_lines(path)
     keep = [l for l in lines if not (l[:1].isdigit() and len(l.split(',')) >= 3 and l.split(',')[2].strip().isdigit()
-                                     and int(l.split(',')[2]) >= PACK_FIRST_ID) and not l.startswith('# ---- 追加の 技を おぼえる')]
+                                     and PACK_FIRST_ID <= int(l.split(',')[2]) < 1000) and not l.startswith('# ---- 追加の 技を おぼえる')]
     keep = [l for l in keep if l != '']
     added = ['# ---- 追加の 技を おぼえる（Tools/move_pack.py。タイプが あう 技を、いりょくに あわせた レベルで）----']
     learned = {}

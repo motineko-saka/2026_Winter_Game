@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <map>
 #include <DxLib.h>
@@ -383,7 +384,18 @@ void BattleScene::Init(void)
 		{
 			Say("ゆけっ！ " + side_[PLAYER].mon->nickname + "！");
 			StartSendOut(PLAYER);
+			// マップの 天気（さばく なら すなあらし など）→ 出てきたときの とくせい
+			Push([this]()
+				{
+					if (weather_ != Weather::NONE)
+					{
+						Say(WeatherNowText(weather_));
+					}
+				});
+			Push([this]() { OnEnterField(PLAYER); });
+			Push([this]() { OnEnterField(ENEMY); });
 		});
+	LoadStageWeather();
 	phase_ = Phase::MESSAGE;
 }
 
@@ -397,6 +409,7 @@ void BattleScene::LoadEnd(void)
 
 void BattleScene::Update(void)
 {
+	weatherFrame_++;	// 天気の 演出
 	// 戦闘に 入る 演出（草を かきわける／四角が 裏返る）の あいだは すすめない
 	if (intro_ != BattleIntro::NONE)
 	{
@@ -471,6 +484,9 @@ void BattleScene::Update(void)
 	case Phase::NICKNAME_WAIT:
 		UpdateNicknameWait();
 		break;
+	case Phase::SHIFT_ASK:
+		UpdateShiftAsk();
+		break;
 	case Phase::END:
 		if (IsMessageTyping())
 		{
@@ -541,6 +557,7 @@ void BattleScene::Draw(void)
 	DrawMoveAnim();	// 技エフェクト（ステータス枠より下に描く）
 	DrawFx();		// 能力変化・状態異常に なった ときの エフェクト
 	DrawTrainerPortrait();	// トレーナーの立ち絵（戦闘の最初と、勝ったあと）
+	DrawWeather();			// 天気（あめ・ゆき など）
 
 	// 敵（左上）とプレイヤー（右下）の情報
 	if (!hidden_[ENEMY])
@@ -573,7 +590,7 @@ void BattleScene::Draw(void)
 		DrawMoveMenu();
 		break;
 	case Phase::PARTY_SELECT:
-		DrawMessageBox(needSwitch_ ? "どのモンスターを出す？" : "だれと入れ替える？");
+		DrawMessageBox((needSwitch_ || shiftSelect_) ? "どのモンスターを出す？" : "だれと入れ替える？");
 		DrawPartyMenu();
 		break;
 	case Phase::LEARN_SELECT:
@@ -596,6 +613,10 @@ void BattleScene::Draw(void)
 		{
 			DrawNicknameAsk();
 		}
+		break;
+	case Phase::SHIFT_ASK:
+		DrawMessageBox(ShownMessage());
+		DrawShiftAsk();
 		break;
 	}
 
@@ -815,6 +836,13 @@ void BattleScene::Finish(void)
 		return;
 	}
 
+	// はんどうで うごけない：コマンドを えらばずに ターンが すすむ
+	if (side_[PLAYER].recharge && side_[PLAYER].mon != nullptr && side_[PLAYER].mon->currentHp > 0)
+	{
+		BeginTurn(ActionType::MOVE, SLOT_RECHARGE);
+		return;
+	}
+
 	phase_ = Phase::COMMAND;
 }
 
@@ -826,6 +854,15 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 {
 	steps_.clear();
 	insertIdx_ = 0;
+
+	// ターンの はじめ：このターンだけの じょうたいを もどす
+	for (Combatant& c : side_)
+	{
+		c.acted = false;
+		c.flinch = false;
+		c.protecting = false;
+		c.usedProtect = false;
+	}
 
 	const int enemySlot = ChooseEnemyMove();
 
@@ -847,6 +884,12 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 		Push([this]()
 			{
 				runAttempts_++;
+				if (trainer_ == nullptr && HasAbility(PLAYER, AbilityEffect::RUN_AWAY))
+				{
+					result_ = Result::ESCAPED;
+					Say(AbilityTag(PLAYER) + "うまく にげきれた！");
+					return;
+				}
 				const int ps = EffectiveSpeed(PLAYER);
 				const int es = EffectiveSpeed(ENEMY);
 				const int f = ps * 128 / std::max(1, es) + 30 * runAttempts_;
@@ -897,12 +940,17 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 	Push([this]() { EndOfTurnDamage(ENEMY); });
 	Push([this]() { EndOfTurnHeld(PLAYER); });
 	Push([this]() { EndOfTurnHeld(ENEMY); });
+	Push([this]() { EndOfTurnField(); });	// 天気・とくせい・しめつけ
 
 	StartMessages();
 }
 
 int BattleScene::ChooseEnemyMove(void)
 {
+	if (side_[ENEMY].recharge)
+	{
+		return SLOT_RECHARGE;	// はんどうで うごけない
+	}
 	std::vector<int> usable;
 	for (size_t i = 0; i < enemy_.moves.size(); i++)
 	{
@@ -953,12 +1001,27 @@ int BattleScene::ScoreEnemyMove(int slot) const
 		return 1;
 	}
 
+	if (move->effect == MoveEffect::FAKE_OUT && me.turnsOut > 0)
+	{
+		return 1;	// さいしょの ターンしか つかえない
+	}
 	if (move->power > 0)
 	{
-		const float eff = data_->GetTypeEffectiveness(move->type, foe.master->type1, foe.master->type2);
+		float eff = data_->GetTypeEffectiveness(move->type, foe.master->type1, foe.master->type2);
+		const AbilityData* fa = data_->GetAbilityOf(*foe.mon);
+		if (fa != nullptr && fa->type == move->type
+			&& (fa->effect == AbilityEffect::IMMUNE || fa->effect == AbilityEffect::ABSORB))
+		{
+			eff = 0.0f;		// とくせいで きかない
+		}
 		if (eff <= 0.0f)
 		{
 			return 1;	// 効かない技はほぼ使わない
+		}
+		eff *= WeatherMoveMul(move->type);
+		if (move->effect == MoveEffect::FAKE_OUT)
+		{
+			eff *= 2.0f;	// さいしょの ターンは つかいたい
 		}
 		float score = move->power * eff * (move->accuracy > 0 ? move->accuracy / 100.0f : 1.0f);
 		if (move->type == me.master->type1 || move->type == me.master->type2)
@@ -1006,6 +1069,11 @@ int BattleScene::ScoreEnemyMove(int slot) const
 	case MoveEffect::SPDEF_UP:	return (me.spDefRank < 2) ? 5 : 1;
 	case MoveEffect::SPATK_DOWN:	return (foe.spAtkRank > -2) ? 5 : 1;
 	case MoveEffect::SPDEF_DOWN:	return (foe.spDefRank > -2) ? 5 : 1;
+	case MoveEffect::WEATHER:	return (weather_ != static_cast<Weather>(move->effectValue)) ? 6 : 1;
+	case MoveEffect::PROTECT:	return (me.protectChain == 0) ? 3 : 1;
+	case MoveEffect::ATK_SPD_UP:	return (me.atkRank < 2) ? 7 : 1;
+	case MoveEffect::ATK_DEF_UP:	return (me.atkRank < 2) ? 6 : 1;
+	case MoveEffect::SPATK_SPDEF_UP:	return (me.spAtkRank < 2) ? 6 : 1;
 	default:					return 2;
 	}
 }
@@ -1090,6 +1158,11 @@ int BattleScene::EffectiveSpeed(int side) const
 	if (c.mon->ailment == StatusAilment::PARALYSIS)
 	{
 		spd *= PARALYSIS_SPEED_MUL;
+	}
+	const AbilityData* ab = AbilityOf(side);
+	if (ab != nullptr && ab->effect == AbilityEffect::WEATHER_SPEED && ab->weather == weather_ && weather_ != Weather::NONE)
+	{
+		spd *= 2.0f;	// ひなたぼっこ など
 	}
 	return std::max(1, static_cast<int>(spd));
 }
@@ -1232,7 +1305,7 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 	// ゆれる回数（0〜3）を決める。4回目まで通れば捕獲成功
 	int shakes = 0;
 	bool caught = false;
-	if (a >= 255.0)
+	if (a >= 255.0 || ballRate >= 2.55)	// 効果値 255 いじょうの 宝珠（こくようの宝珠）は かならず つかまえる
 	{
 		caught = true;
 		shakes = 3;
@@ -1254,6 +1327,7 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 	if (caught)
 	{
 		result_ = Result::CAUGHT;
+		enemy_.ballId = itemId;		// つかまえた 宝珠（出す ときの 演出に つかう。セーブにも のこる）
 		if (dex_ != nullptr)
 		{
 			dex_->MarkCaught(enemy_.monsterId);
@@ -1395,6 +1469,15 @@ void BattleScene::ExecMove(int atk, int slot)
 	{
 		return;
 	}
+	a.acted = true;		// このターンの 行動（ひるみは まだ 行動していない あいてにだけ きく）
+
+	// はんどうで うごけない ターン（ぜんりょくビーム など の つぎ）
+	if (slot == SLOT_RECHARGE || a.recharge)
+	{
+		a.recharge = false;
+		Say(Name(atk) + "は はんどうで うごけない！");
+		return;
+	}
 
 	switch (a.mon->ailment)
 	{
@@ -1486,6 +1569,14 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		return;
 	}
 
+	// ひるんだ（さきに こうげきを うけて ひるみが きまった）
+	if (a.flinch)
+	{
+		a.flinch = false;
+		Say(Name(atk) + "は ひるんで わざが だせない！");
+		return;
+	}
+
 	// 使う技を決める
 	const MoveData* move = &struggle_;
 	if (slot >= 0)
@@ -1504,15 +1595,80 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 
 	Say(Name(atk) + "の " + move->name + "！");
 
-	// 命中判定（自分に使う変化技と、命中率0の技は必中）
+	// まもりのかまえ：あとから つかう・つづけて つかう と しっぱい しやすい
+	if (move->effect == MoveEffect::PROTECT)
+	{
+		a.usedProtect = true;
+		int chance = 100;
+		for (int i = 0; i < a.protectChain; i++)
+		{
+			chance /= 3;
+		}
+		if (d.acted || Rand(1, 100) > chance)
+		{
+			a.protectChain = 0;
+			PushSay("しかし うまく きまらなかった！");
+			return;
+		}
+		a.protecting = true;
+		a.protectChain++;
+		StartMoveAnim(*move, atk);
+		PushSay(Name(atk) + "は まもりの かまえを とった！");
+		return;
+	}
+
+	// 自分に つかう 技（命中・まもり の 判定を しない）
+	const MoveEffect e = move->effect;
 	const bool selfMove = (move->power <= 0)
-		&& (move->effect == MoveEffect::ATK_UP || move->effect == MoveEffect::DEF_UP
-			|| move->effect == MoveEffect::SPD_UP || move->effect == MoveEffect::SPATK_UP
-			|| move->effect == MoveEffect::SPDEF_UP || move->effect == MoveEffect::HEAL);
-	if (!selfMove && move->accuracy > 0 && Rand(1, 100) > move->accuracy)
+		&& (e == MoveEffect::ATK_UP || e == MoveEffect::DEF_UP || e == MoveEffect::SPD_UP || e == MoveEffect::SPATK_UP
+			|| e == MoveEffect::SPDEF_UP || e == MoveEffect::HEAL || e == MoveEffect::WEATHER
+			|| e == MoveEffect::ATK_SPD_UP || e == MoveEffect::ATK_DEF_UP || e == MoveEffect::SPATK_SPDEF_UP);
+
+	// あいてが まもっている
+	if (!selfMove && d.protecting)
+	{
+		PushSay(Name(def) + "は まもりを かためている！");
+		return;
+	}
+
+	// 出た さいしょの ターンだけ つかえる 技
+	if (e == MoveEffect::FAKE_OUT && a.turnsOut > 0)
+	{
+		PushSay("しかし うまく きまらなかった！");
+		return;
+	}
+
+	// 命中判定（自分に使う変化技と、命中率0の技は必中）
+	int accuracy = move->accuracy;
+	if (accuracy > 0 && HasAbility(atk, AbilityEffect::ACCURACY))
+	{
+		accuracy = accuracy * (100 + AbilityOf(atk)->value) / 100;
+	}
+	if (!selfMove && accuracy > 0 && Rand(1, 100) > accuracy)
 	{
 		PushSay(Name(atk) + "の こうげきは はずれた！");
 		return;
+	}
+
+	// とくせいで きかない・すいとる（こうげき技）
+	if (move->power > 0 && slot >= 0)
+	{
+		const AbilityData* da = AbilityOf(def);
+		if (da != nullptr && da->type == move->type
+			&& (da->effect == AbilityEffect::IMMUNE || da->effect == AbilityEffect::ABSORB))
+		{
+			const int maxHp = MonsterParty::CalcMaxHp(*d.master, *d.mon);
+			if (da->effect == AbilityEffect::ABSORB && d.mon->currentHp < maxHp)
+			{
+				d.mon->currentHp = std::min(maxHp, d.mon->currentHp + std::max(1, maxHp / 4));
+				PushSay(AbilityTag(def) + Name(def) + "の HPが かいふくした！");
+			}
+			else
+			{
+				PushSay(AbilityTag(def) + Name(atk) + "の こうげきは きかなかった！");
+			}
+			return;
+		}
 	}
 
 	// 技の演出を開始（前に出る → エフェクト。命中したときだけ）
@@ -1529,54 +1685,51 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 			return;
 		}
 
-		const bool crit = (Rand(1, 24) == 1);
-		const int level = a.mon->level;
-
-		// 物理技は「攻撃・防御」、特殊技は「特攻・特防」で計算する
-		const bool special = (move->category == MoveCategory::SPECIAL);
-		float attack = special
-			? MonsterParty::CalcSpAttack(*a.master, *a.mon) * RankMul(a.spAtkRank) * HeldStatMul(atk, RankStat::SP_ATTACK)
-			: MonsterParty::CalcAttack(*a.master, *a.mon) * RankMul(a.atkRank) * HeldStatMul(atk, RankStat::ATTACK);
-		if (!special && a.mon->ailment == StatusAilment::BURN)
+		// れんぞく技：2〜5かい（効果の数値が あれば その回数）
+		int hits = 1;
+		if (e == MoveEffect::MULTI_HIT)
 		{
-			attack *= 0.5f;	// やけどで攻撃半減（物理技だけ）
-		}
-		float defense = special
-			? MonsterParty::CalcSpDefense(*d.master, *d.mon) * RankMul(d.spDefRank) * HeldStatMul(def, RankStat::SP_DEFENSE)
-			: MonsterParty::CalcDefense(*d.master, *d.mon) * RankMul(d.defRank) * HeldStatMul(def, RankStat::DEFENSE);
-		if (d.mon->ailment == StatusAilment::COLD)
-		{
-			defense *= COLD_DEFENSE_MUL;	// かぜで防御が下がる
+			if (move->effectValue > 0)
+			{
+				hits = move->effectValue;
+			}
+			else
+			{
+				const int r = Rand(1, 100);
+				hits = (r <= 35) ? 2 : (r <= 70) ? 3 : (r <= 85) ? 4 : 5;
+			}
 		}
 
-		float dmg = (2.0f * level / 5.0f + 2.0f) * move->power * attack / std::max(1.0f, defense) / 50.0f + 2.0f;
-
-		// タイプ一致ボーナス
-		if (move->type != ElementType::NONE && (move->type == a.master->type1 || move->type == a.master->type2))
+		const bool wasFull = (d.mon->currentHp >= MonsterParty::CalcMaxHp(*d.master, *d.mon));
+		bool sturdy = false;
+		int landed = 0;
+		for (int h = 0; h < hits && d.mon->currentHp > 0; h++)
 		{
-			dmg *= 1.5f;
+			bool crit = false;
+			int dmg = CalcMoveDamage(atk, *move, eff, crit);
+			// ふんばりごし：HPが まんたんなら 1かいで たおれない
+			if (wasFull && h == 0 && dmg >= d.mon->currentHp && d.mon->currentHp > 1
+				&& HasAbility(def, AbilityEffect::STURDY))
+			{
+				dmg = d.mon->currentHp - 1;
+				sturdy = true;
+			}
+			dmg = std::min(dmg, d.mon->currentHp);
+			d.mon->currentHp -= dmg;
+			dealt += dmg;
+			landed++;
+			if (crit)
+			{
+				PushSay("きゅうしょに あたった！");
+			}
 		}
-		dmg *= eff;
-		if (crit)
-		{
-			dmg *= 1.5f;
-		}
-		dmg *= Rand(85, 100) / 100.0f;
 
 		AudioManager::GetInstance()->PlaySE(eff > 1.0f ? SoundID::SE_HIT_SUPER : (eff < 1.0f ? SoundID::SE_HIT_WEAK : SoundID::SE_HIT));
-
-		dealt = std::max(1, static_cast<int>(dmg));
-		dealt = std::min(dealt, d.mon->currentHp);
-		d.mon->currentHp -= dealt;
 		if (moveAnim_.active)
 		{
 			moveAnim_.hit = true;	// ダメージが入った：エフェクトのあとに、相手が赤く点滅して揺れる
 		}
 
-		if (crit)
-		{
-			PushSay("きゅうしょに あたった！");
-		}
 		if (eff > 1.0f)
 		{
 			PushSay("エレガントな一撃！");
@@ -1585,10 +1738,37 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		{
 			PushSay("こうかは いまひとつのようだ…");
 		}
+		if (hits > 1)
+		{
+			PushSay(std::to_string(landed) + "かい あたった！");
+		}
+		if (sturdy)
+		{
+			PushSay(AbilityTag(def) + Name(def) + "は こらえた！");
+		}
 	}
 
 	// 追加効果
 	ApplyEffect(atk, *move, dealt);
+
+	// とくせい：ぶつりわざを うけた（せいでんき など）
+	if (dealt > 0 && move->category == MoveCategory::PHYSICAL && a.mon->currentHp > 0
+		&& a.mon->ailment == StatusAilment::NONE)
+	{
+		const AbilityData* da = AbilityOf(def);
+		if (da != nullptr && da->effect == AbilityEffect::CONTACT_STATUS && Rand(1, 100) <= da->value)
+		{
+			PushSay(AbilityTag(def) + "あいてに からだの ちからが つたわった！");
+			InflictAilment(atk, da->ailment, false);
+		}
+	}
+
+	// かちほこり：あいてを たおすと こうげきが あがる
+	if (d.mon->currentHp <= 0 && a.mon->currentHp > 0 && HasAbility(atk, AbilityEffect::MOXIE))
+	{
+		PushSay(AbilityTag(atk) + "かちほこって いる！");
+		ChangeStatRank(atk, RankStat::ATTACK, std::max(1, AbilityOf(atk)->value));
+	}
 
 	// ひんし判定（相手→自分の順）
 	if (d.mon->currentHp <= 0)
@@ -1599,6 +1779,110 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 	{
 		PushFaint(atk);
 	}
+}
+
+// 1かいぶんの ダメージ（タイプ相性は eff で わたす。きゅうしょ かどうかが crit に 入る）
+int BattleScene::CalcMoveDamage(int atk, const MoveData& move, float eff, bool& crit)
+{
+	const int def = 1 - atk;
+	const Combatant& a = side_[atk];
+	const Combatant& d = side_[def];
+	const AbilityData* aa = AbilityOf(atk);
+	const AbilityData* da = AbilityOf(def);
+
+	// きゅうしょ：ふつう 1/24。きゅうしょに あたりやすい 技・するどいめ で 1/8、りょうほう で 1/2
+	int critStage = 0;
+	if (move.effect == MoveEffect::HIGH_CRIT)
+	{
+		critStage++;
+	}
+	if (aa != nullptr && aa->effect == AbilityEffect::CRIT_UP)
+	{
+		critStage++;
+	}
+	static const int CRIT_DIV[3] = { 24, 8, 2 };
+	crit = (Rand(1, CRIT_DIV[std::min(critStage, 2)]) == 1);
+
+	const int level = a.mon->level;
+	float power = static_cast<float>(move.power);
+	if (aa != nullptr && aa->effect == AbilityEffect::TECHNICIAN && move.power <= 60)
+	{
+		power *= 1.0f + aa->value / 100.0f;	// こわざのたつじん
+	}
+
+	// 物理技は「攻撃・防御」、特殊技は「特攻・特防」で計算する
+	const bool special = (move.category == MoveCategory::SPECIAL);
+	float attack = special
+		? MonsterParty::CalcSpAttack(*a.master, *a.mon) * RankMul(a.spAtkRank) * HeldStatMul(atk, RankStat::SP_ATTACK)
+		: MonsterParty::CalcAttack(*a.master, *a.mon) * RankMul(a.atkRank) * HeldStatMul(atk, RankStat::ATTACK);
+	if (!special && aa != nullptr && aa->effect == AbilityEffect::GUTS && a.mon->ailment != StatusAilment::NONE)
+	{
+		attack *= 1.0f + aa->value / 100.0f;	// たんりょく（やけどでも さがらない）
+	}
+	else if (!special && a.mon->ailment == StatusAilment::BURN)
+	{
+		attack *= 0.5f;	// やけどで攻撃半減（物理技だけ）
+	}
+	float defense = special
+		? MonsterParty::CalcSpDefense(*d.master, *d.mon) * RankMul(d.spDefRank) * HeldStatMul(def, RankStat::SP_DEFENSE)
+		: MonsterParty::CalcDefense(*d.master, *d.mon) * RankMul(d.defRank) * HeldStatMul(def, RankStat::DEFENSE);
+	if (d.mon->ailment == StatusAilment::COLD)
+	{
+		defense *= COLD_DEFENSE_MUL;	// かぜで防御が下がる
+	}
+	// 天気で かたくなる：すなあらしの つち・ほうせき は とくぼう、ゆきの こおり は ぼうぎょ
+	auto defHas = [&d](ElementType t) { return d.master->type1 == t || d.master->type2 == t; };
+	if (weather_ == Weather::SAND && special && (defHas(ElementType::SOIL) || defHas(ElementType::JEWELRY)))
+	{
+		defense *= 1.5f;
+	}
+	if (weather_ == Weather::SNOW && !special && defHas(ElementType::ICE))
+	{
+		defense *= 1.5f;
+	}
+
+	float dmg = (2.0f * level / 5.0f + 2.0f) * power * attack / std::max(1.0f, defense) / 50.0f + 2.0f;
+
+	// タイプ一致ボーナス（いっしんどうたい なら 2ばい）
+	if (move.type != ElementType::NONE && (move.type == a.master->type1 || move.type == a.master->type2))
+	{
+		dmg *= (aa != nullptr && aa->effect == AbilityEffect::ADAPTABILITY) ? 2.0f : 1.5f;
+	}
+	dmg *= eff;
+	dmg *= WeatherMoveMul(move.type);
+
+	// とくせい（こうげきがわ）
+	if (aa != nullptr && move.type == aa->type)
+	{
+		const int maxHp = MonsterParty::CalcMaxHp(*a.master, *a.mon);
+		if (aa->effect == AbilityEffect::PINCH && a.mon->currentHp * 3 <= maxHp)
+		{
+			dmg *= 1.0f + aa->value / 100.0f;
+		}
+		if (aa->effect == AbilityEffect::TYPE_BOOST)
+		{
+			dmg *= 1.0f + aa->value / 100.0f;
+		}
+	}
+	// とくせい（うけるがわ）
+	if (da != nullptr)
+	{
+		if (da->effect == AbilityEffect::RESIST && move.type == da->type)
+		{
+			dmg *= 0.5f;
+		}
+		if (da->effect == AbilityEffect::MULTISCALE && d.mon->currentHp >= MonsterParty::CalcMaxHp(*d.master, *d.mon))
+		{
+			dmg *= 0.5f;
+		}
+	}
+
+	if (crit)
+	{
+		dmg *= 1.5f;
+	}
+	dmg *= Rand(85, 100) / 100.0f;
+	return std::max(1, static_cast<int>(dmg));
 }
 
 void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
@@ -1626,12 +1910,59 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 		return;
 	}
 
-	// 発動確率（変化技で0なら必ず発動）
+	// かくりつに かかわらない 効果
+	switch (move.effect)
+	{
+	case MoveEffect::MULTI_HIT:
+	case MoveEffect::HIGH_CRIT:
+	case MoveEffect::PROTECT:
+		return;		// ExecMoveBody・CalcMoveDamage で 処理ずみ
+
+	case MoveEffect::DRAIN:
+	{
+		if (dealt <= 0 || a.mon->currentHp <= 0)
+		{
+			return;
+		}
+		const int maxHp = MonsterParty::CalcMaxHp(*a.master, *a.mon);
+		const int heal = std::max(1, dealt * (move.effectValue > 0 ? move.effectValue : 50) / 100);
+		if (a.mon->currentHp < maxHp)
+		{
+			a.mon->currentHp = std::min(maxHp, a.mon->currentHp + heal);
+			PushSay(Name(def) + "から たいりょくを すいとった！");
+		}
+		return;
+	}
+
+	case MoveEffect::RECHARGE:
+		if (dealt > 0)
+		{
+			a.recharge = true;	// つぎの ターンは うごけない
+		}
+		return;
+
+	case MoveEffect::BIND:
+		if (dealt > 0 && d.mon->currentHp > 0 && d.bindTurns <= 0)
+		{
+			d.bindTurns = Rand(4, 5);
+			PushSay(Name(def) + "は しめつけられた！");
+		}
+		return;
+
+	default:
+		break;
+	}
+
+	// 発動確率（変化技で0なら必ず発動。しあわせのたね なら 2ばい）
 	const bool isStatusMove = (move.power <= 0);
 	int chance = move.effectChance;
 	if (isStatusMove && chance <= 0)
 	{
 		chance = 100;
+	}
+	if (!isStatusMove && HasAbility(atk, AbilityEffect::SERENE))
+	{
+		chance = std::min(100, chance * 2);
 	}
 	if (Rand(1, 100) > chance)
 	{
@@ -1670,10 +2001,48 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 		InflictAilment(def, StatusAilment::COLD, isStatusMove);
 		break;
 
+	case MoveEffect::FLINCH:
+	case MoveEffect::FAKE_OUT:
+		// ひるみ：あいてが まだ 行動していない ときだけ きく
+		if (d.mon->currentHp > 0 && !d.acted && !HasAbility(def, AbilityEffect::INNER_FOCUS))
+		{
+			d.flinch = true;
+		}
+		break;
+
+	case MoveEffect::WEATHER:
+	{
+		const Weather w = static_cast<Weather>(std::max(1, std::min(move.effectValue, 4)));
+		if (weather_ == w)
+		{
+			PushSay("しかし うまく きまらなかった！");
+		}
+		else
+		{
+			SetWeather(w, 5, true);
+		}
+		break;
+	}
+
+	case MoveEffect::ATK_SPD_UP:
+		ChangeStatRank(atk, RankStat::ATTACK, value);
+		ChangeStatRank(atk, RankStat::SPEED, value);
+		break;
+
+	case MoveEffect::ATK_DEF_UP:
+		ChangeStatRank(atk, RankStat::ATTACK, value);
+		ChangeStatRank(atk, RankStat::DEFENSE, value);
+		break;
+
+	case MoveEffect::SPATK_SPDEF_UP:
+		ChangeStatRank(atk, RankStat::SP_ATTACK, value);
+		ChangeStatRank(atk, RankStat::SP_DEFENSE, value);
+		break;
+
 	case MoveEffect::ATK_DOWN:
 		if (d.mon->currentHp > 0)
 		{
-			ChangeStatRank(def, RankStat::ATTACK, -value);
+			ChangeStatRank(def, RankStat::ATTACK, -value, true);
 		}
 		break;
 
@@ -1688,7 +2057,7 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 	case MoveEffect::SPD_DOWN:
 		if (d.mon->currentHp > 0)
 		{
-			ChangeStatRank(def, RankStat::SPEED, -value);
+			ChangeStatRank(def, RankStat::SPEED, -value, true);
 		}
 		break;
 
@@ -1703,14 +2072,14 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 	case MoveEffect::SPATK_DOWN:
 		if (d.mon->currentHp > 0)
 		{
-			ChangeStatRank(def, RankStat::SP_ATTACK, -value);
+			ChangeStatRank(def, RankStat::SP_ATTACK, -value, true);
 		}
 		break;
 
 	case MoveEffect::SPDEF_DOWN:
 		if (d.mon->currentHp > 0)
 		{
-			ChangeStatRank(def, RankStat::SP_DEFENSE, -value);
+			ChangeStatRank(def, RankStat::SP_DEFENSE, -value, true);
 		}
 		break;
 
@@ -1721,7 +2090,7 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 	case MoveEffect::DEF_DOWN:
 		if (d.mon->currentHp > 0)
 		{
-			ChangeRank(def, false, -value);
+			ChangeStatRank(def, RankStat::DEFENSE, -value, true);
 		}
 		break;
 
@@ -1752,9 +2121,15 @@ void BattleScene::ChangeRank(int side, bool isAttack, int delta)
 	ChangeStatRank(side, isAttack ? RankStat::ATTACK : RankStat::DEFENSE, delta);
 }
 
-void BattleScene::ChangeStatRank(int side, RankStat stat, int delta)
+void BattleScene::ChangeStatRank(int side, RankStat stat, int delta, bool byFoe)
 {
 	Combatant& c = side_[side];
+	// おじょうさまのほこり：あいてに のうりょくを さげられない
+	if (byFoe && delta < 0 && HasAbility(side, AbilityEffect::CLEAR_BODY))
+	{
+		PushSay(AbilityTag(side) + "のうりょくは さがらない！");
+		return;
+	}
 	int* rankPtr = &c.atkRank;
 	std::string statName = "こうげき";
 	if (stat == RankStat::DEFENSE) { rankPtr = &c.defRank; statName = "ぼうぎょ"; }
@@ -1790,6 +2165,17 @@ bool BattleScene::InflictAilment(int side, StatusAilment ailment, bool showFail)
 		(ailment == StatusAilment::BURN && hasType(ElementType::FIRE)) ||
 		(ailment == StatusAilment::POISON && hasType(ElementType::POISON)) ||
 		(ailment == StatusAilment::COLD && hasType(ElementType::ICE));
+	// とくせいで ならない（ねむらず など）
+	const AbilityData* ab = AbilityOf(side);
+	if (ab != nullptr && ab->effect == AbilityEffect::STATUS_IMMUNE && ab->ailment == ailment
+		&& c.mon->ailment == StatusAilment::NONE)
+	{
+		if (showFail)
+		{
+			PushSay(AbilityTag(side) + Name(side) + "には きかない！");
+		}
+		return false;
+	}
 	if (c.mon->ailment != StatusAilment::NONE || immune)
 	{
 		if (showFail)
@@ -1870,6 +2256,7 @@ void BattleScene::OnFaint(int side)
 		if (trainer_ != nullptr && result_ == Result::NONE && HasNextEnemy())
 		{
 			Push([this, exp, evs]() { GainPartyExp(exp, evs); });
+			Push([this]() { AskShift(); });		// いれかえ ルールなら「いれかえますか？」
 			Push([this]() { SendNextEnemy(); });
 			return;
 		}
@@ -1962,9 +2349,25 @@ void BattleScene::GainMonsterExp(int partyIndex, int amount)
 	}
 	for (int moveId : r.pendingMoves)
 	{
-		learnQueue_.push_back(moveId);	// 戦闘後の技選択で聞く
+		learnQueue_.push_back(moveId);
 		learnMons_.push_back(p);
+		// レベルアップの メッセージの すぐあとで 技を えらばせる（トレーナーが つぎの モンスターを 出す まえ）
+		Push([this]() { BeginLearnPrompt(); });
 	}
+}
+
+void BattleScene::BeginLearnPrompt(void)
+{
+	if (learnQueue_.empty())
+	{
+		return;		// もう えらび おわっている（なにも 言わずに つぎの ステップへ）
+	}
+	phase_ = Phase::LEARN_SELECT;
+	cursor_ = 0;
+	learnConfirm_ = false;
+	learnConfirmCursor_ = 1;
+	learnGuardFrames_ = LEARN_GUARD_FRAMES;	// メッセージ送りの 連打で、すぐに 技を えらんで しまわない ように
+	said_ = true;	// ここで ステップの 実行を 止める（えらび おわったら のこりの ステップを つづける）
 }
 
 // レベルアップで進化できるか調べる（アイテム進化は戦闘では扱わない）
@@ -2176,6 +2579,7 @@ void BattleScene::SwitchPlayer(int partyIndex)
 	MarkParticipant(partyIndex);
 	Say("ゆけっ！ " + side_[PLAYER].mon->nickname + "！");
 	StartSendOut(PLAYER);
+	Push([this]() { OnEnterField(PLAYER); });
 }
 
 void BattleScene::MarkParticipant(int partyIndex)
@@ -2685,6 +3089,34 @@ void BattleScene::UpdatePartySelect(void)
 	auto* input = InputManager::GetInstance();
 	MoveCursor(party_->GetCount());
 
+	// いれかえ ルール：もどる と いれかえずに すすむ／えらぶと 相手より さきに 出す（相手は 行動しない）
+	if (shiftSelect_)
+	{
+		if (IsCancel(input))
+		{
+			shiftSelect_ = false;
+			phase_ = Phase::MESSAGE;
+			RunNextStep();
+			return;
+		}
+		if (!IsConfirm(input))
+		{
+			return;
+		}
+		const MonsterInstance* pick = party_->Get(cursor_);
+		if (pick == nullptr || pick->currentHp <= 0 || cursor_ == activeIndex_)
+		{
+			return;
+		}
+		const int pickIdx = cursor_;
+		shiftSelect_ = false;
+		insertIdx_ = 0;
+		Push([this, pickIdx]() { SwitchPlayer(pickIdx); });	// のこりの ステップ（相手が つぎを 出す）の まえに
+		phase_ = Phase::MESSAGE;
+		RunNextStep();
+		return;
+	}
+
 	// ひんしで強制的に選ぶとき以外は戻れる
 	if (!needSwitch_ && IsCancel(input))
 	{
@@ -2801,8 +3233,9 @@ void BattleScene::UpdateLearnSelect(void)
 		Say(p->nickname + "は " + newName + "を おぼえるのを あきらめた。");
 	}
 
-	// メッセージ後、まだ覚えたい技があればFinishでまた選択に戻る
-	steps_.clear();
+	// メッセージの あとは のこりの ステップ（つぎの 経験値・トレーナーの つぎの モンスター など）を つづける。
+	// まだ 覚えたい 技が のこっていれば、その ステップか Finish で また えらぶ
+	insertIdx_ = 0;
 	phase_ = Phase::MESSAGE;
 }
 
@@ -3501,6 +3934,108 @@ void BattleScene::SendNextEnemy(void)
 
 	Say(trainer_->name + "は " + enemy_.nickname + "を くりだした！");
 	StartSendOut(ENEMY);
+	Push([this]() { OnEnterField(ENEMY); });
+
+	// 相打ち（はんどう など）で こちらも たおれていたら、ここで「たおれた！」と 交代を する
+	// （上の steps_.clear() で その ステップも きえて しまうため）
+	if (side_[PLAYER].mon->currentHp <= 0)
+	{
+		PushFaint(PLAYER);
+	}
+}
+
+int BattleScene::GetBallId(int side) const
+{
+	if (side == PLAYER)
+	{
+		const MonsterInstance* mon = side_[PLAYER].mon;
+		return (mon != nullptr && mon->ballId > 0) ? mon->ballId : playerBallId_;
+	}
+	return enemyBallId_;
+}
+
+// いれかえ ルール：トレーナーが つぎの モンスターを 出す まえに、こちらも いれかえるか きく
+void BattleScene::AskShift(void)
+{
+	if (GameConfig::GetInstance().GetBattleStyle() != GameConfig::BATTLE_STYLE_SHIFT
+		|| trainer_ == nullptr || !HasNextEnemy() || result_ != Result::NONE
+		|| side_[PLAYER].mon == nullptr || side_[PLAYER].mon->currentHp <= 0)
+	{
+		return;		// かちぬき ルール・こちらが ひんし など（なにも 言わずに つぎへ）
+	}
+	bool other = false;
+	for (int i = 0; i < party_->GetCount(); i++)
+	{
+		if (i != activeIndex_ && party_->Get(i)->currentHp > 0)
+		{
+			other = true;
+		}
+	}
+	if (!other)
+	{
+		return;
+	}
+	shiftCursor_ = 0;
+	Say(trainer_->name + "は " + enemyParty_[enemyIndex_ + 1].nickname + "を くりだそうと している。\nモンスターを いれかえますか？");
+	phase_ = Phase::SHIFT_ASK;
+}
+
+void BattleScene::UpdateShiftAsk(void)
+{
+	auto* input = InputManager::GetInstance();
+	if (IsMessageTyping())
+	{
+		UpdateMessageTyping();
+		if (IsConfirm(input))
+		{
+			msgShown_ = static_cast<float>(msg_.size());
+		}
+		return;
+	}
+	if (IsUp(input) || IsDown(input))
+	{
+		shiftCursor_ = 1 - shiftCursor_;
+	}
+	const bool cancel = IsCancel(input);
+	if (!cancel && !IsConfirm(input))
+	{
+		return;
+	}
+	if (!cancel && shiftCursor_ == 0)
+	{
+		// はい：出す モンスターを えらぶ（もどる と いれかえない）
+		shiftSelect_ = true;
+		phase_ = Phase::PARTY_SELECT;
+		cursor_ = activeIndex_;
+		for (int i = 0; i < party_->GetCount(); i++)
+		{
+			if (i != activeIndex_ && party_->Get(i)->currentHp > 0)
+			{
+				cursor_ = i;
+				break;
+			}
+		}
+		return;
+	}
+	// いいえ：そのまま あいてが つぎを 出す
+	phase_ = Phase::MESSAGE;
+	RunNextStep();
+}
+
+void BattleScene::DrawShiftAsk(void) const
+{
+	if (IsMessageTyping())
+	{
+		return;
+	}
+	const unsigned int black = UiSkin::TEXT;
+	const int x1 = SX(470);
+	const int y1 = SY(270);
+	UiSkin::DrawSubWindow(x1, y1, SX(600), SY(350));
+	UiSkin::DrawSelectRow(x1 + SX(28), y1 + SY(14 + shiftCursor_ * 30), SX(590));
+	DrawString(x1 + SX(36), y1 + SY(14), "はい", black);
+	DrawString(x1 + SX(36), y1 + SY(44), "いいえ", black);
+	UiSkin::DrawCursor(x1 + SX(14), y1 + SY(14 + shiftCursor_ * 30));
 }
 
 void BattleScene::OnTrainerDefeated(void)
@@ -4355,4 +4890,353 @@ void BattleScene::AilmentTint(int side, int& r, int& g, int& b) const
 	default:
 		break;
 	}
+}
+
+// =============================================================
+// バトルの ついか要素：とくせい・天気・しめつけ
+// =============================================================
+
+const AbilityData* BattleScene::AbilityOf(int side) const
+{
+	const Combatant& c = side_[side];
+	if (c.mon == nullptr || data_ == nullptr)
+	{
+		return nullptr;
+	}
+	return data_->GetAbilityOf(*c.mon);
+}
+
+bool BattleScene::HasAbility(int side, AbilityEffect effect) const
+{
+	const AbilityData* ab = AbilityOf(side);
+	return ab != nullptr && ab->effect == effect;
+}
+
+// 「○○の △△！」（とくせいが はたらいた ときの 1行め。うしろに 改行つき）
+std::string BattleScene::AbilityTag(int side) const
+{
+	const AbilityData* ab = AbilityOf(side);
+	if (ab == nullptr)
+	{
+		return "";
+	}
+	return Name(side) + "の " + ab->name + "！\n";
+}
+
+// 出てきたとき：あいきょう（あいての こうげきを さげる）・天気を かえる とくせい
+void BattleScene::OnEnterField(int side)
+{
+	if (result_ != Result::NONE)
+	{
+		return;
+	}
+	const Combatant& c = side_[side];
+	if (c.mon == nullptr || c.mon->currentHp <= 0)
+	{
+		return;
+	}
+	const AbilityData* ab = AbilityOf(side);
+	if (ab == nullptr)
+	{
+		return;
+	}
+	const int foe = 1 - side;
+	if (ab->effect == AbilityEffect::INTIMIDATE && side_[foe].mon != nullptr && side_[foe].mon->currentHp > 0)
+	{
+		Say(Name(side) + "の " + ab->name + "！");
+		ChangeStatRank(foe, RankStat::ATTACK, -std::max(1, ab->value), true);
+	}
+	else if (ab->effect == AbilityEffect::WEATHER_SET && ab->weather != Weather::NONE && weather_ != ab->weather)
+	{
+		Say(Name(side) + "の " + ab->name + "！");
+		SetWeather(ab->weather, 5, true);
+	}
+}
+
+void BattleScene::SetWeather(Weather weather, int turns, bool announce)
+{
+	weather_ = weather;
+	weatherTurns_ = turns;
+	if (announce && weather != Weather::NONE)
+	{
+		PushSay(WeatherStartText(weather));
+	}
+}
+
+std::string BattleScene::WeatherStartText(Weather weather)
+{
+	switch (weather)
+	{
+	case Weather::SUN:	return "ひざしが つよく なった！";
+	case Weather::RAIN:	return "あめが ふりはじめた！";
+	case Weather::SAND:	return "すなあらしが ふきはじめた！";
+	case Weather::SNOW:	return "ゆきが ふりはじめた！";
+	default:			return "";
+	}
+}
+
+std::string BattleScene::WeatherNowText(Weather weather)
+{
+	switch (weather)
+	{
+	case Weather::SUN:	return "ひざしが つよい！";
+	case Weather::RAIN:	return "あめが ふっている！";
+	case Weather::SAND:	return "すなあらしが ふきあれている！";
+	case Weather::SNOW:	return "ゆきが ふっている！";
+	default:			return "";
+	}
+}
+
+// 天気による 技の ばいりつ（ひざし：ほのお↑ みず↓／あめ：みず↑ ほのお↓）
+float BattleScene::WeatherMoveMul(ElementType type) const
+{
+	if (weather_ == Weather::SUN)
+	{
+		if (type == ElementType::FIRE) return 1.5f;
+		if (type == ElementType::WATER) return 0.5f;
+	}
+	if (weather_ == Weather::RAIN)
+	{
+		if (type == ElementType::WATER) return 1.5f;
+		if (type == ElementType::FIRE) return 0.5f;
+	}
+	return 1.0f;
+}
+
+// ターンの おわり：天気の ダメージ → とくせい → しめつけ → 天気の のこりターン
+void BattleScene::EndOfTurnField(void)
+{
+	Push([this]() { EndOfTurnWeatherDamage(PLAYER); });
+	Push([this]() { EndOfTurnWeatherDamage(ENEMY); });
+	Push([this]() { EndOfTurnAbility(PLAYER); });
+	Push([this]() { EndOfTurnAbility(ENEMY); });
+	Push([this]() { EndOfTurnBind(PLAYER); });
+	Push([this]() { EndOfTurnBind(ENEMY); });
+	Push([this]() { EndOfTurnWeatherCount(); });
+	Push([this]()
+		{
+			for (Combatant& c : side_)
+			{
+				c.turnsOut++;
+				if (!c.usedProtect)
+				{
+					c.protectChain = 0;		// まもりのかまえを つづけて いない
+				}
+			}
+		});
+}
+
+void BattleScene::EndOfTurnWeatherDamage(int side)
+{
+	if (result_ != Result::NONE || (weather_ != Weather::SAND && weather_ != Weather::SNOW))
+	{
+		return;
+	}
+	Combatant& c = side_[side];
+	if (c.mon == nullptr || c.mon->currentHp <= 0 || c.master == nullptr)
+	{
+		return;
+	}
+	auto has = [&c](ElementType t) { return c.master->type1 == t || c.master->type2 == t; };
+	if (weather_ == Weather::SAND && (has(ElementType::SOIL) || has(ElementType::JEWELRY) || has(ElementType::MACHINE)))
+	{
+		return;
+	}
+	if (weather_ == Weather::SNOW && has(ElementType::ICE))
+	{
+		return;
+	}
+	const AbilityData* ab = AbilityOf(side);
+	if (ab != nullptr && ab->weather == weather_
+		&& (ab->effect == AbilityEffect::WEATHER_HEAL || ab->effect == AbilityEffect::WEATHER_SPEED || ab->effect == AbilityEffect::WEATHER_SET))
+	{
+		return;		// その天気に なれている
+	}
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
+	const int dmg = std::min(std::max(1, maxHp / 16), c.mon->currentHp);
+	c.mon->currentHp -= dmg;
+	Say(Name(side) + (weather_ == Weather::SAND ? "は すなあらしに まきこまれた！" : "は ゆきで こごえている！"));
+	if (c.mon->currentHp <= 0)
+	{
+		PushFaint(side);
+	}
+}
+
+void BattleScene::EndOfTurnAbility(int side)
+{
+	if (result_ != Result::NONE)
+	{
+		return;
+	}
+	Combatant& c = side_[side];
+	if (c.mon == nullptr || c.mon->currentHp <= 0 || c.master == nullptr)
+	{
+		return;
+	}
+	const AbilityData* ab = AbilityOf(side);
+	if (ab == nullptr)
+	{
+		return;
+	}
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
+	const bool regen = (ab->effect == AbilityEffect::REGEN)
+		|| (ab->effect == AbilityEffect::WEATHER_HEAL && ab->weather == weather_ && weather_ != Weather::NONE);
+	if (regen && c.mon->currentHp < maxHp)
+	{
+		const int div = (ab->value > 0) ? ab->value : 16;
+		c.mon->currentHp = std::min(maxHp, c.mon->currentHp + std::max(1, maxHp / div));
+		Say(AbilityTag(side) + Name(side) + "の HPが すこし かいふくした！");
+		return;
+	}
+	if (ab->effect == AbilityEffect::SPEED_BOOST && c.spdRank < RANK_MAX && c.turnsOut >= 0)
+	{
+		Say(Name(side) + "の " + ab->name + "！");
+		ChangeStatRank(side, RankStat::SPEED, std::max(1, ab->value));
+	}
+}
+
+void BattleScene::EndOfTurnBind(int side)
+{
+	if (result_ != Result::NONE)
+	{
+		return;
+	}
+	Combatant& c = side_[side];
+	if (c.mon == nullptr || c.mon->currentHp <= 0 || c.bindTurns <= 0 || c.master == nullptr)
+	{
+		return;
+	}
+	c.bindTurns--;
+	if (c.bindTurns <= 0)
+	{
+		Say(Name(side) + "は しめつけから かいほうされた！");
+		return;
+	}
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
+	const int dmg = std::min(std::max(1, maxHp / 8), c.mon->currentHp);
+	c.mon->currentHp -= dmg;
+	Say(Name(side) + "は しめつけの ダメージを うけている！");
+	if (c.mon->currentHp <= 0)
+	{
+		PushFaint(side);
+	}
+}
+
+void BattleScene::EndOfTurnWeatherCount(void)
+{
+	if (result_ != Result::NONE || weather_ == Weather::NONE || weatherTurns_ < 0)
+	{
+		return;		// ずっと つづく 天気（マップの 天気）
+	}
+	weatherTurns_--;
+	if (weatherTurns_ > 0)
+	{
+		return;
+	}
+	const Weather old = weather_;
+	weather_ = Weather::NONE;
+	weatherTurns_ = 0;
+	switch (old)
+	{
+	case Weather::SUN:	Say("ひざしが もとに もどった！"); break;
+	case Weather::RAIN:	Say("あめが やんだ！"); break;
+	case Weather::SAND:	Say("すなあらしが おさまった！"); break;
+	case Weather::SNOW:	Say("ゆきが やんだ！"); break;
+	default: break;
+	}
+}
+
+// マップごとの はじめの 天気（Data/CSVData/BattleWeather.csv：ステージID,天気）
+void BattleScene::LoadStageWeather(void)
+{
+	weather_ = Weather::NONE;
+	weatherTurns_ = 0;
+	const int stageId = StageManager::GetInstance()->GetCurrentStageId();
+	std::ifstream ifs("Data/CSVData/BattleWeather.csv");
+	std::string line;
+	while (std::getline(ifs, line))
+	{
+		if (!line.empty() && line.back() == '\r')
+		{
+			line.pop_back();
+		}
+		if (line.empty() || line[0] == '#')
+		{
+			continue;
+		}
+		const size_t c1 = line.find(',');
+		if (c1 == std::string::npos || std::atoi(line.substr(0, c1).c_str()) != stageId)
+		{
+			continue;
+		}
+		size_t c2 = line.find(',', c1 + 1);
+		const std::string w = line.substr(c1 + 1, (c2 == std::string::npos) ? std::string::npos : c2 - c1 - 1);
+		if (w == "SUN")			{ weather_ = Weather::SUN; }
+		else if (w == "RAIN")	{ weather_ = Weather::RAIN; }
+		else if (w == "SAND")	{ weather_ = Weather::SAND; }
+		else if (w == "SNOW")	{ weather_ = Weather::SNOW; }
+		weatherTurns_ = -1;		// ずっと
+		break;
+	}
+}
+
+// 天気の 演出（画面ぜんたいに うすく かさねる）と 右上の しるし
+void BattleScene::DrawWeather(void) const
+{
+	if (weather_ == Weather::NONE || evolveState_ != EvolveState::NONE)
+	{
+		return;
+	}
+	const int f = weatherFrame_;
+	const int w = std::max(1, screenW_);
+	const int h = std::max(1, screenH_);
+	switch (weather_)
+	{
+	case Weather::SUN:
+		SetDrawBlendMode(DX_BLENDMODE_ADD, 28 + static_cast<int>(10.0 * std::sin(f / 40.0)));
+		DrawBox(0, 0, w, h, GetColor(255, 200, 90), TRUE);
+		break;
+	case Weather::RAIN:
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 40);
+		DrawBox(0, 0, w, h, GetColor(40, 60, 110), TRUE);
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 150);
+		for (int i = 0; i < 70; i++)
+		{
+			const int x = (i * 97 + f * 5) % (w + 40) - 20;
+			const int y = (i * 53 + f * 16) % (h + 40) - 20;
+			DrawLine(x, y, x - SX(4), y + SY(16), GetColor(190, 210, 255));
+		}
+		break;
+	case Weather::SAND:
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 50);
+		DrawBox(0, 0, w, h, GetColor(190, 150, 90), TRUE);
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 170);
+		for (int i = 0; i < 80; i++)
+		{
+			const int x = (i * 131 + f * 12) % (w + 40) - 20;
+			const int y = (i * 71 + static_cast<int>(6.0 * std::sin((f + i * 9) / 15.0))) % h;
+			DrawLine(x, y, x + SX(10), y + SY(1), GetColor(230, 200, 140));
+		}
+		break;
+	case Weather::SNOW:
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 30);
+		DrawBox(0, 0, w, h, GetColor(200, 220, 255), TRUE);
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 220);
+		for (int i = 0; i < 60; i++)
+		{
+			const int x = (i * 89 + static_cast<int>(12.0 * std::sin((f + i * 13) / 30.0))) % w;
+			const int y = (i * 61 + f * 2) % (h + 20) - 10;
+			DrawCircle(x, y, (i % 3 == 0) ? SX(3) : SX(2), GetColor(255, 255, 255), TRUE);
+		}
+		break;
+	default:
+		break;
+	}
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+
+	static const char* const LABELS[] = { "", "ひざしが つよい", "あめ", "すなあらし", "ゆき" };
+	const char* label = LABELS[static_cast<int>(weather_)];
+	const int lx = w - SX(12) - GetDrawStringWidth(label, static_cast<int>(std::strlen(label)));
+	DrawString(lx + 1, SY(8) + 1, label, GetColor(30, 30, 40));
+	DrawString(lx, SY(8), label, GetColor(255, 255, 255));
 }

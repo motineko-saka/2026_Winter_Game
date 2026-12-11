@@ -85,7 +85,7 @@ namespace
 	// プレイヤーの なまえは PlayerProfile（はじめから／トレーナーカードで かえられる）
 
 	// オプションの項目
-	const int OPTION_COUNT = 4;
+	const int OPTION_COUNT = 5;
 	const char* const TEXT_SPEED_LABELS[GameConfig::TEXT_SPEED_COUNT] = { "おそい", "ふつう", "はやい" };
 
 	const char* CategoryName(MoveCategory c)
@@ -748,6 +748,7 @@ void PauseScene::UpdateOption(void)
 		case 1:	sound->SetSeVolume(sound->GetSeVolume() + dir * 10);		break;
 		case 2:	config.SetTextSpeed(config.GetTextSpeed() + dir);			break;	// おそい／ふつう／はやい
 		case 3:	config.SetMoveEffectOn(dir < 0);							break;	// ←：みる　→：みない
+		case 4:	config.SetBattleStyle(dir < 0 ? GameConfig::BATTLE_STYLE_SHIFT : GameConfig::BATTLE_STYLE_SET);	break;	// ←：いれかえ　→：かちぬき
 		}
 		sound->PlaySE(SoundID::SE_CURSOR);		// SEの音量を確かめられるように
 	}
@@ -1919,6 +1920,39 @@ void PauseScene::DrawPlayerCard(void)
 	DrawWindow(x1, y1, SX(400), SY(66));
 	DrawFormatString(x1 + SX(16), y1 + SY(14), UiSkin::TEXT, "%s", PlayerProfile::GetName().c_str());
 	DrawFormatString(x1 + SX(200), y1 + SY(14), UiSkin::TEXT, "おかね： %d円", money_);
+
+	// つぎの もくてき（はばに あわせて 2行まで おりかえす）
+	if (objective_.empty())
+	{
+		return;
+	}
+	const int oy = y1 + SY(56);
+	const int maxW = SX(400) - x1 - SX(32);
+	std::vector<std::string> lines(1);
+	for (size_t i = 0; i < objective_.size();)
+	{
+		// Shift_JIS：1バイトめが 0x81～0x9F・0xE0～0xFC なら 2バイト文字
+		const unsigned char c = static_cast<unsigned char>(objective_[i]);
+		const size_t n = ((c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xFC)) ? 2 : 1;
+		const std::string ch = objective_.substr(i, n);
+		const std::string next = lines.back() + ch;
+		if (GetDrawStringWidth(next.c_str(), static_cast<int>(next.size())) > maxW && lines.size() < 3)
+		{
+			lines.push_back(ch);
+		}
+		else
+		{
+			lines.back() = next;
+		}
+		i += n;
+	}
+	const int lineH = SY(24);
+	DrawWindow(x1, oy, SX(400), oy + SY(42) + lineH * static_cast<int>(lines.size()));
+	DrawFormatString(x1 + SX(16), oy + SY(10), UiSkin::GOLD, "つぎの もくてき");
+	for (size_t i = 0; i < lines.size(); i++)
+	{
+		DrawFormatString(x1 + SX(16), oy + SY(36) + lineH * static_cast<int>(i), UiSkin::TEXT, "%s", lines[i].c_str());
+	}
 }
 
 void PauseScene::DrawRosarios(int x, int y, int spacing)
@@ -2184,7 +2218,7 @@ void PauseScene::DrawPartyAbility(void)
 	UiSkin::DrawDivider(SX(36), SY(58), SX(604));
 
 	// 左：努力値の 6角形グラフ（1つの 能力の 上限 252 が 外わく）
-	StatRadar::Draw(SX(170), SY(225), SY(100), mon->ev, MonsterParty::EV_MAX, 0xE0405A, StatRadar::Labels::FULL);
+	StatRadar::Draw(SX(170), SY(192), SY(82), mon->ev, MonsterParty::EV_MAX, 0xE0405A, StatRadar::Labels::FULL);
 
 	// 右：能力値と 努力値の 表（努力値は 252 で いっぱいの バー）
 	static const int ROWS[STAT_COUNT] = { STAT_HP, STAT_ATK, STAT_DEF, STAT_SPATK, STAT_SPDEF, STAT_SPD };
@@ -2198,7 +2232,11 @@ void PauseScene::DrawPartyAbility(void)
 		const int y = SY(104 + i * 32);
 		const int value = MonsterParty::CalcStat(*master, *mon, stat);
 		const int ev = mon->ev[stat];
-		DrawFormatString(tx, y, UiSkin::TEXT, "%s", NAMES[stat]);
+		// せいかくで あがる 能力は ↑（あか）、さがる 能力は ↓（あお）
+		const bool up = (stat == MonsterParty::NatureUpStat(mon->nature));
+		const bool down = (stat == MonsterParty::NatureDownStat(mon->nature));
+		DrawFormatString(tx, y, up ? GetColor(220, 60, 60) : (down ? GetColor(60, 110, 220) : UiSkin::TEXT),
+			"%s%s", NAMES[stat], up ? "↑" : (down ? "↓" : ""));
 		DrawFormatString(tx + SX(96) - GetDrawFormatStringWidth("%d", value), y, UiSkin::TEXT, "%d", value);
 
 		const int bx = tx + SX(140);
@@ -2212,13 +2250,37 @@ void PauseScene::DrawPartyAbility(void)
 	const int total = MonsterParty::GetEvTotal(*mon);
 	const int ty = SY(310);
 	DrawFormatString(tx, ty, UiSkin::TEXT, "ごうけい");
-	UiSkin::DrawGauge(tx + SX(140), ty + SY(3), SX(100), SY(10), static_cast<float>(total) / MonsterParty::EV_TOTAL_MAX,
+	// 合計の 数字は 右はしに そろえる（わくから はみ出さない ように ゲージを みじかく する）
+	UiSkin::DrawGauge(tx + SX(140), ty + SY(3), SX(64), SY(10), static_cast<float>(total) / MonsterParty::EV_TOTAL_MAX,
 		(total >= MonsterParty::EV_TOTAL_MAX) ? UiSkin::Gauge::EV_MAX : UiSkin::Gauge::TOTAL);
-	DrawFormatString(tx + SX(248), ty, UiSkin::TEXT, "%d / %d", total, MonsterParty::EV_TOTAL_MAX);
+	DrawFormatString(SX(604) - GetDrawFormatStringWidth("%d/%d", total, MonsterParty::EV_TOTAL_MAX), ty, UiSkin::TEXT,
+		"%d/%d", total, MonsterParty::EV_TOTAL_MAX);
 
-	DrawFormatString(SX(40), SY(362), UiSkin::TEXT_SUB, "どりょくちは たたかいに でて たおした モンスターの しゅるいで ふえる。");
-	DrawFormatString(SX(40), SY(384), UiSkin::TEXT_SUB, "4 ふえるごとに のうりょくが 1 あがる（ひとつ %d・ごうけい %d まで）",
-		MonsterParty::EV_MAX, MonsterParty::EV_TOTAL_MAX);
+	// せいかく と とくせい
+	{
+		const int up = MonsterParty::NatureUpStat(mon->nature);
+		const int down = MonsterParty::NatureDownStat(mon->nature);
+		if (up >= 0)
+		{
+			DrawFormatString(SX(40), SY(338), UiSkin::TEXT, "せいかく： %s（%sが あがりやすく %sが あがりにくい）",
+				MonsterParty::NatureName(mon->nature), MonsterParty::StatShortName(up), MonsterParty::StatShortName(down));
+		}
+		else
+		{
+			DrawFormatString(SX(40), SY(338), UiSkin::TEXT, "せいかく： %s", mon->nature >= 0 ? MonsterParty::NatureName(mon->nature) : "ふつう");
+		}
+		const AbilityData* ability = data_->GetAbilityOf(*mon);
+		DrawFormatString(SX(40), SY(362), UiSkin::TEXT, "とくせい： %s", ability != nullptr ? ability->name.c_str() : "なし");
+		if (ability != nullptr)
+		{
+			const std::vector<std::string> lines = WrapText(ability->description, SX(560));
+			if (!lines.empty())
+			{
+				DrawFormatString(SX(60), SY(384), UiSkin::TEXT_SUB, "%s", lines[0].c_str());
+			}
+		}
+	}
+	DrawFormatString(SX(40), SY(408), UiSkin::TEXT_SUB, "どりょくちは たおした モンスターで ふえる（4 ごとに のうりょく +1）");
 
 	DrawFormatString(SX(40), SY(430), UiSkin::TEXT_SUB, "Q/E：つよさ・わざ　←→：ほかの モンスター　ESC：もどる");
 }
@@ -2353,12 +2415,12 @@ void PauseScene::DrawBag(void)
 
 void PauseScene::DrawOption(void)
 {
-	DrawWindow(SX(120), SY(110), SX(520), SY(370));
+	DrawWindow(SX(120), SY(110), SX(520), SY(410));
 	UiSkin::DrawTitle(SX(150), SY(130), "オプション");
 
 	const AudioManager* sound = AudioManager::GetInstance();
 	const GameConfig& config = GameConfig::GetInstance();
-	const char* labels[OPTION_COUNT] = { "BGM の おおきさ", "こうかおんの おおきさ", "もじの はやさ", "わざの エフェクト" };
+	const char* labels[OPTION_COUNT] = { "BGM の おおきさ", "こうかおんの おおきさ", "もじの はやさ", "わざの エフェクト", "バトルの ルール" };
 	for (int i = 0; i < OPTION_COUNT; i++)
 	{
 		const int y = SY(175 + i * 40);
@@ -2390,6 +2452,13 @@ void PauseScene::DrawOption(void)
 				DrawFormatString(SX(340 + k * 58), y, on ? UiSkin::GOLD : UiSkin::TEXT_SUB, "%s", TEXT_SPEED_LABELS[k]);
 			}
 		}
+		else if (i == 4)
+		{
+			// バトルの ルール：いれかえ／かちぬき
+			const bool shift = (config.GetBattleStyle() == GameConfig::BATTLE_STYLE_SHIFT);
+			DrawFormatString(SX(340), y, shift ? UiSkin::GOLD : UiSkin::TEXT_SUB, "いれかえ");
+			DrawFormatString(SX(420), y, shift ? UiSkin::TEXT_SUB : UiSkin::GOLD, "かちぬき");
+		}
 		else
 		{
 			// 技の エフェクト：みる／みない
@@ -2398,7 +2467,7 @@ void PauseScene::DrawOption(void)
 			DrawFormatString(SX(398), y, on ? UiSkin::TEXT_SUB : UiSkin::GOLD, "みない");
 		}
 	}
-	DrawFormatString(SX(150), SY(340), UiSkin::TEXT_SUB, "↑↓：えらぶ　←→：かえる　Enter／ESC：もどる");
+	DrawFormatString(SX(150), SY(380), UiSkin::TEXT_SUB, "↑↓：えらぶ　←→：かえる　Enter／ESC：もどる");
 }
 
 void PauseScene::DrawConfirmTitle(void)

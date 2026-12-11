@@ -1,0 +1,15 @@
+// 町の イベント（Tools/make_world_detail.py）：sunflower
+@if $wd_sunflower done
+#ひまわりの おくさま
+この まちは いつも はれ。\nその ひざしを よぶ まきものを あげるわ。
+@item 140 1
+@on wd_sunflower
+#ナレーション
+ひざしをよぶのまきものを 1こ てにいれた！
+#{player}
+まあ！　ありがとう ございますわ～！
+@jump fin
+*done
+#ひまわりの おくさま
+ほのおの モンスターに おぼえさせると いいわよ。
+*fin

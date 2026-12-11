@@ -1,0 +1,20 @@
+// 町の イベント（Tools/make_world_detail.py）：gift23
+@if $wd_gift23 done
+#さばくの こども
+この キラコを つれて いって くれないか？\nたびの なかまが ほしいって いうんだ。
+@if party_count >= 6 full
+@give 23 20
+@on wd_gift23
+#ナレーション
+キラコを うけとった！
+#{player}
+よろしく おねがい しますわね、キラコ！
+@jump fin
+*full
+#さばくの こども
+てもちが いっぱい みたいだね。\nひとり あけてから また きて。
+@jump fin
+*done
+#さばくの こども
+キラコは げんきに してる？\nかわいがって あげてね。
+*fin

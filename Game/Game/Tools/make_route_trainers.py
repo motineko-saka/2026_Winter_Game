@@ -208,15 +208,17 @@ def place(sid, key, count, rng, blocked, warps, solid_extra):
         for x in range(3, w - 3):
             if g[y][x] not in STAND or o[y][x] != -1 or (x, y) in solid_extra or (x, y) in wtiles: continue
             if any(abs(x - wx) + abs(y - wy) < 4 for wx, wy in wtiles): continue
+            # 段差の おりる ところには 立たない（とびおりられなく なる）
+            if o[y - 1][x] == 1010 or o[y][x + 1] == 1013 or o[y][x - 1] == 1014: continue
             for d, (dx, dy) in DIRS.items():
                 line = [(x + dx * k, y + dy * k) for k in range(1, 4)]
                 if g[y + dy][x + dx] in ROAD and all(walk(px, py, solid_extra) for px, py in line[:2]):
                     cands.append((x, y, d))
     rng.shuffle(cands)
     # ふさがない ことの たしかめ：出口（ワープ）どうしと イベントの となりが つながったまま
-    def ok(extra):
+    def reach(extra):
         starts = [t for t in wtiles if walk(t[0], t[1], extra)] or []
-        if not starts: return True
+        if not starts: return set(), starts
         seen = {starts[0]}; q = collections.deque([starts[0]])
         while q:
             x, y = q.popleft()
@@ -224,7 +226,13 @@ def place(sid, key, count, rng, blocked, warps, solid_extra):
                 n = (x + dx, y + dy)
                 if n not in seen and walk(n[0], n[1], extra):
                     seen.add(n); q.append(n)
-        return all(t in seen for t in starts)
+        return seen, starts
+    base, _ = reach(set(solid_extra))
+    def ok(extra):
+        seen, starts = reach(extra)
+        if not starts: return True
+        # 出口どうしが つながっていて、行けて いた マスも ぜんぶ 行けたまま（段差の 下を ふさがない）
+        return all(t in seen for t in starts) and (base - set(extra)) <= seen
     chosen = []
     for x, y, d in cands:
         if len(chosen) >= count: break
@@ -243,7 +251,17 @@ def main():
     for c in csv_rows(MAPDIR + 'StageList.csv'):
         keys[int(c[0])] = os.path.basename(c[1])[3:-4]
     solid = collections.defaultdict(set)
-    for c in csv_rows('Data/CSVData/Event.csv'):
+    # この あとで 作りなおされる イベント（ストーリー・フィールドの どうぐ など）は かぞえない
+    #   （まえに 作った ときの いちが のこっていて、マップを かえると 道を ふさいで しまう ため）
+    later = ('Tools/make_story.py', 'Tools/make_field_items.py', 'Tools/make_battle_ext.py')
+    head = ''
+    for l in read_lines('Data/CSVData/Event.csv'):
+        if l.startswith('# ---- '):
+            head = l
+            continue
+        c = l.split(',')
+        if any(k in head for k in later) or not l or l.startswith('#') or not c[0].strip().isdigit():
+            continue
         if len(c) > 4: solid[int(c[1])].add((int(c[2]), int(c[3])))
     lines = read_lines('Data/CSVData/TrainerSpawn.csv')
     if MARK in lines: lines = lines[:lines.index(MARK)]

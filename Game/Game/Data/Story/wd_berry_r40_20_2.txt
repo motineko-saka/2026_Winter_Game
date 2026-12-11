@@ -1,0 +1,12 @@
+// きのみの木（Tools/make_world_detail.py）
+@berry r40_20_2 19 1
+@if $berry_ok ripe
+#ナレーション
+きのみの木だ。\nまだ 実は なっていない……。
+@jump fin
+*ripe
+#ナレーション
+きのみの木に 実が なっている！\nうつつのみを 1こ てにいれた！
+#{player}
+もぎたて ですわ～！\nまた あとで よりますわね。
+*fin

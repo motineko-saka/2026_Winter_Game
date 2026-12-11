@@ -1,0 +1,20 @@
+// 町の イベント（Tools/make_world_detail.py）：gift83
+@if $wd_gift83 done
+#おじいさん
+この ホウホルを つれて いって くれないか？\nたびの なかまが ほしいって いうんだ。
+@if party_count >= 6 full
+@give 83 26
+@on wd_gift83
+#ナレーション
+ホウホルを うけとった！
+#{player}
+よろしく おねがい しますわね、ホウホル！
+@jump fin
+*full
+#おじいさん
+てもちが いっぱい みたいだね。\nひとり あけてから また きて。
+@jump fin
+*done
+#おじいさん
+ホウホルは げんきに してる？\nかわいがって あげてね。
+*fin

@@ -9,6 +9,21 @@
 #include "../../../Utility/Utility.h"
 #include "../../../AppSystem/Camera/Camera2D.h"
 
+namespace
+{
+	// 水の チップ（BlockList.csv の「水」と おなじ。海・浜の ふち）
+	bool IsWaterChipNo(int chipNo)
+	{
+		switch (chipNo)
+		{
+		case 6: case 7: case 8: case 16: case 17: case 18: case 27: case 28:
+			return true;
+		default:
+			return false;
+		}
+	}
+}
+
 StageManager* StageManager::instance_ = nullptr;
 
 namespace
@@ -649,10 +664,35 @@ bool StageManager::IsBlocked(float worldX, float worldY) const
 	// 地面レイヤー・オブジェクトレイヤーのどちらかが通行不可チップなら通れない
 	for (int chipNo : { groundNo, objectNo }) {
 		if (chipNo < 0) continue;
+		if (surfing_ && IsWaterChipNo(chipNo)) continue;	// なみのり中は 水の 上を すすめる
 		if (blockSet_.count(std::make_pair(currentStageId, chipNo)) > 0) return true;
 		if (blockSet_.count(std::make_pair(-1, chipNo)) > 0) return true;
 	}
 	return false;
+}
+
+int StageManager::GetLedgeDir(int tileX, int tileY) const
+{
+	if (tileX < 0 || tileY < 0 || tileX >= currentMap.width || tileY >= currentMap.height) return 0;
+	const size_t index = static_cast<size_t>(tileY * currentMap.width + tileX);
+	for (int chipNo : { (index < currentMap.objectTiles.size()) ? currentMap.objectTiles[index] : -1,
+		(index < currentMap.groundTiles.size()) ? currentMap.groundTiles[index] : -1 }) {
+		if (chipNo == 1010) return 1;	// 下へ
+		if (chipNo == 1013) return 2;	// 左へ
+		if (chipNo == 1014) return 3;	// 右へ
+	}
+	return 0;
+}
+
+bool StageManager::IsWaterTile(int tileX, int tileY) const
+{
+	if (tileX < 0 || tileY < 0 || tileX >= currentMap.width || tileY >= currentMap.height) return false;
+	const size_t index = static_cast<size_t>(tileY * currentMap.width + tileX);
+	const int groundNo = (index < currentMap.groundTiles.size()) ? currentMap.groundTiles[index] : -1;
+	const int objectNo = (index < currentMap.objectTiles.size()) ? currentMap.objectTiles[index] : -1;
+	if (objectNo >= 0 && !IsWaterChipNo(objectNo)) return false;	// 岩や 木が のっている
+	if (extraBlockTiles_.count(std::make_pair(tileX, tileY)) > 0) return false;	// 人が いる
+	return IsWaterChipNo(groundNo);
 }
 
 bool StageManager::IsAreaBlocked(float left, float top, float right, float bottom) const

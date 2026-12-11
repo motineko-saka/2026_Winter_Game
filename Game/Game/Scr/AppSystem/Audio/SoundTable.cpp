@@ -118,7 +118,8 @@ namespace SoundTable
 			(stageId == 0)							// シモウミタウン
 			|| (stageId >= 6 && stageId <= 15)		// シモウミ・カミシロの 建物の 中
 			|| (stageId >= 16 && stageId <= 24)		// リュウシ地方の 町
-			|| (stageId >= 60 && stageId <= 78);	// 町の 聖堂・ショップ
+			|| (stageId >= 60 && stageId <= 78)		// 町の 聖堂・ショップ
+			|| (stageId >= 100 && stageId <= 299);	// 町の 家・ビルの 中（Tools/make_world_detail.py）
 		if (town)
 		{
 			return SoundID::BGM_FIELD_3;

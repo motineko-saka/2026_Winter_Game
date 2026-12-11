@@ -57,7 +57,19 @@ public:
 	static const int EV_MAX = 252;			// 努力値の 上限（1つの 能力）
 	static const int EV_TOTAL_MAX = 510;	// 努力値の 上限（6つの 合計）
 
-	// 能力値の計算（ポケモンと おなじ 式。性格は なし）
+	// ---------- せいかく ----------
+	// 25しゅるい。番号 n で こうげき・ぼうぎょ・とくこう・とくぼう・すばやさ の
+	// n/5 ばんめが 1.1ばい、n%5 ばんめが 0.9ばい（おなじ なら 補正なし）
+	static const int NATURE_COUNT = 25;
+	static const char* NatureName(int nature);				// せいかくの なまえ（-1 なら ""）
+	static int NatureUpStat(int nature);					// あがる 能力（StatIndex。補正なしなら -1）
+	static int NatureDownStat(int nature);					// さがる 能力（StatIndex。補正なしなら -1）
+	static const char* StatShortName(int stat);			// 「こうげき」など
+
+	// せいかく・とくせいの どちら を もつか を ランダムに きめる（生まれたとき）
+	static void RollNature(MonsterInstance& monster);
+
+	// 能力値の計算（ポケモンと おなじ 式。せいかくで 1.1ばい／0.9ばい）
 	//   HP     ＝ (種族値×2 ＋ 個体値 ＋ 努力値÷4) × レベル ÷ 100 ＋ レベル ＋ 10
 	//   それ以外 ＝ (種族値×2 ＋ 個体値 ＋ 努力値÷4) × レベル ÷ 100 ＋ 5
 	static int CalcStat(const MonsterMasterData& master, const MonsterInstance& monster, int stat);

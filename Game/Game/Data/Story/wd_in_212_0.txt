@@ -1,0 +1,15 @@
+// 町の イベント（Tools/make_world_detail.py）：hagoromo
+@if $wd_hagoromo done
+#ベテラン
+だいきゅうでんに いどむ ものよ。\nわしの かつての あいぼうの もちものを たくそう。
+@item 38 1
+@on wd_hagoromo
+#ナレーション
+せいれいのはごろもを 1こ てにいれた！
+#{player}
+まあ！　ありがとう ございますわ～！
+@jump fin
+*done
+#ベテラン
+さいごまで あきらめるでないぞ。
+*fin
