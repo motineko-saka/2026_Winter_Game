@@ -2,6 +2,8 @@
 #  条件は Event.csv と おなじ（& で つなぐ・!で ぎゃく・rosario>=N）。空なら いつでも
 #  {rosario} は ロザリオの 数、{player} は プレイヤーの 名前に かわる
 #  Tools/make_story.py の OBJECTIVES から 作っています
+trainer_105_won&!nanairodori_done,1すいどうの きたひがしの しまに ふしぎな にじが でている らしい。なみのりで いってみよう
+trainer_105_won&!orochimaru_done,イワネの どうくつ B1Fに あやしい ぬまが あらわれた らしい。しらべてみよう
 trainer_105_won,リュウシ地方を じゆうに たびしよう！　ずかんを うめるのも おすすめ ですわ
 st_rival3,せきしょの町の おくの 大宮殿で、守護者の四柱と グランドマスターに いどもう
 st_hq_clear&st_b9&grand_palace_open,せきしょの町へ むかおう。大宮殿の 門が ひらいている

@@ -821,3 +821,6 @@
 9802,44,14,28,ACTION,,Data/Story/surfitem_9802.txt,1,Data/Image/Event/item_ball.png
 9803,45,14,5,ACTION,,Data/Story/surfitem_9803.txt,1,Data/Image/Event/item_ball.png
 9804,45,14,11,ACTION,,Data/Story/surfitem_9804.txt,1,Data/Image/Event/item_ball.png
+# ---- クリア後の 伝説（Tools/make_postgame.py） ----
+9900,44,23,5,ACTION,trainer_105_won&!nanairodori_done,Data/Story/post_nanairodori.txt,0,Data/Image/Event/rainbow.png
+9901,29,17,11,ACTION,trainer_105_won&!orochimaru_done,Data/Story/post_orochimaru.txt,0,Data/Image/Event/swamp.png
