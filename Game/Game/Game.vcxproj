@@ -146,6 +146,9 @@
     <ClCompile Include="Scr\GameSystem\Object\Item\ItemUse.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Monster\BallEffectData.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Monster\Monsterbox.cpp" />
+    <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterDaycare.cpp" />
+    <ClCompile Include="Scr\GameSystem\Scene\DaycareScene\DaycareScene.cpp" />
+    <ClCompile Include="Scr\GameSystem\Scene\MapFade\MapFade.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterData.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterGrowth.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterParty.cpp" />
@@ -213,6 +216,9 @@
     <ClInclude Include="Scr\GameSystem\Object\Item\ItemUse.h" />
     <ClInclude Include="Scr\GameSystem\Object\Monster\BallEffectData.h" />
     <ClInclude Include="Scr\GameSystem\Object\Monster\Monsterbox.h" />
+    <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterDaycare.h" />
+    <ClInclude Include="Scr\GameSystem\Scene\DaycareScene\DaycareScene.h" />
+    <ClInclude Include="Scr\GameSystem\Scene\MapFade\MapFade.h" />
     <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterData.h" />
     <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterGrowth.h" />
     <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterParty.h" />

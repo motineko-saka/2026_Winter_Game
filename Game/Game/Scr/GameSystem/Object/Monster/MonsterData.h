@@ -68,6 +68,22 @@ enum class MoveEffect
 	ATK_DEF_UP,     // こうげき と ぼうぎょ が あがる
 	SPATK_SPDEF_UP, // とくこう と とくぼう が あがる
 	FAKE_OUT,       // 出てきた さいしょの ターンだけ つかえて、かならず ひるませる
+	// ---- さらに ついか（命中・回避、ため技、みがわり、壁、設置技、一撃必殺） ----
+	ACC_UP,         // めいちゅうが あがる（自分）
+	ACC_DOWN,       // めいちゅうを さげる（相手）
+	EVA_UP,         // かいひが あがる（自分）
+	EVA_DOWN,       // かいひを さげる（相手）
+	CHARGE,         // ため技：1ターンめに ためて 2ターンめに 出す（効果の数値：0=ためるだけ 1=そら 2=ちちゅう 3=すいちゅう 4=かげ。1～4は そのあいだ 技が あたらない）
+	SUBSTITUTE,     // みがわり：HPの 1/4 を つかって みがわりを 出す
+	REFLECT,        // 壁：味方が うける ぶつりわざの ダメージが 5ターン はんぶん
+	LIGHT_SCREEN,   // 壁：味方が うける とくしゅわざの ダメージが 5ターン はんぶん
+	BREAK_WALL,     // あいての 壁を こわしてから 当てる
+	SPIKES,         // 設置技：出てきた あいてに ダメージ（3回まで かさねられる。ういている ものには きかない）
+	TOXIC_SPIKES,   // 設置技：出てきた あいてを どくに する
+	STONES,         // 設置技：出てきた あいてに ほうせきタイプの あいしょうで ダメージ
+	CLEAR_HAZARD,   // 当てると 自分の 足もとの 設置技と しめつけを はらう
+	OHKO,           // 一撃必殺：あたれば かならず たおす（レベルが 高い あいてには きかない）
+	FRIENDSHIP,     // なつき度が 高いほど いりょくが あがる（最大 102）
 };
 
 // バトルの 天気
@@ -175,6 +191,8 @@ struct Evolution
 	int toId;            // 進化先の図鑑番号
 	int level;           // 必要レベル（0なら不要）
 	int itemId;          // 必要アイテム（0なら不要）
+	int friendship = 0;  // 必要な なつき度（0なら不要。レベルアップの ときに しらべる）
+	bool trade = false;  // こうかんで 進化する
 };
 
 // モンスター（種族の設計図）
@@ -226,6 +244,12 @@ struct MonsterMasterData
 
 	// とくせいの こうほ（MonsterAbility.csv。1つか 2つ。個体ごとに どちらかを もつ）
 	std::vector<int> abilities;
+
+	// 性別・タマゴ（MonsterBreed.csv）
+	int malePercent = 50;					// オスの わりあい（%）。-1 なら 性別なし
+	std::vector<std::string> eggGroups;		// タマゴグループ（おなじ ものが 1つでも あれば タマゴが できる。空なら できない）
+	int hatchSteps = 2000;					// タマゴが かえるまでの 歩数
+	std::vector<int> eggMoves;				// 親から うけつぐ わざ（タマゴわざ）
 };
 
 // とくせい（Ability.csv）
@@ -264,6 +288,12 @@ struct MonsterInstance
 	int abilitySlot = 0; // とくせいの どちら を もつか（0 か 1）
 	std::array<int, STAT_COUNT> iv{};	// 個体値（0～31。生まれつき。StatIndex の順）
 	std::array<int, STAT_COUNT> ev{};	// 努力値（0～252。合計 510 まで。倒した モンスターで ふえる）
+	int gender = -1;         // 性別（0=オス 1=メス 2=なし。-1 は まだ きまっていない）
+	bool shiny = false;      // 色違い
+	int friendship = 70;     // なつき度（0～255）
+	int eggSteps = 0;        // タマゴの のこり歩数（0 なら タマゴでは ない）。タマゴの あいだ HPは 0（たたかえない）
+
+	bool IsEgg(void) const { return eggSteps > 0; }
 };
 
 class MonsterData
@@ -302,6 +332,14 @@ public:
 
 	// 進化条件のデータをCSVから読み込む関数
 	bool LoadEvolution(const std::string& path);
+
+	// 性別・タマゴの データ（MonsterBreed.csv。LoadMonsters の あと）
+	bool LoadBreed(const std::string& path);
+
+	// その 個体を 描くときの 画像（タマゴなら タマゴの 絵、色違いなら 名前の うしろに _shiny の ついた 絵。なければ もとの 絵）
+	static std::string PictureOf(const std::string& path, const MonsterInstance& mon);
+	static bool ParseElement(const std::string& name, ElementType& out);	// 「FIRE」など → タイプ（ちがえば false）
+	static constexpr const char* EGG_IMAGE = "Data/Image/Monster/egg.png";
 
 	// 技エフェクトのデータをCSVから読み込む関数
 	bool LoadMoveAnims(const std::string& path);

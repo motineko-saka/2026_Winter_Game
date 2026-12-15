@@ -64,7 +64,7 @@ void MonsterDex::SyncCaught(const MonsterParty& party, const MonsterBox* box)
 	for (int i = 0; i < party.GetCount(); i++)
 	{
 		const MonsterInstance* mon = party.Get(i);
-		if (mon != nullptr)
+		if (mon != nullptr && !mon->IsEgg())		// タマゴの なかみは まだ わからない
 		{
 			MarkCaught(mon->monsterId);
 		}
@@ -82,7 +82,7 @@ void MonsterDex::SyncCaught(const MonsterParty& party, const MonsterBox* box)
 		for (int s = 0; s < MonsterBox::SLOT_COUNT; s++)
 		{
 			const MonsterInstance* mon = box->Get(b, s);
-			if (mon != nullptr)
+			if (mon != nullptr && !mon->IsEgg())
 			{
 				MarkCaught(mon->monsterId);
 			}

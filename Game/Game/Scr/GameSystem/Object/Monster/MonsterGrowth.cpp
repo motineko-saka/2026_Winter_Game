@@ -360,6 +360,10 @@ const Evolution* MonsterGrowth::FindEvolution(const MonsterData& data, const Mon
 
 	for (const auto& evo : master->evolutions)
 	{
+		if (evo.trade)
+		{
+			continue;	// こうかんの 進化は GetTradeEvolution
+		}
 		if (evo.itemId != itemId)
 		{
 			continue;	// 必要なアイテムが違う（レベル進化はitemId=0同士で一致）
@@ -368,9 +372,39 @@ const Evolution* MonsterGrowth::FindEvolution(const MonsterData& data, const Mon
 		{
 			continue;	// レベル不足
 		}
+		if (monster.friendship < evo.friendship)
+		{
+			continue;	// まだ なついていない
+		}
 		return &evo;
 	}
 	return nullptr;
+}
+
+bool MonsterGrowth::CanEvolveByLevel(const Evolution& evo, const MonsterInstance& monster)
+{
+	if (evo.itemId != 0 || evo.trade || (evo.level <= 0 && evo.friendship <= 0))
+	{
+		return false;
+	}
+	return monster.level >= evo.level && monster.friendship >= evo.friendship;
+}
+
+int MonsterGrowth::GetTradeEvolution(const MonsterData& data, const MonsterInstance& monster)
+{
+	const MonsterMasterData* master = data.GetMonster(monster.monsterId);
+	if (master == nullptr || monster.IsEgg())
+	{
+		return 0;
+	}
+	for (const Evolution& evo : master->evolutions)
+	{
+		if (evo.trade && monster.level >= evo.level && data.GetMonster(evo.toId) != nullptr)
+		{
+			return evo.toId;
+		}
+	}
+	return 0;
 }
 
 bool MonsterGrowth::Evolve(const MonsterData& data, MonsterInstance& monster, int toId)

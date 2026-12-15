@@ -17,6 +17,7 @@
 #include "../NovelScene/NovelScene.h"
 #include "../ShopScene/ShopScene.h"
 #include "../BoxScene/BoxScene.h"
+#include "../DaycareScene/DaycareScene.h"
 #include "../SaveSlotScene/SaveSystem.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../Object/Player/Player.h"
@@ -27,6 +28,7 @@
 #include "../../UI/UiSkin.h"
 #include "../NameInputScene/NameInputScene.h"
 #include "../../Object/Player/PlayerProfile.h"
+#include "../../Object/Monster/MonsterGrowth.h"
 
 namespace
 {
@@ -415,6 +417,8 @@ void GameScene::Init(void)
 	inventory_.Init();
 	monsterBox_.Init();
 	dex_.Init();
+	daycare_.Init();
+	stepStageId_ = -1;
 
 	trainerData_.Init();
 	eventData_.Init();
@@ -583,6 +587,7 @@ void GameScene::Update(void)
 
 	// ロザリオの数をフラグ rosario に、8個そろったら grand_palace_open を立てる（Event.csv の条件用）
 	palaceData_.SyncRosarioFlags(flags_);
+	SyncLegendFlags();
 
 #ifdef _DEBUG
 	// デバッグ：F1 でロザリオを全部もらう（大宮殿のテスト用）
@@ -596,7 +601,10 @@ void GameScene::Update(void)
 #endif
 
 	// フィールドのBGM（ステージ専用の曲があればそれ、なければ BGM_FIELD。SoundTable::GetFieldBgm）
-	AudioManager::GetInstance()->PlayBGM(SoundTable::GetFieldBgm(StageManager::GetInstance()->GetCurrentStageId()));
+	{
+		const int stageId = StageManager::GetInstance()->GetCurrentStageId();
+		AudioManager::GetInstance()->PlayBGM(SoundTable::GetFieldBgm(stageId, MapScene::PlaceOf(stageId)));
+	}
 
 	if (stageNameTimer_ > 0)
 	{
@@ -650,6 +658,15 @@ void GameScene::Update(void)
 		pause->SetPlayerInfo(money_, palaceData_.SyncRosarioFlags(flags_), palaceData_.GetRequiredRosarios());
 		pause->SetPlayTime(playFrames_ / 60);	// 「トレーナー」画面の プレイじかん
 		pause->SetObjective(GetObjectiveText());	// メニューに「つぎの もくてき」
+		pause->SetOnRepel([this](int steps)			// まよけの おふだ
+			{
+				if (flags_.Get(REPEL_FLAG) > 0)
+				{
+					return false;
+				}
+				flags_.Set(REPEL_FLAG, steps);
+				return true;
+			});
 		SceneManager::GetInstance()->PushScene(pause);
 	}
 
@@ -689,11 +706,7 @@ void GameScene::Update(void)
 		float warpY = 0.0f;
 		if (player_->TakePendingWarp(warpStage, warpX, warpY))
 		{
-			warpStageId_ = warpStage;
-			warpPosX_ = warpX;
-			warpPosY_ = warpY;
-			warpPhase_ = WarpPhase::FADE_OUT;
-			warpTimer_ = 0;
+			StartWarp(warpStage, warpX, warpY, MapFade::KindOf(StageManager::GetInstance()->GetCurrentStageId(), warpStage));
 			return;
 		}
 	}
@@ -766,6 +779,12 @@ void GameScene::Update(void)
 	// なみのり：足もとが 水なら なみのり中（ワープで 水の 上に 来たときも）、陸に あがったら おわり
 	UpdateSurf();
 
+	// 1歩 あるいた：まよけ・なつき度・タマゴ・あずかりや
+	if (OnStep())
+	{
+		return;
+	}
+
 	// マップ上のイベント（手持ちがいなくても動く）
 	if (CheckEvents())
 	{
@@ -802,7 +821,8 @@ void GameScene::Update(void)
 
 		int monsterId, level;
 		if (StageManager::GetInstance()->CheckEncounter(
-			player_->GetWorldPosX(), player_->GetWorldPosY(), monsterId, level))
+			player_->GetWorldPosX(), player_->GetWorldPosY(), monsterId, level)
+			&& !(flags_.Get(REPEL_FLAG) > 0 && level < LeadLevel()))	// まよけ：先頭の 子より よわい 野生は 出ない
 		{
 			StartBattle(monsterId, level);
 		}
@@ -999,6 +1019,34 @@ bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::s
 			player_->SetWorldPos(static_cast<float>(tx * csx + csx / 2), static_cast<float>(ty * csy + csy / 2));
 			Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
 		}
+		return true;
+	}
+
+	// @cry 図鑑番号：モンスターの 鳴き声を 鳴らす
+	if (name == "cry")
+	{
+		const MonsterMasterData* m = args.empty() ? nullptr : monsterData_.GetMonster(std::atoi(args[0].c_str()));
+		if (m == nullptr)
+		{
+			return false;
+		}
+		AudioManager::GetInstance()->PlayCry(m->crySoundPath);
+		return true;
+	}
+
+	// @tradeevolve 番号：手持ちの その番号（0から）の モンスターを こうかんで 進化させる（こうかんやさん）
+	if (name == "tradeevolve")
+	{
+		MonsterInstance* mon = args.empty() ? nullptr : monsterParty_.Get(std::atoi(args[0].c_str()));
+		const int toId = (mon != nullptr) ? MonsterGrowth::GetTradeEvolution(monsterData_, *mon) : 0;
+		if (toId == 0)
+		{
+			return false;
+		}
+		MonsterGrowth::Evolve(monsterData_, *mon, toId);
+		MonsterGrowth::LearnMovesAtLevel(monsterData_, *mon, mon->level);
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_LEVELUP);
+		AudioManager::GetInstance()->PlayCry(monsterData_.GetMonster(toId)->crySoundPath);
 		return true;
 	}
 
@@ -1716,7 +1764,10 @@ void GameScene::CheckBattleResult(void)
 		if (trainerId == clearId)
 		{
 			// クリア画面を 先に 積んで、その上で エンディングの 台本を 再生する（台本が 終わると クリア画面が 出る）
-			SceneManager::GetInstance()->PushScene(std::make_shared<GameClearScene>());
+			//   台本が 終わって クリア画面に なった ときに セーブする（SaveClearData）
+			auto clearScene = std::make_shared<GameClearScene>();
+			clearScene->SetOnClear([this]() { return SaveClearData(); });
+			SceneManager::GetInstance()->PushScene(clearScene);
 			StartStory(ENDING_SCRIPT);
 		}
 	}
@@ -1944,6 +1995,10 @@ void GameScene::HealParty(void)
 			continue;
 		}
 
+		if (mon->IsEgg())
+		{
+			continue;	// タマゴは そのまま
+		}
 		mon->currentHp = MonsterParty::GetMaxHp(monsterData_, *mon);
 		mon->ailment = StatusAilment::NONE;
 
@@ -1982,6 +2037,7 @@ bool GameScene::SaveGame(void)
 	ok = flags_.Save(SaveSystem::SlotFile(slot, "flags.csv").c_str()) && ok;	// ゲーム全体のフラグ
 	ok = monsterBox_.Save(SaveSystem::SlotFile(slot, "box.csv")) && ok;			// ボックス
 	ok = dex_.Save(SaveSystem::SlotFile(slot, "dex.csv")) && ok;				// 図鑑
+	ok = daycare_.Save(SaveSystem::SlotFile(slot, "daycare.csv")) && ok;		// あずかりや
 
 	// ゲームの進行状態（今いるステージとプレイヤーの位置）
 	// いったん別名で書いてから差し替える（書き込み途中で失敗しても元のセーブが壊れない）
@@ -2050,6 +2106,15 @@ bool GameScene::SaveGame(void)
 	return ok;
 }
 
+// クリアしたあとの セーブ。手持ちを 回復して、自分の 部屋から 再開できるように する
+//   （エンディングの「わたくしの へや」に つながる。統率者に 勝った 記録は CheckBattleResult で つけてある）
+bool GameScene::SaveClearData(void)
+{
+	HealParty();
+	PlaceAtNewGameStart();
+	return SaveGame();
+}
+
 bool GameScene::LoadGame(int slot)
 {
 	SaveSystem::SlotInfo info;
@@ -2103,6 +2168,8 @@ bool GameScene::LoadGame(int slot)
 	ok = inventory_.Load(SaveSystem::SlotFile(slot, "inventory.csv"), itemData_) && ok;	// ★要確認：Inventory.h の Load の引数
 	ok = flags_.Load(SaveSystem::SlotFile(slot, "flags.csv").c_str()) && ok;
 	ok = dex_.Load(SaveSystem::SlotFile(slot, "dex.csv")) && ok;	// 無いときは空の図鑑（古いセーブ）
+
+	daycare_.Load(SaveSystem::SlotFile(slot, "daycare.csv"), monsterData_);	// あずかりや（無い古いセーブは から）
 
 	// ボックス（box.csv が無い古いセーブは、空のボックスとして始める）
 	{
@@ -2453,6 +2520,182 @@ void GameScene::DrawTrainers(void)
 // イベント
 // ---------------------------------------------------------------------------
 
+// =============================================================
+// 1歩 あるく たびの こと
+// =============================================================
+
+int GameScene::LeadLevel(void) const
+{
+	for (int i = 0; i < monsterParty_.GetCount(); i++)
+	{
+		const MonsterInstance* mon = monsterParty_.Get(i);
+		if (mon != nullptr && !mon->IsEgg())
+		{
+			return mon->level;
+		}
+	}
+	return 0;
+}
+
+void GameScene::SyncLegendFlags(void)
+{
+	// いちど だけ 会える モンスター。イベントの 条件に「!caught_117」のように つかう（つかまえるまで また 会える）
+	static const int LEGENDS[] = { 114, 115, 116, 117, 118, 119, 120, 121, 122, 147, 148, 149, 150, 151 };
+	for (int id : LEGENDS)
+	{
+		if (dex_.Get(id) == MonsterDex::State::CAUGHT)
+		{
+			flags_.On("caught_" + std::to_string(id));
+		}
+	}
+}
+
+bool GameScene::OnStep(void)
+{
+	StageManager* sm = StageManager::GetInstance();
+	if (sm->GetChipSizeX() <= 0 || sm->GetChipSizeY() <= 0)
+	{
+		return false;
+	}
+	const int stage = sm->GetCurrentStageId();
+	const int tx = player_->GetWorldPosX() / sm->GetChipSizeX();
+	const int ty = player_->GetWorldPosY() / sm->GetChipSizeY();
+	const bool sameStage = (stage == stepStageId_);
+	const bool moved = sameStage && (std::abs(tx - stepTileX_) + std::abs(ty - stepTileY_) == 1);	// ワープは 1歩に かぞえない
+	stepStageId_ = stage;
+	stepTileX_ = tx;
+	stepTileY_ = ty;
+	if (!moved)
+	{
+		return false;
+	}
+
+	// あずかりや
+	daycare_.Step(monsterData_);
+
+	// なつき度（「なかよしのすず」を もっていると はやい）
+	const int steps = (flags_.Get("walk_steps") + 1) % (FRIENDSHIP_STEPS * 2);
+	flags_.Set("walk_steps", steps);
+	for (int i = 0; i < monsterParty_.GetCount(); i++)
+	{
+		MonsterInstance* mon = monsterParty_.Get(i);
+		const ItemMasterData* held = (mon->heldItemId > 0) ? itemData_.GetItem(mon->heldItemId) : nullptr;
+		const bool bell = (held != nullptr && held->effect == ItemEffect::HOLD_FRIEND);
+		if (steps % FRIENDSHIP_STEPS == 0 || (bell && steps == FRIENDSHIP_STEPS / 2))
+		{
+			MonsterParty::AddFriendship(*mon, 1);
+		}
+	}
+
+	// まよけの おふだ
+	const int repel = flags_.Get(REPEL_FLAG);
+	if (repel > 0)
+	{
+		flags_.Set(REPEL_FLAG, repel - 1);
+		if (repel == 1)
+		{
+			StartStory("", "#ナレーション\nまよけの おふだの こうかが きれたようだ……。\n");
+			return true;
+		}
+	}
+
+	// タマゴ
+	for (int i = 0; i < monsterParty_.GetCount(); i++)
+	{
+		MonsterInstance* mon = monsterParty_.Get(i);
+		if (!mon->IsEgg())
+		{
+			continue;
+		}
+		if (mon->eggSteps > 1)
+		{
+			mon->eggSteps--;
+			continue;
+		}
+		StartStory("", BuildHatchScript(i));
+		return true;
+	}
+	return false;
+}
+
+std::string GameScene::BuildHatchScript(int partyIndex)
+{
+	MonsterInstance* mon = monsterParty_.Get(partyIndex);
+	MonsterDaycare::Hatch(monsterData_, *mon);
+	const std::string id = std::to_string(mon->monsterId);
+	std::string s;
+	s += "#ナレーション\nおや……？　タマゴの ようすが……！\n";
+	s += "@cry " + id + "\n";
+	s += "#ナレーション\nタマゴから " + mon->nickname + "が うまれた！\n";
+	if (mon->shiny)
+	{
+		s += "#{player}\nまあ！　めずらしい いろを して いますわ！\n";
+	}
+	s += "#ナレーション\nニックネームを つけますか？\n";
+	s += "@choice \"はい\" hatch_yes \"いいえ\" hatch_no\n";
+	s += "*hatch_yes\n@nickname " + std::to_string(partyIndex) + "\n";
+	s += "*hatch_no\n@end\n";
+	return s;
+}
+
+std::string GameScene::BuildTradeEvoScript(void)
+{
+	std::string s = "#こうかんやさん\nわたしは たびの こうかんやさん。\\nこうかんすると すがたが かわる モンスターが いるのよ。\n";
+	for (int i = 0; i < monsterParty_.GetCount(); i++)
+	{
+		const MonsterInstance* mon = monsterParty_.Get(i);
+		const int toId = MonsterGrowth::GetTradeEvolution(monsterData_, *mon);
+		if (toId == 0)
+		{
+			continue;
+		}
+		const std::string nick = mon->nickname;
+		const std::string now = monsterData_.GetMonster(mon->monsterId)->name;
+		s += "#こうかんやさん\nあら！　" + nick + "は こうかんで すがたが かわる子ね！\\nわたしと いちど こうかんして、すぐに おかえし しましょうか？\n";
+		s += "@choice \"おねがいする\" te_yes \"やめておく\" te_no\n";
+		s += "*te_yes\n#ナレーション\n" + nick + "を いちど わたして、すぐに かえして もらった！\n";
+		s += "#ナレーション\nおや……？　" + nick + "の ようすが……！\n";
+		s += "@tradeevolve " + std::to_string(i) + "\n";
+		s += "#ナレーション\nおめでとう！　" + now + "は " + monsterData_.GetMonster(toId)->name + "に しんかした！\n";
+		s += "#{player}\nなんて すてきな すがた ですの！\n@end\n";
+		s += "*te_no\n#こうかんやさん\nきが かわったら また きてね。\n@end\n";
+		return s;
+	}
+	// どの モンスターが こうかんで 進化するか おしえてくれる
+	s += "#こうかんやさん\nたとえば ";
+	int shown = 0;
+	for (int id : monsterData_.GetMonsterIds())
+	{
+		const MonsterMasterData* m = monsterData_.GetMonster(id);
+		for (const Evolution& evo : m->evolutions)
+		{
+			if (evo.trade && shown < 3)
+			{
+				s += (shown > 0 ? "・" : "") + m->name;
+				shown++;
+			}
+		}
+	}
+	s += " なんかが そうよ。\\nてもちに つれて きたら、こえを かけてね。\n@end\n";
+	return s;
+}
+
+std::string GameScene::BuildFriendshipScript(void) const
+{
+	for (int i = 0; i < monsterParty_.GetCount(); i++)
+	{
+		const MonsterInstance* mon = monsterParty_.Get(i);
+		if (mon->IsEgg())
+		{
+			continue;
+		}
+		return "#おねえさん\nあなたの " + mon->nickname + "の きもちを みて あげる！\n#おねえさん\n……ふむふむ。\\n「"
+			+ std::string(MonsterParty::FriendshipText(mon->friendship))
+			+ "」って かんじ ね！\n#おねえさん\nいっしょに あるいたり、レベルを あげたり すると なかよく なれるわ。\\nなかよしに なると 進化する 子も いるのよ。\n@end\n";
+	}
+	return "#おねえさん\nモンスターと なかよく なると いいこと あるわよ。\n@end\n";
+}
+
 bool GameScene::IsEventActive(const EventSpawn& e) const
 {
 	// 「1回だけ」で、もう終わっているイベントは出ない
@@ -2482,6 +2725,21 @@ void GameScene::RunEvent(const EventSpawn& e)
 	else if (e.script == "@box")
 	{
 		OpenBox();
+	}
+	else if (e.script == "@daycare")
+	{
+		// あずかりや
+		auto scene = std::make_shared<DaycareScene>();
+		scene->Setup(&monsterData_, &monsterParty_, &daycare_, &money_);
+		SceneManager::GetInstance()->PushScene(scene);
+	}
+	else if (e.script == "@tradeevo")
+	{
+		StartStory("", BuildTradeEvoScript());		// こうかんやさん
+	}
+	else if (e.script == "@friendship")
+	{
+		StartStory("", BuildFriendshipScript());	// なつきぐあいを みてくれる 人
 	}
 	else if (e.script.compare(0, 6, "@quiz:") == 0)
 	{
@@ -2835,27 +3093,36 @@ void GameScene::FinishTrainerEvent(void)
 // そらをとぶ（マップ画面から）。ステージを かえて、その マスの まんなかに 立つ
 void GameScene::FlyTo(int stageId, int tileX, int tileY)
 {
+	// 行き先の マスの まんなかへ。くもに おおわれた ところで ステージが かわる（マスの 大きさは どの マップも おなじ）
 	StageManager* sm = StageManager::GetInstance();
-	sm->ChangeStage(stageId);
 	const float x = static_cast<float>(tileX * sm->GetChipSizeX() + sm->GetChipSizeX() / 2);
 	const float y = static_cast<float>(tileY * sm->GetChipSizeY() + sm->GetChipSizeY() / 2);
-	player_->SetWorldPos(x, y);
-	Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
-	// lastStageId_ は そのまま にして、次の Update で 地名・トレーナー・イベントを やりなおす
+	StartWarp(stageId, x, y, MapFade::Kind::FLY);
 }
 
 // ---------------------------------------------------------------------------
 // 扉・階段の ワープ（暗転 → 行き先へ → 明転）
 // ---------------------------------------------------------------------------
 
+void GameScene::StartWarp(int stageId, float x, float y, MapFade::Kind kind)
+{
+	warpStageId_ = stageId;
+	warpPosX_ = x;
+	warpPosY_ = y;
+	warpKind_ = kind;
+	player_->GetFacingStep(warpDirX_, warpDirY_);
+	warpPhase_ = WarpPhase::FADE_OUT;
+	warpTimer_ = 0;
+}
+
 void GameScene::UpdateWarp(void)
 {
 	switch (warpPhase_)
 	{
 	case WarpPhase::FADE_OUT:
-		if (++warpTimer_ >= WARP_FADE_OUT_FRAMES)
+		if (++warpTimer_ > MapFade::Frames(warpKind_, false))
 		{
-			// まっくらに なったところで 行き先へ
+			// すっかり おおわれた ところで 行き先へ
 			StageManager* sm = StageManager::GetInstance();
 			if (warpStageId_ != sm->GetCurrentStageId())
 			{
@@ -2873,7 +3140,7 @@ void GameScene::UpdateWarp(void)
 		break;
 
 	case WarpPhase::FADE_IN:
-		if (++warpTimer_ >= WARP_FADE_IN_FRAMES)
+		if (++warpTimer_ >= MapFade::Frames(warpKind_, true))
 		{
 			warpPhase_ = WarpPhase::NONE;
 			warpTimer_ = 0;
@@ -2891,19 +3158,11 @@ void GameScene::DrawWarpFade(void) const
 	{
 		return;
 	}
-	int alpha = 255;
-	if (warpPhase_ == WarpPhase::FADE_OUT)
-	{
-		alpha = 255 * warpTimer_ / WARP_FADE_OUT_FRAMES;
-	}
-	else
-	{
-		alpha = 255 - 255 * warpTimer_ / WARP_FADE_IN_FRAMES;
-	}
-	alpha = std::max(0, std::min(255, alpha));
-	SetDrawBlendMode(DX_BLENDMODE_ALPHA, alpha);
-	DrawBox(0, 0, Application::SCREEN_SIZE_X, Application::SCREEN_SIZE_Y, GetColor(0, 0, 0), true);
-	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+	const bool opening = (warpPhase_ == WarpPhase::FADE_IN);
+	const float t = static_cast<float>(warpTimer_) / MapFade::Frames(warpKind_, opening);
+	const Camera2D* cam = Camera2D::GetInstance();
+	MapFade::Draw(warpKind_, opening, t,
+		cam->WorldToScreenX(player_->GetWorldPosX()), cam->WorldToScreenY(player_->GetWorldPosY()), warpDirX_, warpDirY_);
 }
 
 // ---------------------------------------------------------------------------
@@ -3035,6 +3294,10 @@ std::string GameScene::SurfUserName(void) const
 	for (int i = 0; i < monsterParty_.GetCount(); i++)
 	{
 		const MonsterInstance* m = monsterParty_.Get(i);
+		if (m->IsEgg())
+		{
+			continue;
+		}
 		for (const MoveSlot& s : m->moves)
 		{
 			if (s.moveId == SURF_MOVE_ID)

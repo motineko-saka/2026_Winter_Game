@@ -12,13 +12,14 @@
 #include "../../Object/Monster/MonsterParty.h"
 #include "../../Object/Monster/Monsterbox.h"
 #include "../SceneManager.h"
+#include "../NameInputScene/NameInputScene.h"
 
 namespace
 {
 	// 操作メニューの表示名（BoxScene::ActionId の順）
 	const char* const ACTION_LABELS[] =
 	{
-		"あずける", "てもちに くわえる", "いれかえる", "にがす", "もどる",
+		"あずける", "てもちに くわえる", "いれかえる", "にがす", "いどう", "ボックスの なまえ", "もどる",
 	};
 
 	// 色（0xRRGGBB）
@@ -148,6 +149,7 @@ void BoxScene::Update(void)
 	case Mode::ACTION:			UpdateAction();			break;
 	case Mode::SWAP_SELECT:		UpdateSwapSelect();		break;
 	case Mode::CONFIRM_RELEASE:	UpdateConfirmRelease();	break;
+	case Mode::MOVE:			UpdateMove();			break;
 	case Mode::MESSAGE:			UpdateMessage();		break;
 	}
 }
@@ -205,13 +207,11 @@ void BoxScene::UpdateSelect(void)
 	}
 
 	// ボックスの切り替え
-	if (Trg(KEY_INPUT_Q))
+	SwitchBox();
+	if (Trg(KEY_INPUT_R))
 	{
-		boxIndex_ = (boxIndex_ + MonsterBox::BOX_COUNT - 1) % MonsterBox::BOX_COUNT;
-	}
-	else if (Trg(KEY_INPUT_E))
-	{
-		boxIndex_ = (boxIndex_ + 1) % MonsterBox::BOX_COUNT;
+		RenameBox();
+		return;
 	}
 
 	if (panel_ == Panel::PARTY)
@@ -242,10 +242,83 @@ void BoxScene::UpdateSelect(void)
 	{
 		MoveInBox();
 
-		if (panel_ == Panel::BOX && IsDecide() && box_->Get(boxIndex_, boxCursor_) != nullptr)
+		if (panel_ == Panel::BOX && IsDecide())
 		{
 			OpenAction();
 		}
+	}
+}
+
+void BoxScene::SwitchBox(void)
+{
+	if (Trg(KEY_INPUT_Q))
+	{
+		boxIndex_ = (boxIndex_ + MonsterBox::BOX_COUNT - 1) % MonsterBox::BOX_COUNT;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
+	}
+	else if (Trg(KEY_INPUT_E))
+	{
+		boxIndex_ = (boxIndex_ + 1) % MonsterBox::BOX_COUNT;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
+	}
+}
+
+void BoxScene::RenameBox(void)
+{
+	const int index = boxIndex_;
+	auto scene = std::make_shared<NameInputScene>();
+	scene->Setup("ボックスの あたらしい なまえは？", box_->GetBoxName(index),
+		[this, index](bool decided, const std::string& name)
+		{
+			if (decided && !name.empty())
+			{
+				box_->SetBoxName(index, name);
+			}
+		});
+	SceneManager::GetInstance()->PushScene(scene);
+}
+
+// いどう：うつす 先を えらぶ。あいている マスなら うつし、ほかの 子が いたら 入れかえる
+void BoxScene::UpdateMove(void)
+{
+	if (IsCancel())
+	{
+		boxIndex_ = moveBox_;		// やめる：もとの 場所に もどる
+		boxCursor_ = moveSlot_;
+		mode_ = Mode::SELECT;
+		return;
+	}
+	SwitchBox();
+	MoveInBox();
+	panel_ = Panel::BOX;			// てもちの ほうへは 行かない
+	if (!IsDecide())
+	{
+		return;
+	}
+	mode_ = Mode::SELECT;
+	if (boxIndex_ == moveBox_ && boxCursor_ == moveSlot_)
+	{
+		return;		// うごかして いない
+	}
+	const MonsterInstance* from = box_->Get(moveBox_, moveSlot_);
+	if (from == nullptr)
+	{
+		return;
+	}
+	const MonsterInstance* to = box_->Get(boxIndex_, boxCursor_);
+	const std::string name = from->IsEgg() ? std::string("タマゴ") : NameOf(*from);
+	const std::string other = (to == nullptr) ? std::string() : (to->IsEgg() ? std::string("タマゴ") : NameOf(*to));
+	if (!box_->Move(moveBox_, moveSlot_, boxIndex_, boxCursor_))
+	{
+		ShowMessage({ "うつすことが できなかった！" }, Mode::SELECT);
+	}
+	else if (!other.empty())
+	{
+		ShowMessage({ name + "と " + other + "の", "ばしょを いれかえた！" }, Mode::SELECT);
+	}
+	else if (boxIndex_ != moveBox_)
+	{
+		ShowMessage({ name + "を", box_->GetBoxName(boxIndex_) + "に うつした！" }, Mode::SELECT);
 	}
 }
 
@@ -288,11 +361,16 @@ void BoxScene::OpenAction(void)
 	{
 		actions_.push_back(ActionId::DEPOSIT);
 	}
-	else
+	else if (box_->Get(boxIndex_, boxCursor_) != nullptr)
 	{
 		actions_.push_back(ActionId::WITHDRAW);
 		actions_.push_back(ActionId::SWAP);
+		actions_.push_back(ActionId::MOVE);
 		actions_.push_back(ActionId::RELEASE);
+	}
+	if (panel_ == Panel::BOX)
+	{
+		actions_.push_back(ActionId::RENAME_BOX);
 	}
 	actions_.push_back(ActionId::BACK);
 
@@ -348,6 +426,17 @@ void BoxScene::UpdateAction(void)
 	case ActionId::RELEASE:
 		confirmCursor_ = 1;		// 最初は「いいえ」
 		mode_ = Mode::CONFIRM_RELEASE;
+		break;
+
+	case ActionId::MOVE:
+		moveBox_ = boxIndex_;
+		moveSlot_ = boxCursor_;
+		mode_ = Mode::MOVE;
+		break;
+
+	case ActionId::RENAME_BOX:
+		mode_ = Mode::SELECT;
+		RenameBox();
 		break;
 
 	case ActionId::BACK:
@@ -624,13 +713,18 @@ void BoxScene::DrawPartyPanel(void)
 		const MonsterMasterData* master = data_->GetMonster(mon->monsterId);
 		if (master != nullptr)
 		{
-			DrawImageFit(GetImage(master->iconPath), x1 + SX(22), y, SY(40));
+			DrawImageFit(GetImage(MonsterData::PictureOf(master->iconPath, *mon)), x1 + SX(22), y, SY(40));
 		}
 
 		const int maxHp = std::max(1, MonsterParty::GetMaxHp(*data_, *mon));
 		const int hp = std::max(0, mon->currentHp);
 
-		DrawFormatString(x1 + SX(72), y + SY(2), UiSkin::TEXT, "%s  Lv%d", NameOf(*mon).c_str(), mon->level);
+		if (mon->IsEgg())
+		{
+			DrawFormatString(x1 + SX(72), y + SY(8), UiSkin::TEXT, "タマゴ");
+			continue;
+		}
+		DrawFormatString(x1 + SX(72), y + SY(2), UiSkin::TEXT, "%s  Lv%d", MonsterParty::Label(*mon).c_str(), mon->level);
 		DrawHpBar(x1 + SX(72), y + SY(24), SX(130), SY(8), static_cast<float>(hp) / static_cast<float>(maxHp));
 		if (hp <= 0)
 		{
@@ -645,7 +739,7 @@ void BoxScene::DrawBoxPanel(void)
 	const int y1 = SY(52);
 	UiSkin::DrawSubWindow(x1, y1, SX(608), SY(350));
 
-	DrawFormatString(x1 + SX(10), y1 + SY(7), UiSkin::TEXT, "< %s >  %d / %d",
+	DrawFormatString(x1 + SX(10), y1 + SY(7), (mode_ == Mode::MOVE) ? UiSkin::GOLD : UiSkin::TEXT, "< %s >  %d / %d",
 		box_->GetBoxName(boxIndex_).c_str(), box_->GetCount(boxIndex_), MonsterBox::SLOT_COUNT);
 	DrawFormatString(x1 + SX(250), y1 + SY(7), UiSkin::TEXT_SUB, "Q / E");
 
@@ -662,6 +756,10 @@ void BoxScene::DrawBoxPanel(void)
 
 		const bool selected = cursorVisible && i == boxCursor_;
 		UiSkin::DrawFrame(selected ? UiSkin::Frame::CELL_SEL : UiSkin::Frame::CELL, cx + 1, cy + 1, cx + cw - 1, cy + ch - 1);
+		if (mode_ == Mode::MOVE && boxIndex_ == moveBox_ && i == moveSlot_)
+		{
+			UiSkin::DrawFrame(UiSkin::Frame::MARK, cx + 1, cy + 1, cx + cw - 1, cy + ch - 1);	// うごかす もとの マス
+		}
 
 		const MonsterInstance* mon = box_->Get(boxIndex_, i);
 		if (mon != nullptr)
@@ -669,11 +767,11 @@ void BoxScene::DrawBoxPanel(void)
 			const MonsterMasterData* master = data_->GetMonster(mon->monsterId);
 			if (master != nullptr)
 			{
-				DrawImageFit(GetImage(master->iconPath), cx + SX(4), cy + SY(2), SY(44));
+				DrawImageFit(GetImage(MonsterData::PictureOf(master->iconPath, *mon)), cx + SX(4), cy + SY(2), SY(44));
 			}
 
 			// ひんしのモンスターは暗くする
-			if (mon->currentHp <= 0)
+			if (mon->currentHp <= 0 && !mon->IsEgg())
 			{
 				SetDrawBlendMode(DX_BLENDMODE_ALPHA, 110);
 				DrawBox(cx + 3, cy + 3, cx + cw - 3, cy + ch - 3, BLACK, true);
@@ -689,23 +787,29 @@ void BoxScene::DrawInfoPanel(void)
 	const int y1 = SY(358);
 	UiSkin::DrawSubWindow(x1, y1, SX(608), SY(448));
 
-	const MonsterInstance* mon = GetCursorMonster();
+	const MonsterInstance* mon = (mode_ == Mode::MOVE) ? box_->Get(moveBox_, moveSlot_) : GetCursorMonster();
 	if (mon == nullptr)
 	{
 		DrawFormatString(x1 + SX(12), y1 + SY(10), UiSkin::TEXT_SUB, "モンスターを えらんでください");
+	}
+	else if (mon->IsEgg())
+	{
+		DrawImageFit(GetImage(MonsterData::EGG_IMAGE), x1 + SX(10), y1 + SY(8), SY(56));
+		DrawFormatString(x1 + SX(80), y1 + SY(8), UiSkin::TEXT, "タマゴ");
+		DrawFormatString(x1 + SX(80), y1 + SY(36), UiSkin::TEXT_SUB, "てもちに いれて あるくと かえる");
 	}
 	else
 	{
 		const MonsterMasterData* master = data_->GetMonster(mon->monsterId);
 		if (master != nullptr)
 		{
-			DrawImageFit(GetImage(master->iconPath), x1 + SX(10), y1 + SY(8), SY(56));
+			DrawImageFit(GetImage(MonsterData::PictureOf(master->iconPath, *mon)), x1 + SX(10), y1 + SY(8), SY(56));
 		}
 
 		const int maxHp = std::max(1, MonsterParty::GetMaxHp(*data_, *mon));
 		const int hp = std::max(0, mon->currentHp);
 
-		DrawFormatString(x1 + SX(80), y1 + SY(8), UiSkin::TEXT, "%s   Lv%d", NameOf(*mon).c_str(), mon->level);
+		DrawFormatString(x1 + SX(80), y1 + SY(8), UiSkin::TEXT, "%s   Lv%d", MonsterParty::Label(*mon).c_str(), mon->level);
 
 		if (master != nullptr)
 		{
@@ -739,7 +843,9 @@ void BoxScene::DrawInfoPanel(void)
 		StatRadar::Draw(x1 + SX(503), y1 + SY(45), SY(24), mon->iv, MonsterParty::IV_MAX, 0xE8B84A, StatRadar::Labels::SHORT);
 	}
 
-	DrawFormatString(x1 + SX(12), y1 + SY(68), UiSkin::TEXT_SUB, "Enter:けってい  ESC:とじる  Q/E:ボックスきりかえ");
+	DrawFormatString(x1 + SX(12), y1 + SY(68), UiSkin::TEXT_SUB, "%s", (mode_ == Mode::MOVE)
+		? "どこに うつしますか？  Enter:おく  Q/E:ほかの ボックス  ESC:やめる"
+		: "Enter:けってい  ESC:とじる  Q/E:ボックスきりかえ  R:ボックスの なまえ");
 }
 
 void BoxScene::DrawActionWindow(void)

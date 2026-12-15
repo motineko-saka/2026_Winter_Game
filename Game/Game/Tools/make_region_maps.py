@@ -1157,6 +1157,8 @@ if __name__ == '__main__':
     make_story.main()
     import make_battle_ext                   # とくせい・技の 追加効果・天気・なみのりの 技（どうぐの まえ：まきものが つかう）
     make_battle_ext.main_data()
+    import make_breed                        # 性別・タマゴ・石／なつき／こうかんの 進化・あずかりや
+    make_breed.main()
     import item_catalog                      # どうぐの 一覧・アイコン・町ごとの ショップ
     item_catalog.main()
     import make_orb_images                   # 宝珠の バトル演出の 画像と BallEffect.csv
@@ -1164,4 +1166,8 @@ if __name__ == '__main__':
     import make_field_items                  # フィールドの ボールの アイテム（いちばん さいご：イベントと トレーナーが ぜんぶ おかれてから）
     make_field_items.main()
     make_battle_ext.main_field()             # 水の 上の モンスター・なみのりで いける 島の どうぐ
+    import make_wild_new                     # 123〜146番の 野生
+    make_wild_new.main()
+    import make_guide                        # 新しい 要素を おしえてくれる 人（make_breed の あと）
+    make_guide.main()
     print('done')

@@ -13,6 +13,8 @@
 #include "../../Object/Item/Inventory.h"
 #include "../../Object/Monster/Monsterbox.h"
 #include "../../Object/Monster/MonsterDex.h"
+#include "../../Object/Monster/MonsterDaycare.h"
+#include "../MapFade/MapFade.h"
 #include "../../Object/Palace/PalaceData.h"
 #include "../../Object/Shop/ShopData.h"
 #include "../../Object/NPC/TrainerData.h"
@@ -98,6 +100,7 @@ private:
 	void DrawEvents(void);									// 画像つきイベントを描く
 
 	bool SaveGame(void);						// セーブする（成功したらtrue）。保存先は currentSlot_（なければ空きスロット）
+	bool SaveClearData(void);					// クリアしたあとの セーブ（手持ちを 回復して、自分の 部屋から 再開。GameClearScene が よぶ）
 	bool LoadGame(int slot);					// 指定スロットのセーブデータを読み込む（成功したらtrue）
 	void StartBattle(int monsterId, int level);	// バトルシーンを積む
 	void StartStory(const std::string& scriptPath, const std::string& scriptText = "");	// scriptText が空でなければ そちらを再生	// ストーリー（ノベルパート）を再生する
@@ -143,6 +146,7 @@ private:
 	Inventory inventory_;		// 所持アイテム（バッグ）
 	MonsterBox monsterBox_;		// ボックス（預けているモンスター。セーブ対象）
 	MonsterDex dex_;			// 図鑑（見つけた／つかまえた。セーブ対象）
+	MonsterDaycare daycare_;	// あずかりや（セーブ対象）
 	PalaceData palaceData_;		// パレス・大宮殿の定義（ロザリオは flags_ に入る）
 	ShopData shopData_;			// ショップの品ぞろえ
 
@@ -252,23 +256,25 @@ private:
 	DefeatPhase defeatPhase_ = DefeatPhase::NONE;
 	int defeatTimer_ = 0;
 
-	// ---------- 扉・階段の ワープ（暗転して ひと呼吸 おく） ----------
+	// ---------- マップの 移動（扉・階段・道路・そらをとぶ）。画面を おおう 演出は MapFade ----------
 	enum class WarpPhase
 	{
 		NONE,		// ワープしていない
 		FADE_OUT,	// 画面が 暗くなる（プレイヤーは 扉の 上で とまっている）
 		FADE_IN,	// 行き先で 明るくなる
 	};
-	static const int WARP_FADE_OUT_FRAMES = 16;	// 暗くなるまで
-	static const int WARP_FADE_IN_FRAMES = 18;	// 明るくなるまで
 	static const int WARP_MOVE_LOCK_FRAMES = 18;	// ついたあと、方向キーを おしっぱなしでも 止まっている フレーム数
 	WarpPhase warpPhase_ = WarpPhase::NONE;
 	int warpTimer_ = 0;
 	int warpStageId_ = -1;
 	float warpPosX_ = 0.0f;
 	float warpPosY_ = 0.0f;
-	void UpdateWarp(void);						// ワープの 暗転・明転を すすめる
-	void DrawWarpFade(void) const;				// 暗転の 黒い まく
+	MapFade::Kind warpKind_ = MapFade::Kind::SHORT;	// フェードの 種類
+	int warpDirX_ = 0;							// 進む 向き（カーテンの 動く 向き）
+	int warpDirY_ = 0;
+	void StartWarp(int stageId, float x, float y, MapFade::Kind kind);	// フェードを 始める（おおわれた ところで とぶ）
+	void UpdateWarp(void);						// フェードを すすめる
+	void DrawWarpFade(void) const;				// フェードを 描く
 
 	// ---------- はじめて おとずれた 町の 到着演出 ----------
 	static const int ARRIVAL_FRAMES = 210;		// 出しておく フレーム数
@@ -279,6 +285,19 @@ private:
 	// ---------- かぎの かかった 扉（中に 入れない 家） ----------
 	bool CheckLockedDoor(void);					// 向いている 扉を 調べたら ひとこと 出す（出したら true）
 	std::string BuildLockedDoorScript(int stageId, int tileX, int tileY) const;
+
+	// ---------- 1歩 あるく たびの こと（まよけ・なつき度・タマゴ・あずかりや） ----------
+	static const int FRIENDSHIP_STEPS = 128;		// この歩数ごとに てもちの なつき度が 1 あがる
+	static constexpr const char* REPEL_FLAG = "repel_steps";	// まよけの おふだの のこり歩数（フラグに 入れて セーブする）
+	int stepStageId_ = -1;						// さっき いた マス
+	int stepTileX_ = -1;
+	int stepTileY_ = -1;
+	bool OnStep(void);							// 台本を 始めたら true
+	int LeadLevel(void) const;					// 先頭の（タマゴでない）モンスターの レベル
+	void SyncLegendFlags(void);					// でんせつの モンスターを つかまえて いるか（フラグ caught_図鑑番号）
+	std::string BuildHatchScript(int partyIndex);	// タマゴを かえして、その 台本を 作る
+	std::string BuildTradeEvoScript(void);			// こうかんで 進化する モンスターを いちど こうかんする 台本
+	std::string BuildFriendshipScript(void) const;	// 先頭の 子の なつきぐあいを おしえてくれる 台本
 
 	// ---------- なみのり ----------
 	static const int BERRY_MINUTES = 30;			// きのみが また なるまでの プレイ時間（分）

@@ -36,14 +36,22 @@ namespace
 		"NONE", "POISON", "PARALYSIS", "ATK_UP", "DEF_DOWN", "HEAL", "RECOIL", "SLEEP", "BURN", "DREAM",
 		"COLD", "ATK_DOWN", "DEF_UP", "SPD_UP", "SPD_DOWN", "SPATK_UP", "SPATK_DOWN", "SPDEF_UP", "SPDEF_DOWN",
 		"FLINCH", "MULTI_HIT", "DRAIN", "HIGH_CRIT", "RECHARGE", "PROTECT", "BIND", "WEATHER",
-		"ATK_SPD_UP", "ATK_DEF_UP", "SPATK_SPDEF_UP", "FAKE_OUT" };
+		"ATK_SPD_UP", "ATK_DEF_UP", "SPATK_SPDEF_UP", "FAKE_OUT",
+		"ACC_UP", "ACC_DOWN", "EVA_UP", "EVA_DOWN", "CHARGE", "SUBSTITUTE", "REFLECT", "LIGHT_SCREEN", "BREAK_WALL",
+		"SPIKES", "TOXIC_SPIKES", "STONES", "CLEAR_HAZARD", "OHKO", "FRIENDSHIP" };
 	const std::set<std::string> MOVE_CATEGORIES = { "", "PHYSICAL", "SPECIAL", "STATUS" };
 	const std::set<std::string> ANIM_BLENDS = { "", "NORMAL", "ADD" };
 	const std::set<std::string> ANIM_POSITIONS = { "", "TARGET", "USER", "CENTER" };
 	const std::set<std::string> ITEM_CATEGORIES = { "MEDICINE", "BALL", "BATTLE", "EVOLUTION", "KEY", "HOLD", "SCROLL" };
 	const std::set<std::string> ITEM_EFFECTS = {
 		"NONE", "HEAL_HP", "REVIVE", "CURE_STATUS", "RESTORE_PP", "CATCH", "ATK_UP", "DEF_UP", "EVOLVE",
-		"HOLD_ATK", "HOLD_DEF", "HOLD_SPATK", "HOLD_SPDEF", "HOLD_SPD", "HOLD_HEAL", "HOLD_CURE", "HOLD_EXP", "TEACH_MOVE" };
+		"HOLD_ATK", "HOLD_DEF", "HOLD_SPATK", "HOLD_SPDEF", "HOLD_SPD", "HOLD_HEAL", "HOLD_CURE", "HOLD_EXP", "TEACH_MOVE",
+		"REPEL", "HOLD_TYPE", "HOLD_CHOICE_ATK", "HOLD_CHOICE_SPATK", "HOLD_CHOICE_SPD", "HOLD_LIFE_ORB", "HOLD_SASH",
+		"HOLD_FLINCH", "HOLD_QUICK", "HOLD_CRIT", "HOLD_SPIKY", "HOLD_DODGE", "HOLD_AIM", "HOLD_LONG_WEATHER", "HOLD_LONG_WALL",
+		"HOLD_FRIEND", "HOLD_MONEY", "HOLD_NO_CHARGE", "HOLD_HAZARD_GUARD",
+		"HOLD_BERRY_HP", "HOLD_BERRY_STAT", "HOLD_BERRY_RESIST", "HOLD_BERRY_PP" };
+	const std::set<std::string> BALL_CONDITIONS = { "", "FIRST", "TURN", "DARK", "SEA", "SLEEP", "CAUGHT", "LOWLV", "LEVEL", "FRIEND", "HEAL" };
+	const std::set<std::string> BERRY_STATS = { "ATK", "DEF", "SPATK", "SPDEF", "SPD" };
 	const std::set<std::string> AILMENTS = { "", "ALL", "POISON", "SLEEP", "BURN", "DREAM", "COLD", "PARALYSIS" };
 	const std::set<std::string> DIRECTIONS = { "UP", "DOWN", "LEFT", "RIGHT" };
 	const std::set<std::string> TRIGGERS = { "ACTION", "TOUCH", "AUTO" };
@@ -54,7 +62,7 @@ namespace
 		"if", "else", "endif", "choice", "choicecard",
 		"give", "heal", "battle", "item", "trainer", "stepback", "nickname", "warp", "rematch",
 		"actor", "walk", "walkto", "approach", "leave", "face", "emote", "remove",
-		"surf", "trade", "check", "berry" };
+		"surf", "trade", "check", "berry", "cry", "tradeevolve" };
 
 	// ---------------------------------------------------------------------
 	// 文字列の 補助
@@ -300,7 +308,8 @@ namespace
 			};
 		return numberedBetween("event_", "_done")		// Event.csv の Once
 			|| numberedBetween("trainer_", "_won")		// トレーナーに 勝った
-			|| numberedBetween("rosario_", "");			// ロザリオ
+			|| numberedBetween("rosario_", "")			// ロザリオ
+			|| numberedBetween("caught_", "");			// でんせつの モンスターを つかまえた
 	}
 
 	// マップCSV の 大きさ（行数 × いちばん長い行の 列数）
@@ -1011,6 +1020,35 @@ void DataChecker::CheckItems(void)
 			Error(at, name + "：状態異常「" + Cell(r.cells, 5) + "」は ありません（" + Join(AILMENTS) + "）");
 		}
 		CheckFile(Cell(r.cells, 10), at, name + "の アイコン", false);
+
+		// 13列め：対象（タイプ・能力・宝珠の じょうけん）
+		const std::string effect = Cell(r.cells, 3);
+		const std::string param = Cell(r.cells, 12);
+		if ((effect == "HOLD_TYPE" || effect == "HOLD_BERRY_RESIST") && ELEMENTS.count(param) == 0)
+		{
+			Error(at, name + "：対象「" + param + "」は タイプでは ありません（" + Join(ELEMENTS) + "）");
+		}
+		if (effect == "HOLD_BERRY_STAT" && BERRY_STATS.count(param) == 0)
+		{
+			Error(at, name + "：対象「" + param + "」は 能力では ありません（" + Join(BERRY_STATS) + "）");
+		}
+		if (effect == "CATCH")
+		{
+			if (param.compare(0, 5, "TYPE:") == 0)
+			{
+				for (const std::string& t : SplitSjis(param.substr(5), '|'))
+				{
+					if (ELEMENTS.count(t) == 0)
+					{
+						Error(at, name + "：じょうけんの タイプ「" + t + "」は ありません（" + Join(ELEMENTS) + "）");
+					}
+				}
+			}
+			else if (BALL_CONDITIONS.count(param) == 0)
+			{
+				Error(at, name + "：じょうけん「" + param + "」は ありません（TYPE:タイプ または " + Join(BALL_CONDITIONS) + "）");
+			}
+		}
 	}
 }
 
@@ -1045,9 +1083,51 @@ void DataChecker::CheckEvolutions(void)
 		{
 			Error(at, "必要アイテムID " + std::to_string(item) + " は Item.csv に ありません");
 		}
-		if (level <= 0 && item <= 0)
+		const std::string cond = Cell(r.cells, 4);		// 条件（省略可）
+		if (!cond.empty() && cond != "TRADE" && cond != "FRIEND" && cond.compare(0, 7, "FRIEND:") != 0)
+		{
+			Error(at, "条件「" + cond + "」は ありません（TRADE / FRIEND:なつき度）");
+		}
+		if (level <= 0 && item <= 0 && cond.empty())
 		{
 			Warn(at, "レベルも アイテムも 0 なので 進化しません");
+		}
+	}
+
+	// 性別・タマゴ（なくても うごく）
+	const std::string breed = CSV_DIR + "MonsterBreed.csv";
+	std::vector<Row> breedRows;
+	ReadRows(breed, breedRows, false);
+	for (const Row& r : breedRows)
+	{
+		const std::string at = At(breed, r.line);
+		int id = 0;
+		int male = 0;
+		int steps = 0;
+		if (!ParseInt(Cell(r.cells, 0), id) || !ParseInt(Cell(r.cells, 1), male) || !ParseInt(Cell(r.cells, 3), steps))
+		{
+			Error(at, "数字では ない 列が あります");
+			continue;
+		}
+		if (monsters_.count(id) == 0)
+		{
+			Error(at, "図鑑番号 " + std::to_string(id) + " は MonsterMaster.csv に ありません");
+		}
+		if (male < -1 || male > 100)
+		{
+			Error(at, "オスの わりあい " + std::to_string(male) + " は -1（性別なし）か 0〜100 に してください");
+		}
+		if (steps <= 0)
+		{
+			Error(at, "かえるまでの 歩数は 1 いじょうに してください");
+		}
+		for (const std::string& mv : SplitSjis(Cell(r.cells, 4), '|'))
+		{
+			int moveId = 0;
+			if (!mv.empty() && (!ParseInt(mv, moveId) || moves_.count(moveId) == 0))
+			{
+				Error(at, "タマゴわざ「" + mv + "」は Move.csv に ありません");
+			}
 		}
 	}
 }
@@ -1141,9 +1221,32 @@ void DataChecker::CheckTrainers(void)
 			Error(at, "トレーナーID " + std::to_string(id) + " が 2回 出てきます");
 		}
 		trainers_.insert(id);
-		if (r.cells.size() > 9)	// 8・9列めは 再戦の セリフ（なくても よい）
+		if (r.cells.size() > 12)	// 8・9列めは 再戦の セリフ、10列めは 道具、11列めは かしこさ、12列めは 戦闘の 曲（なくても よい）
 		{
 			Error(at, "列が 多すぎます（セリフに 半角の , が 入っていませんか？）");
+		}
+		for (const std::string& t : SplitSjis(Cell(r.cells, 9), '|'))
+		{
+			int item = 0;
+			if (!t.empty() && (!ParseInt(t, item) || items_.count(item) == 0))
+			{
+				Error(at, "つかう 道具「" + t + "」は Item.csv の アイテムIDでは ありません");
+			}
+		}
+		{
+			int smart = 0;
+			const std::string s = Cell(r.cells, 10);
+			if (!s.empty() && (!ParseInt(s, smart) || smart < 0 || smart > 2))
+			{
+				Error(at, "かしこさ「" + s + "」は 0〜2 に してください");
+			}
+		}
+		{
+			const std::string bgm = Cell(r.cells, 11);
+			if (!bgm.empty() && bgm != "MASTER" && bgm != "CHAMPION")
+			{
+				Error(at, "戦闘の 曲「" + bgm + "」は ありません（MASTER / CHAMPION）");
+			}
 		}
 		CheckImageSpec(Cell(r.cells, 2), at);
 		const std::string party = Cell(r.cells, 6);
@@ -1154,13 +1257,29 @@ void DataChecker::CheckTrainers(void)
 		}
 		for (const std::string& entry : SplitSjis(party, '|'))
 		{
-			const size_t colon = entry.find(':');
+			const std::vector<std::string> kv = SplitSjis(entry, ':');
 			int mon = 0;
 			int level = 0;
-			if (colon == std::string::npos || !ParseInt(entry.substr(0, colon), mon) || !ParseInt(entry.substr(colon + 1), level))
+			if (kv.size() < 2 || !ParseInt(kv[0], mon) || !ParseInt(kv[1], level))
 			{
-				Error(at, "手持ち「" + entry + "」の 書き方が ちがいます（図鑑番号:レベル）");
+				Error(at, "手持ち「" + entry + "」の 書き方が ちがいます（図鑑番号:レベル[:持ち物ID[:技ID/技ID]]）");
 				continue;
+			}
+			int held = 0;
+			if (kv.size() > 2 && !kv[2].empty() && (!ParseInt(kv[2], held) || (held > 0 && items_.count(held) == 0)))
+			{
+				Error(at, "手持ちの 持ち物「" + kv[2] + "」は Item.csv に ありません");
+			}
+			if (kv.size() > 3)
+			{
+				for (const std::string& mv : SplitSjis(kv[3], '/'))
+				{
+					int moveId = 0;
+					if (!mv.empty() && (!ParseInt(mv, moveId) || moves_.count(moveId) == 0))
+					{
+						Error(at, "手持ちの 技「" + mv + "」は Move.csv に ありません");
+					}
+				}
 			}
 			if (monsters_.count(mon) == 0)
 			{
@@ -1560,13 +1679,13 @@ void DataChecker::CheckEvents(void)
 				}
 			}
 		}
-		else if (script == "@box")
+		else if (script == "@box" || script == "@daycare" || script == "@tradeevo" || script == "@friendship")
 		{
 			// ボックス
 		}
 		else if (!script.empty() && script[0] == '@')
 		{
-			Error(at, "台本欄の「" + script + "」は わかりません（@shop:ID / @quiz:ID / @box / 台本ファイル）");
+			Error(at, "台本欄の「" + script + "」は わかりません（@shop:ID / @quiz:ID / @box / @daycare / @tradeevo / @friendship / 台本ファイル）");
 		}
 		else
 		{

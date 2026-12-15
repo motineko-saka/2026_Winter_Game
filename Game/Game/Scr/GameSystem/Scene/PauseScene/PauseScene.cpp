@@ -161,6 +161,16 @@ namespace
 	}
 
 	// フィールドで使えるアイテムか（回復系だけ）
+	// 鳴き声
+	void PlayPartyCry(const MonsterData* data, const MonsterInstance* mon)
+	{
+		const MonsterMasterData* master = (data != nullptr && mon != nullptr && !mon->IsEgg()) ? data->GetMonster(mon->monsterId) : nullptr;
+		if (master != nullptr)
+		{
+			AudioManager::GetInstance()->PlayCry(master->crySoundPath);
+		}
+	}
+
 	bool IsFieldUsable(const ItemMasterData& item)
 	{
 		if (!item.usableInField)
@@ -173,6 +183,8 @@ namespace
 		case ItemEffect::REVIVE:
 		case ItemEffect::CURE_STATUS:
 		case ItemEffect::RESTORE_PP:
+		case ItemEffect::EVOLVE:		// 進化の 石
+		case ItemEffect::REPEL:			// まよけの おふだ（あいてを えらばずに つかう）
 		case ItemEffect::TEACH_MOVE:	// まきもの：モンスターを えらんで わざを おぼえさせる
 			return true;
 		default:
@@ -460,6 +472,20 @@ void PauseScene::UpdatePartyAction(void)
 		return;
 	}
 
+	// タマゴに できるのは ならびかえ だけ
+	{
+		const MonsterInstance* egg = party_->Get(partyCursor_);
+		if (egg != nullptr && egg->IsEgg() && actionCursor_ != ACTION_SWAP && actionCursor_ != ACTION_BACK)
+		{
+			std::string text = "なかから おとは しない。まだまだ じかんが かかりそう。";
+			if (egg->eggSteps <= 250)		{ text = "なかから おとが きこえる！ もうすぐ うまれそう！"; }
+			else if (egg->eggSteps <= 1000)	{ text = "ときどき うごいている。うまれるまで もう すこし。"; }
+			else if (egg->eggSteps <= 2500)	{ text = "かすかに あたたかい。なにが うまれるのかしら？"; }
+			ShowMessage({ "タマゴ", text }, Mode::PARTY_ACTION);
+			return;
+		}
+	}
+
 	switch (actionCursor_)
 	{
 	case ACTION_DETAIL:		// つよさを みる
@@ -467,6 +493,7 @@ void PauseScene::UpdatePartyAction(void)
 		detailSwapFrom_ = -1;
 		detailPage_ = 0;
 		mode_ = Mode::PARTY_DETAIL;
+		PlayPartyCry(data_, party_->Get(partyCursor_));
 		break;
 
 	case ACTION_HOLD:		// もちもの（道具を もたせる／とる）
@@ -556,16 +583,28 @@ void PauseScene::UpdatePartyDetail(void)
 	const int count = party_->GetCount();
 
 	// 左右で、ほかのモンスターのつよさに切り替える（ならびかえの とちゅうなら やめる）
+	auto move = [this, count](int step)
+		{
+			for (int i = 0; i < count; i++)		// タマゴは とばす
+			{
+				partyCursor_ = (partyCursor_ + step + count) % count;
+				if (!party_->Get(partyCursor_)->IsEgg())
+				{
+					break;
+				}
+			}
+			PlayPartyCry(data_, party_->Get(partyCursor_));
+		};
 	if (Trg(KEY_INPUT_LEFT))
 	{
-		partyCursor_ = (partyCursor_ + count - 1) % count;
+		move(-1);
 		detailMoveCursor_ = 0;
 		detailSwapFrom_ = -1;
 		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 	else if (Trg(KEY_INPUT_RIGHT))
 	{
-		partyCursor_ = (partyCursor_ + 1) % count;
+		move(1);
 		detailMoveCursor_ = 0;
 		detailSwapFrom_ = -1;
 		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
@@ -695,6 +734,21 @@ void PauseScene::UpdateBag(void)
 	else if (!IsFieldUsable(*item))
 	{
 		ShowMessage({ "それは ここでは つかえない！" }, Mode::BAG);
+	}
+	else if (item->effect == ItemEffect::REPEL)
+	{
+		if (onRepel_ && onRepel_(item->effectValue))
+		{
+			const std::string name = item->name;
+			inventory_->Remove(item->id);
+			RefreshBagList();
+			bagCursor_ = std::min(bagCursor_, std::max(0, static_cast<int>(bagList_.size()) - 1));
+			ShowMessage({ name + "を つかった！", "しばらく よわい 野生の モンスターが よってこない" }, Mode::BAG);
+		}
+		else
+		{
+			ShowMessage({ "まえに つかった おふだの", "こうかが まだ のこっている！" }, Mode::BAG);
+		}
 	}
 	else if (party_ == nullptr || party_->GetCount() == 0)
 	{
@@ -882,6 +936,10 @@ void PauseScene::RunAutoHeal(bool apply, std::map<int, int>& used, int& healed, 
 		}
 		MonsterInstance work = *real;					// ためすときは コピーで
 		MonsterInstance& mon = apply ? *real : work;
+		if (mon.IsEgg())
+		{
+			continue;
+		}
 		if (mon.currentHp <= 0)
 		{
 			fainted++;
@@ -1442,6 +1500,12 @@ void PauseScene::DebugRareCandy(void)
 	const Mode back = mode_;
 	const std::string nick = mon->nickname;
 	std::vector<std::vector<std::string>> pages;
+	if (mon->IsEgg())
+	{
+		mon->eggSteps = 1;		// タマゴなら つぎの 1歩で かえる
+		ShowMessage({ "[DEBUG] タマゴが もうすぐ かえる！" }, back);
+		return;
+	}
 
 	if (mon->level >= MonsterParty::LEVEL_MAX)
 	{
@@ -1471,7 +1535,7 @@ void PauseScene::DebugRareCandy(void)
 	{
 		for (const Evolution& e : master->evolutions)
 		{
-			if (e.itemId == 0 && e.level > 0 && e.level <= mon->level && data_->GetMonster(e.toId) != nullptr)
+			if (MonsterGrowth::CanEvolveByLevel(e, *mon) && data_->GetMonster(e.toId) != nullptr)
 			{
 				evo = &e;
 				break;
@@ -1755,11 +1819,71 @@ void PauseScene::RefreshBagList(void)
 	}
 }
 
+// 石で 進化させる（進化 → その レベルで おぼえる 技。技が いっぱいなら わすれる 技を えらぶ）
+void PauseScene::EvolveByItem(const ItemMasterData& item, MonsterInstance& mon, int toId)
+{
+	const std::string itemName = item.name;
+	const std::string nick = mon.nickname;
+	if (!MonsterGrowth::Evolve(*data_, mon, toId))
+	{
+		ShowMessage({ "しかし なにも おこらなかった！" }, Mode::BAG);
+		return;
+	}
+	if (item.consumable)
+	{
+		inventory_->Remove(item.id);
+	}
+	RefreshBagList();
+	bagCursor_ = std::min(bagCursor_, std::max(0, static_cast<int>(bagList_.size()) - 1));
+
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_LEVELUP);
+	PlayPartyCry(data_, &mon);
+
+	std::vector<std::vector<std::string>> pages;
+	pages.push_back({ itemName + "を つかった！", "おや…？ " + nick + "の ようすが…！" });
+	pages.push_back({ "おめでとう！", nick + "は " + data_->GetMonster(toId)->name + "に しんかした！" });
+	const GrowthResult moves = MonsterGrowth::LearnMovesAtLevel(*data_, mon, mon.level);
+	for (int id : moves.learnedMoves)
+	{
+		pages.push_back({ mon.nickname + "は " + MoveName(data_, id) + "を おぼえた！" });
+	}
+	partyCursor_ = targetCursor_;		// LEARN_REPLACE は partyCursor_ の モンスターを つかう
+	learnQueue_.assign(moves.pendingMoves.begin(), moves.pendingMoves.end());
+	if (learnQueue_.empty())
+	{
+		ShowMessages(pages, Mode::BAG);
+	}
+	else
+	{
+		learnReturnMode_ = Mode::BAG;
+		learnCursor_ = 0;
+		ShowMessages(pages, Mode::LEARN_REPLACE);
+	}
+}
+
 void PauseScene::UseItemOnTarget(void)
 {
 	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(usingItemId_) : nullptr;
 	MonsterInstance* target = party_->Get(targetCursor_);
 	std::string result;
+
+	// 進化の 石
+	if (item != nullptr && target != nullptr && item->effect == ItemEffect::EVOLVE)
+	{
+		const int toId = ItemUse::GetItemEvolution(*data_, *target, item->id);
+		if (toId == 0 || data_->GetMonster(toId) == nullptr || inventory_ == nullptr || !inventory_->Has(usingItemId_))
+		{
+			ShowMessage({ target->IsEgg() ? std::string("タマゴには つかえない！") : target->nickname + "には こうかが ない みたい……" }, Mode::BAG);
+			return;
+		}
+		EvolveByItem(*item, *target, toId);
+		return;
+	}
+	if (item != nullptr && target != nullptr && target->IsEgg())
+	{
+		ShowMessage({ "タマゴには つかえない！" }, Mode::BAG);
+		return;
+	}
 
 	// まきもの：わざを おぼえさせる（わざが いっぱいなら 忘れる わざを えらぶ 画面へ。まきものは へらない）
 	if (item != nullptr && target != nullptr && item->effect == ItemEffect::TEACH_MOVE)
@@ -2057,10 +2181,16 @@ void PauseScene::DrawPartyList(int cursor, int markIndex, const char* title)
 
 		if (master != nullptr)
 		{
-			DrawImageFit(GetImage(master->iconPath), x1 + SX(6), y + SY(6), SY(48));
+			DrawImageFit(GetImage(MonsterData::PictureOf(master->iconPath, *mon)), x1 + SX(6), y + SY(6), SY(48));
+		}
+		if (mon->IsEgg())
+		{
+			DrawFormatString(x1 + SX(64), y + SY(8), UiSkin::TEXT, "タマゴ");
+			DrawFormatString(x1 + SX(64), y + SY(32), UiSkin::TEXT_SUB, "%s", (mon->eggSteps <= 250) ? "もうすぐ うまれそう！" : "げんきに あるいて あたためよう");
+			continue;
 		}
 
-		DrawFormatString(x1 + SX(64), y + SY(8), UiSkin::TEXT, "%s   Lv%d", mon->nickname.c_str(), mon->level);
+		DrawFormatString(x1 + SX(64), y + SY(8), UiSkin::TEXT, "%s   Lv%d", MonsterParty::Label(*mon).c_str(), mon->level);
 
 		const char* ailment = AilmentName(mon->ailment);
 		if (ailment[0] != '\0')
@@ -2116,14 +2246,14 @@ void PauseScene::DrawPartyDetail(void)
 	}
 
 	// 左：画像
-	DrawImageFit(GetImage(master->frontPath), SX(40), SY(50), SY(200));
+	DrawImageFit(GetImage(MonsterData::PictureOf(master->frontPath, *mon)), SX(40), SY(50), SY(200));
 
 	// 右：基本情報
 	const int tx = SX(280);
 	const int maxHp = std::max(1, MonsterParty::GetMaxHp(*data_, *mon));
 	const int hp = std::max(0, mon->currentHp);
 
-	DrawFormatString(tx, SY(40), UiSkin::TEXT, "%s   Lv%d", mon->nickname.c_str(), mon->level);
+	DrawFormatString(tx, SY(40), UiSkin::TEXT, "%s   Lv%d", MonsterParty::Label(*mon).c_str(), mon->level);
 
 	if (master->type2 != ElementType::NONE)
 	{
@@ -2213,7 +2343,7 @@ void PauseScene::DrawPartyAbility(void)
 		return;
 	}
 
-	DrawFormatString(SX(40), SY(36), UiSkin::TEXT, "%s   Lv%d", mon->nickname.c_str(), mon->level);
+	DrawFormatString(SX(40), SY(36), UiSkin::TEXT, "%s   Lv%d", MonsterParty::Label(*mon).c_str(), mon->level);
 	DrawFormatString(SX(400), SY(36), UiSkin::TEXT_SUB, "のうりょく と どりょくち");
 	UiSkin::DrawDivider(SX(36), SY(58), SX(604));
 
@@ -2255,6 +2385,9 @@ void PauseScene::DrawPartyAbility(void)
 		(total >= MonsterParty::EV_TOTAL_MAX) ? UiSkin::Gauge::EV_MAX : UiSkin::Gauge::TOTAL);
 	DrawFormatString(SX(604) - GetDrawFormatStringWidth("%d/%d", total, MonsterParty::EV_TOTAL_MAX), ty, UiSkin::TEXT,
 		"%d/%d", total, MonsterParty::EV_TOTAL_MAX);
+
+	// なつき度
+	DrawFormatString(SX(40), SY(312), UiSkin::TEXT, "なつき： %s", MonsterParty::FriendshipText(mon->friendship));
 
 	// せいかく と とくせい
 	{

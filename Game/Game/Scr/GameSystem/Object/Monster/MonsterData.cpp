@@ -75,6 +75,21 @@ namespace
 			{ "ATK_DEF_UP", MoveEffect::ATK_DEF_UP },
 			{ "SPATK_SPDEF_UP", MoveEffect::SPATK_SPDEF_UP },
 			{ "FAKE_OUT",  MoveEffect::FAKE_OUT },
+			{ "ACC_UP", MoveEffect::ACC_UP },
+			{ "ACC_DOWN", MoveEffect::ACC_DOWN },
+			{ "EVA_UP", MoveEffect::EVA_UP },
+			{ "EVA_DOWN", MoveEffect::EVA_DOWN },
+			{ "CHARGE", MoveEffect::CHARGE },
+			{ "SUBSTITUTE", MoveEffect::SUBSTITUTE },
+			{ "REFLECT", MoveEffect::REFLECT },
+			{ "LIGHT_SCREEN", MoveEffect::LIGHT_SCREEN },
+			{ "BREAK_WALL", MoveEffect::BREAK_WALL },
+			{ "SPIKES", MoveEffect::SPIKES },
+			{ "TOXIC_SPIKES", MoveEffect::TOXIC_SPIKES },
+			{ "STONES", MoveEffect::STONES },
+			{ "CLEAR_HAZARD", MoveEffect::CLEAR_HAZARD },
+			{ "OHKO", MoveEffect::OHKO },
+			{ "FRIENDSHIP", MoveEffect::FRIENDSHIP },
 		};
 		return table;
 	}
@@ -240,6 +255,7 @@ void MonsterData::Load(void)
 	ok &= LoadLearnset("Data/CSVData/MonsterLearnset.csv");
 	ok &= LoadEvolution("Data/CSVData/MonsterEvolution.csv");
 	ok &= LoadMoveAnims("Data/CSVData/MoveAnim.csv");
+	LoadBreed("Data/CSVData/MonsterBreed.csv");		// 性別・タマゴ（なくても うごく）
 
 	// バトルの ついか要素（ファイルが なくても うごく）
 	LoadMoveExtras("Data/CSVData/MoveExtra.csv");
@@ -520,7 +536,7 @@ bool MonsterData::LoadLearnset(const std::string& path)
 	return ok;
 }
 
-// 進化：#図鑑番号,進化先図鑑番号,必要レベル,必要アイテムID
+// 進化：#図鑑番号,進化先図鑑番号,必要レベル,必要アイテムID,条件(FRIEND:なつき度 / TRADE。省略可)
 bool MonsterData::LoadEvolution(const std::string& path)
 {
 	std::vector<std::vector<std::string>> rows;
@@ -555,6 +571,16 @@ bool MonsterData::LoadEvolution(const std::string& path)
 			e.toId = ToInt(r[1]);
 			e.level = ToInt(r[2]);
 			e.itemId = ToInt(r[3]);
+			// 5列目（省略可）：FRIEND:なつき度 ／ TRADE（こうかん）
+			const std::string cond = (r.size() > 4) ? r[4] : "";
+			if (cond == "TRADE")
+			{
+				e.trade = true;
+			}
+			else if (cond.compare(0, 6, "FRIEND") == 0)
+			{
+				e.friendship = (cond.size() > 7) ? ToInt(cond.substr(7)) : 160;
+			}
 			it->second.evolutions.push_back(e);
 		}
 	}
@@ -563,6 +589,96 @@ bool MonsterData::LoadEvolution(const std::string& path)
 		return false;
 	}
 	return ok;
+}
+
+// 性別・タマゴ：#図鑑番号,オスの割合(%。-1=性別なし),タマゴグループ(|区切り),かえるまでの歩数,タマゴわざの技ID(|区切り)
+bool MonsterData::LoadBreed(const std::string& path)
+{
+	std::vector<std::vector<std::string>> rows;
+	if (!ReadCsv(path, rows))
+	{
+		return false;
+	}
+	auto split = [](const std::string& s)
+		{
+			std::vector<std::string> out;
+			std::stringstream ss(s);
+			std::string cell;
+			while (std::getline(ss, cell, '|'))
+			{
+				if (!cell.empty())
+				{
+					out.push_back(cell);
+				}
+			}
+			return out;
+		};
+	bool ok = true;
+	for (const auto& r : rows)
+	{
+		try
+		{
+			auto it = monsters_.find(ToInt(r[0]));
+			if (it == monsters_.end() || r.size() < 4)
+			{
+				ok = false;
+				continue;
+			}
+			MonsterMasterData& m = it->second;
+			m.malePercent = ToInt(r[1]);
+			m.eggGroups = split(r[2]);
+			m.hatchSteps = std::max(1, ToInt(r[3]));
+			m.eggMoves.clear();
+			if (r.size() > 4)
+			{
+				for (const std::string& id : split(r[4]))
+				{
+					if (GetMove(ToInt(id)) != nullptr)
+					{
+						m.eggMoves.push_back(ToInt(id));
+					}
+				}
+			}
+		}
+		catch (const std::exception&)
+		{
+			ok = false;
+		}
+	}
+	return ok;
+}
+
+bool MonsterData::ParseElement(const std::string& name, ElementType& out)
+{
+	return !name.empty() && ParseEnum(ElementTable(), name, out);
+}
+
+std::string MonsterData::PictureOf(const std::string& path, const MonsterInstance& mon)
+{
+	if (mon.IsEgg())
+	{
+		return EGG_IMAGE;
+	}
+	if (!mon.shiny || path.empty())
+	{
+		return path;
+	}
+	// 色違いの 絵が あるかは 1回だけ しらべて おぼえておく
+	static std::unordered_map<std::string, std::string> cache;
+	auto it = cache.find(path);
+	if (it != cache.end())
+	{
+		return it->second;
+	}
+	const size_t dot = path.rfind('.');
+	std::string shinyPath = (dot == std::string::npos) ? path : path.substr(0, dot) + "_shiny" + path.substr(dot);
+	std::ifstream ifs(shinyPath, std::ios::binary);
+	if (!ifs.is_open())
+	{
+		shinyPath = path;
+	}
+	cache[path] = shinyPath;
+	return shinyPath;
 }
 
 // 技エフェクト：#アニメID,画像パス,1コマ幅,1コマ高さ,コマ数,横のコマ数,1コマのフレーム数,拡大率(%),繰り返し,合成(NORMAL/ADD),位置(TARGET/USER/CENTER)

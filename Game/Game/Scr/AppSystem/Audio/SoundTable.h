@@ -17,6 +17,18 @@ enum class SoundID
 	BGM_BATTLE_TRAINER,	// トレーナーとの戦闘
 	BGM_VICTORY,		// 戦闘勝利
 	BGM_CLEAR,			// ゲームクリア
+	// ---- 場所・相手ごとの 曲（Tools/make_bgm.py。はじめて 鳴らす ときに 読み込む） ----
+	BGM_CITY,			// 大きな 街
+	BGM_CAVE,			// 洞窟・チャンピオンロード
+	BGM_RUINS,			// ピラミッド
+	BGM_MANSION,		// まよいやしき
+	BGM_SNOW,			// 雪原・こおりの どうくつ
+	BGM_SEA,			// すいどう
+	BGM_HIDEOUT,		// ムサホー団の アジト
+	BGM_GRAND_PALACE,	// 大宮殿
+	BGM_BATTLE_MASTER,	// 宮殿の 主・幹部・ライバルとの 戦闘
+	BGM_BATTLE_CHAMPION,	// 四柱・統率者との 戦闘
+	BGM_BATTLE_LEGEND,	// 伝説の モンスターとの 戦闘
 
 	// ---------- 効果音 ----------
 	SE_CURSOR,			// カーソル移動
@@ -42,6 +54,7 @@ enum class LoadScene
 	GAME,		// ゲーム（フィールド）
 	BATTLE,		// バトル
 	GAME_CLEAR,	// ゲームクリア
+	EXTRA,		// 場所・相手ごとの 曲（まとめて 読み込まず、はじめて 鳴らす ときに 読み込む）
 };
 
 // すべての LoadScene（データチェックなどで全テーブルを回すとき用）
@@ -52,6 +65,7 @@ constexpr LoadScene ALL_LOAD_SCENES[] =
 	LoadScene::GAME,
 	LoadScene::BATTLE,
 	LoadScene::GAME_CLEAR,
+	LoadScene::EXTRA,
 };
 
 // サウンド属性
@@ -72,6 +86,7 @@ namespace SoundTable_Title		{ extern const SoundTableMap Table; }
 namespace SoundTable_Game		{ extern const SoundTableMap Table; }
 namespace SoundTable_Battle		{ extern const SoundTableMap Table; }
 namespace SoundTable_GameClear	{ extern const SoundTableMap Table; }
+namespace SoundTable_Extra		{ extern const SoundTableMap Table; }
 
 namespace SoundTable
 {
@@ -82,5 +97,6 @@ namespace SoundTable
 	const SoundData* Find(SoundID id);
 
 	// ステージID に合うフィールドBGM（専用の曲がなければ BGM_FIELD）
-	SoundID GetFieldBgm(int stageId);
+	//   townId … 建物の 中なら その 町の ステージID（MapScene::PlaceOf。わからなければ -1）。家に 入っても 町の 曲が つづく
+	SoundID GetFieldBgm(int stageId, int townId = -1);
 }

@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <string>
 
 #include "SoundTable.h"
 
@@ -51,6 +52,8 @@ public:
 	void PlayBGM(SoundID id);		// BGMを再生（同じBGMが鳴っていれば何もしない）
 	void StopBGM(void);				// BGMを止める
 	void PlaySE(SoundID id);		// SEを再生（同じSEは頭から鳴らし直す）
+	void PlayCry(const std::string& path, bool faint = false);	// モンスターの 鳴き声（path は MonsterMaster.csv の 鳴き声パス。faint なら ひくい 声）
+	static const int CRY_VOLUME = 90;	// 鳴き声の 音量（%）
 	void LoopSE(SoundID id);		// SEをループ再生
 	void StopSE(void);				// ループSEを止める
 	void DeleteAll(void);			// 全てのサウンド削除
@@ -78,6 +81,7 @@ private:
 	void RefreshPlayingVolume(void);
 
 	std::unordered_map<SoundID, int> handles_;	// ハンドル管理用（-1 = 読み込み失敗。何度も読み込みを試さない）
+	std::unordered_map<std::string, int> cries_;	// 鳴き声（パス → ハンドル。さいしょに 鳴らすときに 読み込む）
 
 	// 現在再生されているBGM
 	SoundID currentBgm_;

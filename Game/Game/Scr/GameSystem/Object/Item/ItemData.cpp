@@ -45,6 +45,29 @@ namespace
 			{ "HOLD_CURE",   ItemEffect::HOLD_CURE },
 			{ "HOLD_EXP",    ItemEffect::HOLD_EXP },
 			{ "TEACH_MOVE",  ItemEffect::TEACH_MOVE },
+			{ "REPEL", ItemEffect::REPEL },
+			{ "HOLD_TYPE", ItemEffect::HOLD_TYPE },
+			{ "HOLD_CHOICE_ATK", ItemEffect::HOLD_CHOICE_ATK },
+			{ "HOLD_CHOICE_SPATK", ItemEffect::HOLD_CHOICE_SPATK },
+			{ "HOLD_CHOICE_SPD", ItemEffect::HOLD_CHOICE_SPD },
+			{ "HOLD_LIFE_ORB", ItemEffect::HOLD_LIFE_ORB },
+			{ "HOLD_SASH", ItemEffect::HOLD_SASH },
+			{ "HOLD_FLINCH", ItemEffect::HOLD_FLINCH },
+			{ "HOLD_QUICK", ItemEffect::HOLD_QUICK },
+			{ "HOLD_CRIT", ItemEffect::HOLD_CRIT },
+			{ "HOLD_SPIKY", ItemEffect::HOLD_SPIKY },
+			{ "HOLD_DODGE", ItemEffect::HOLD_DODGE },
+			{ "HOLD_AIM", ItemEffect::HOLD_AIM },
+			{ "HOLD_LONG_WEATHER", ItemEffect::HOLD_LONG_WEATHER },
+			{ "HOLD_LONG_WALL", ItemEffect::HOLD_LONG_WALL },
+			{ "HOLD_FRIEND", ItemEffect::HOLD_FRIEND },
+			{ "HOLD_MONEY", ItemEffect::HOLD_MONEY },
+			{ "HOLD_NO_CHARGE", ItemEffect::HOLD_NO_CHARGE },
+			{ "HOLD_HAZARD_GUARD", ItemEffect::HOLD_HAZARD_GUARD },
+			{ "HOLD_BERRY_HP", ItemEffect::HOLD_BERRY_HP },
+			{ "HOLD_BERRY_STAT", ItemEffect::HOLD_BERRY_STAT },
+			{ "HOLD_BERRY_RESIST", ItemEffect::HOLD_BERRY_RESIST },
+			{ "HOLD_BERRY_PP", ItemEffect::HOLD_BERRY_PP },
 		};
 		return table;
 	}
@@ -176,7 +199,7 @@ void ItemData::Release(void)
 	items_.clear();
 }
 
-// アイテム：#アイテムID,名前,分類,効果,効果値,状態異常,価格,バトル中,フィールド,消費,アイコン,説明
+// アイテム：#アイテムID,名前,分類,効果,効果値,状態異常,価格,バトル中,フィールド,消費,アイコン,説明,対象(省略可)
 bool ItemData::LoadItems(const std::string& path)
 {
 	std::vector<std::vector<std::string>> rows;
@@ -215,6 +238,8 @@ bool ItemData::LoadItems(const std::string& path)
 			m.consumable = ToInt(r[9]) != 0;
 			m.iconPath = r[10];
 			m.description = r[11];
+			m.param = (r.size() > 12) ? r[12] : "";
+			MonsterData::ParseElement(m.param, m.paramType);
 
 			items_[m.id] = m;
 		}

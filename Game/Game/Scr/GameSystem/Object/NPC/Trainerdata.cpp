@@ -92,7 +92,7 @@ void TrainerData::Release(void)
 	spawns_.clear();
 }
 
-// トレーナー：#ID,名前,画像,賞金,出会い台詞,負け台詞,手持ち（図鑑番号:レベル を | でつなぐ）
+// トレーナー：#ID,名前,画像,賞金,出会い台詞,負け台詞,手持ち（図鑑番号:レベル[:持ち物ID[:技ID/技ID…]] を | でつなぐ）,再戦,再戦ことわり,道具（アイテムID を | でつなぐ）,かしこさ（0～2）
 bool TrainerData::LoadTrainers(const std::string& path)
 {
 	std::vector<std::vector<std::string>> rows;
@@ -126,9 +126,36 @@ bool TrainerData::LoadTrainers(const std::string& path)
 				const std::vector<std::string> kv = SplitBy(entry, ':');
 				if (kv.size() >= 2)
 				{
-					t.party.push_back({ std::stoi(kv[0]), std::stoi(kv[1]) });
+					TrainerPartyEntry pe;
+					pe.monsterId = std::stoi(kv[0]);
+					pe.level = std::stoi(kv[1]);
+					pe.heldItemId = (kv.size() > 2 && !kv[2].empty()) ? std::stoi(kv[2]) : 0;
+					if (kv.size() > 3)
+					{
+						for (const std::string& mv : SplitBy(kv[3], '/'))
+						{
+							if (!mv.empty())
+							{
+								pe.moves.push_back(std::stoi(mv));
+							}
+						}
+					}
+					t.party.push_back(pe);
 				}
 			}
+
+			if (r.size() > 9)		// 10列目：たたかいで つかう 道具（なくてもよい）
+			{
+				for (const std::string& id : SplitBy(r[9], '|'))
+				{
+					if (!id.empty())
+					{
+						t.items.push_back(std::stoi(id));
+					}
+				}
+			}
+			t.smart = (r.size() > 10 && !r[10].empty()) ? std::stoi(r[10]) : 0;		// 11列目：かしこさ（なくてもよい）
+			t.bgm = (r.size() > 11) ? r[11] : "";			// 12列目：戦闘の 曲（なくてもよい）
 
 			if (t.id > 0 && !t.party.empty())
 			{

@@ -821,6 +821,34 @@
 9802,44,14,28,ACTION,,Data/Story/surfitem_9802.txt,1,Data/Image/Event/item_ball.png
 9803,45,14,5,ACTION,,Data/Story/surfitem_9803.txt,1,Data/Image/Event/item_ball.png
 9804,45,14,11,ACTION,,Data/Story/surfitem_9804.txt,1,Data/Image/Event/item_ball.png
+# ---- あずかりや・こうかんやさん（Tools/make_breed.py） ----
+9920,112,8,5,ACTION,guide_daycare,@daycare,0,Data/Image/Character/Npc/elder.png@3x4
+9921,170,10,5,ACTION,,@tradeevo,0,Data/Image/Character/Npc/oneesan.png@3x4
+9922,162,10,5,ACTION,,@friendship,0,Data/Image/Character/Npc/beauty.png@3x4
+# ---- おしえてくれる 人（Tools/make_guide.py） ----
+9930,7,8,6,ACTION,got_starter,Data/Story/guide_lab.txt,0,Data/Image/Character/Npc/teacher.png@3x4
+9931,112,8,5,ACTION,!guide_daycare,Data/Story/guide_daycare.txt,0,Data/Image/Character/Npc/elder.png@3x4
+9940,9,11,7,ACTION,,Data/Story/guide_shop_9.txt,0,Data/Image/Character/Npc/lady.png@3x4
+9941,70,11,7,ACTION,,Data/Story/guide_shop_70.txt,0,Data/Image/Character/Npc/boy.png@3x4
+9942,71,11,7,ACTION,,Data/Story/guide_shop_71.txt,0,Data/Image/Character/Npc/explorer.png@3x4
+9943,72,11,7,ACTION,,Data/Story/guide_shop_72.txt,0,Data/Image/Character/Npc/kid.png@3x4
+9944,73,11,7,ACTION,,Data/Story/guide_shop_73.txt,0,Data/Image/Character/Npc/girl.png@3x4
+9945,74,11,7,ACTION,,Data/Story/guide_shop_74.txt,0,Data/Image/Character/Npc/oneesan.png@3x4
+9946,75,11,7,ACTION,,Data/Story/guide_shop_75.txt,0,Data/Image/Character/Npc/veteran.png@3x4
+9947,76,11,7,ACTION,,Data/Story/guide_shop_76.txt,0,Data/Image/Character/Npc/dancer.png@3x4
+9948,77,11,7,ACTION,,Data/Story/guide_shop_77.txt,0,Data/Image/Character/Npc/maid.png@3x4
+9949,78,11,7,ACTION,,Data/Story/guide_shop_78.txt,0,Data/Image/Character/Npc/ace_m.png@3x4
 # ---- クリア後の 伝説（Tools/make_postgame.py） ----
 9900,44,23,5,ACTION,trainer_105_won&!nanairodori_done,Data/Story/post_nanairodori.txt,0,Data/Image/Event/rainbow.png
 9901,29,17,11,ACTION,trainer_105_won&!orochimaru_done,Data/Story/post_orochimaru.txt,0,Data/Image/Event/swamp.png
+9902,80,38,5,ACTION,trainer_105_won&!amaterios_done,Data/Story/post_amaterios.txt,0,Data/Image/Event/iwato.png
+9903,42,4,7,ACTION,trainer_105_won&!hinokagura_done,Data/Story/post_hinokagura.txt,0,Data/Image/Event/matsuri_fire.png
+9904,45,12,8,ACTION,trainer_105_won&!wadatsumina_done,Data/Story/post_wadatsumina.txt,0,Data/Image/Event/shinju_bell.png
+9905,39,5,12,ACTION,trainer_105_won&!mikazuchio_done,Data/Story/post_mikazuchio.txt,0,Data/Image/Event/thunder_sword.png
+9906,31,4,10,ACTION,trainer_105_won&!furasupa_done,Data/Story/post_furasupa.txt,0,Data/Image/Event/pasta_plate.png
+9907,41,7,18,ACTION,trainer_105_won&!zucchi_done,Data/Story/post_zucchi.txt,0,Data/Image/Event/old_machine.png
+9910,82,23,2,ACTION,trainer_105_won&harukaze_done&!caught_114,Data/Story/again_114.txt,0,Data/Image/Event/aura_spring.png
+9911,48,7,4,ACTION,trainer_105_won&natsubi_done&!caught_115,Data/Story/again_115.txt,0,Data/Image/Event/sun_altar.png
+9912,84,21,2,ACTION,trainer_105_won&akitsuki_done&!caught_116,Data/Story/again_116.txt,0,Data/Image/Event/aura_autumn.png
+9913,58,10,5,ACTION,trainer_105_won&fuyugomori_done&!caught_117,Data/Story/again_117.txt,0,Data/Image/Event/ice_block.png
+9914,85,11,3,ACTION,trainer_105_won&rasetsu_done&!caught_120,Data/Story/again_120.txt,0,Data/Image/Event/oni_mark.png

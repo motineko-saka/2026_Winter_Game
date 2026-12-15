@@ -12,6 +12,9 @@
 #include "../../Object/Monster/BallEffectData.h"
 #include "../BattleTransition/BattleTransitionScene.h"
 
+enum class ItemEffect;
+enum class SoundID;
+
 class MonsterParty;
 class MonsterBox;
 class MonsterDex;
@@ -74,6 +77,9 @@ public:
 	// トレーナー戦の準備（PushScene の前に呼ぶ。Setup の代わりに使う）
 	//   ・相手の手持ちが順番に出てくる／ボールは使えない／逃げられない
 	void SetupTrainer(const MonsterData* data, MonsterParty* party, const TrainerMasterData* trainer);
+
+	// この たたかいの BGM（相手で かわる：野生・伝説・トレーナー・宮殿の 主など・四柱）
+	SoundID GetBgm(void) const;
 
 	// 戦闘画面の 最初に 入れる 演出（BattleTransitionScene::Start が 呼ぶ）
 	void SetIntro(BattleIntro intro) { intro_ = intro; introFrame_ = 0; }
@@ -144,8 +150,32 @@ private:
 		bool recharge = false;	// つぎの ターンは はんどうで うごけない
 		int bindTurns = 0;		// しめつけの のこりターン
 		int turnsOut = 0;		// 出てから すぎた ターン数（FAKE_OUT）
+		int accRank = 0;		// -6〜+6（めいちゅう）
+		int evaRank = 0;		// -6〜+6（かいひ）
+		int chargeSlot = -1;	// ため技を ためている 技スロット（-1 なら ためていない）
+		int hideKind = 0;		// ため技で かくれている（1=そら 2=ちちゅう 3=すいちゅう 4=かげ）
+		bool releasing = false;	// ためた 技を この行動で 出す
+		int subHp = 0;			// みがわりの のこりHP（0 なら いない）
+		int choiceSlot = -1;	// 「いちずな〜」の 持ち物で きまった 技スロット
 		float dispHp = 0.0f;	// HPバーの表示用（なめらかに減らす）
 		int image = -1;			// 表示する画像ハンドル（敵＝正面、味方＝背面）
+	};
+
+	// 場の かたがわ（交代しても のこる）：壁と 設置技
+	struct FieldSide
+	{
+		int reflect = 0;		// ぶつりの 壁の のこりターン
+		int lightScreen = 0;	// とくしゅの 壁の のこりターン
+		int spikes = 0;			// いばら（0〜3だん）
+		bool toxicSpikes = false;	// どくの とげ
+		bool stones = false;	// とがった ほうせき
+	};
+
+	// 相手の このターンの 行動
+	struct EnemyAct
+	{
+		ActionType type = ActionType::MOVE;
+		int arg = 0;			// 技スロット／出す 手持ちの 番号／アイテムID
 	};
 
 	// 進化の進行状況
@@ -259,12 +289,12 @@ private:
 	int EffectiveSpeed(int side) const;		// 素早さ（ランク補正・まひ込み）
 	int ScoreEnemyMove(int slot) const;		// トレーナーAI用：技の良さを点数にする
 	bool CanCatch(std::string& reason) const;	// 今ボールを投げられるか（だめなら理由が入る）
-	void TryCatch(int itemId, double ballRate, const std::string& ballName);	// ボールを投げて捕獲判定をする
+	void TryCatch(int itemId, double ballRate, const std::string& ballName, bool sure = false);	// ボールを投げて捕獲判定をする
 	void UseItem(int itemId, int partyIndex);	// アイテムを使う（ターンの中で実行される）
 	void RefreshBagList(void);				// バッグに出す（戦闘中に使える）アイテムの一覧を作り直す（bagForCatch_ に合わせる）
 	void ApplyEffect(int atk, const MoveData& move, int dealt);
 	void ChangeRank(int side, bool isAttack, int delta);
-	enum class RankStat { ATTACK, DEFENSE, SPEED, SP_ATTACK, SP_DEFENSE };
+	enum class RankStat { ATTACK, DEFENSE, SPEED, SP_ATTACK, SP_DEFENSE, ACCURACY, EVASION };
 	float HeldStatMul(int side, RankStat stat) const;	// 持ち物による能力の倍率（なければ1.0）
 	const ItemMasterData* HeldItemOf(const MonsterInstance* mon) const;	// 持たせている道具（なければnullptr）
 	void EndOfTurnHeld(int side);			// ターンの終わりの持ち物の効果（回復）
@@ -273,6 +303,43 @@ private:
 
 	// ---------- バトルの ついか要素（とくせい・天気・ひるみ など） ----------
 	static const int SLOT_RECHARGE = -2;	// はんどうで うごけない ターン（ExecMove の slot）
+
+	// ---------- 壁・設置技・みがわり・ため技 ----------
+	std::array<FieldSide, 2> field_{};
+	std::array<int, 2> subImg_{ { -1, -1 } };
+	int turn_ = 0;									// 何ターンめか（条件つきの 宝珠）
+	void EnterHazards(int side);					// 出てきたとき 設置技を ふむ
+	void OnEnterAbility(int side);					// 出てきたときの とくせい
+	void EndOfTurnWalls(int side);					// 壁の のこりターン
+	bool StartCharge(int atk, const MoveData& move, int slot);	// ため始めたら true（このターンは ここまで）
+	bool IsGrounded(int side) const;				// じめんに ついているか（かぜタイプ・ふわふわ は ういている）
+	bool HasHeld(int side, ItemEffect effect) const;
+	int HeldValue(int side, ItemEffect effect) const;	// その 効果の 持ち物を もっていれば 効果値（なければ 0）
+	void CheckBerry(int side);						// きのみを 食べるか しらべる
+	void ConsumeHeld(int side) { side_[side].mon->heldItemId = 0; }
+	int MovePower(int side, const MoveData& move) const;	// 技の いりょく（なつき度で かわる 技を ふくむ）
+	double BallRate(const ItemMasterData& item) const;		// 宝珠の つかまえやすさ（条件つきの 宝珠を ふくむ）
+	static bool IsDarkPlace(void);					// どうくつ・いせき・やしき など
+
+	// ---------- 相手トレーナーの 交代・道具 ----------
+	std::vector<int> enemyItems_;					// のこりの 道具
+	int enemySwitchWait_ = 0;						// 交代した あと しばらく 交代しない
+	int plannedEnemy_ = -1;							// つぎに 出す 手持ち（いれかえますか？ で 言った もの）
+	EnemyAct ChooseEnemyAction(void);
+	int ChooseEnemyItem(void) const;				// つかう 道具（なければ 0）
+	int ChooseEnemySwitch(void);					// 交代で 出す 手持ち（しないなら -1）
+	float MatchScore(const MonsterInstance& me) const;	// 自分の モンスターとの 相性の よさ（大きいほど 有利）
+	int NextEnemyIndex(void) const;					// つぎに 出す 手持ち（いなければ -1）
+	void EnemySwitch(int index);
+	void EnemyUseItem(int itemId);
+
+	// ---------- 色違い・鳴き声 ----------
+	std::array<int, 2> shinyTimer_{ { -1, -1 } };	// 色違いの きらめき（-1 なら 出していない）
+	static const int SHINY_FRAMES = 70;
+	bool wildCried_ = false;
+	void PlayAppear(int side);						// すがたを 見せた とき：鳴き声と 色違いの きらめき
+	void DrawShiny(void) const;
+	int moneyBonus_ = 0;							// 賞金が ふえる わりあい（%）
 	const AbilityData* AbilityOf(int side) const;					// 出ている モンスターの とくせい
 	bool HasAbility(int side, AbilityEffect effect) const;
 	std::string AbilityTag(int side) const;							// 「○○の △△！」

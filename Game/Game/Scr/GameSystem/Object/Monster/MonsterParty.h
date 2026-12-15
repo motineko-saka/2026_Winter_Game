@@ -83,6 +83,19 @@ public:
 	// 個体値を ランダムに きめる（0～31。モンスターが 生まれたとき）
 	static void RollIvs(MonsterInstance& monster);
 
+	// ---------- 性別・色違い・なつき度 ----------
+	enum Gender { GENDER_MALE, GENDER_FEMALE, GENDER_NONE };
+	static const int SHINY_ODDS = 1024;			// 色違いに なる かくりつ（1/この数）。ここを かえれば 出やすさが かわる
+	static const int FRIENDSHIP_MAX = 255;
+	static const int FRIENDSHIP_BASE = 70;		// つかまえた ときの なつき度
+	static const int FRIENDSHIP_HATCH = 120;	// タマゴから かえった ときの なつき度
+	static void RollGender(const MonsterMasterData& master, MonsterInstance& monster);	// 性別を きめる
+	static void RollShiny(MonsterInstance& monster);									// 色違いかどうかを きめる
+	static void AddFriendship(MonsterInstance& monster, int delta);
+	static const char* GenderMark(const MonsterInstance& monster);	// "♂" "♀"（なければ ""）
+	static std::string Label(const MonsterInstance& monster);		// 「なまえ♂」「なまえ♀★」（★は 色違い）。タマゴなら「タマゴ」
+	static const char* FriendshipText(int friendship);				// なつきぐあいの ことば
+
 	// 努力値を 足す（1つ 252・合計 510 まで）。最大HPが 上がったぶん、いまの HP も 上がる。実際に 足した 合計を 返す
 	static int AddEvs(const MonsterData& data, MonsterInstance& monster, const std::array<int, STAT_COUNT>& gain);
 

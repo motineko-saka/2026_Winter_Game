@@ -73,6 +73,11 @@ public:
 	// itemIdが0ならレベル進化、アイテムを使った場合はそのアイテムIDを渡す。
 	static const Evolution* FindEvolution(const MonsterData& data, const MonsterInstance& monster, int itemId = 0);
 
+	// レベルアップの ときに 進化できるか（レベル・なつき度。石・こうかんの 進化は ちがう）
+	static bool CanEvolveByLevel(const Evolution& evo, const MonsterInstance& monster);
+	// こうかんした ときに 進化する 先（なければ 0）
+	static int GetTradeEvolution(const MonsterData& data, const MonsterInstance& monster);
+
 	// 進化させる（図鑑番号の変更。ニックネームが種族名のままなら新しい種族名にする）
 	static bool Evolve(const MonsterData& data, MonsterInstance& monster, int toId);
 };

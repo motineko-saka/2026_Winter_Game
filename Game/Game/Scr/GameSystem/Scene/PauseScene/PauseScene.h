@@ -23,6 +23,9 @@ struct MoveData;
 //   auto pause = std::make_shared<PauseScene>();
 //   pause->Setup(&monsterData, &monsterParty, &itemData, &inventory, [this]() { return SaveGame(); });
 //   SceneManager::GetInstance()->PushScene(pause);
+struct ItemMasterData;
+struct MonsterInstance;
+
 class PauseScene : public SceneBase
 {
 public:
@@ -67,6 +70,9 @@ public:
 
 	// つぎの もくてき（メニューの 左に 出す。から なら 出さない）
 	void SetObjective(const std::string& text) { objective_ = text; }
+
+	// まよけの おふだ（REPEL）を つかった ときに よばれる（歩数を わたす。もう きいている なら false を かえす）
+	void SetOnRepel(std::function<bool(int)> func) { onRepel_ = func; }
 
 private:
 
@@ -125,6 +131,7 @@ private:
 	void DebugRareCandy(void);			// デバッグ：Pキーで 選んでいるモンスターのレベルを1つ上げる
 #endif
 	void RefreshBagList(void);									// もちものの一覧を作り直す
+	void EvolveByItem(const ItemMasterData& item, MonsterInstance& mon, int toId);	// 石で 進化させる
 	void UseItemOnTarget(void);									// 選んだアイテムを手持ちに使う
 
 	// ---------- 描画 ----------
@@ -184,6 +191,7 @@ private:
 	int playSeconds_ = 0;				// プレイじかん（秒）
 	Inventory* inventory_ = nullptr;
 	std::function<bool(void)> saveFunc_;
+	std::function<bool(int)> onRepel_;
 
 	Mode mode_ = Mode::MENU;
 	Mode returnMode_ = Mode::MENU;		// メッセージを閉じたあとに戻る画面

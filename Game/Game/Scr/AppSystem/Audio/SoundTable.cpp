@@ -65,6 +65,25 @@ namespace SoundTable_GameClear
 	};
 }
 
+// 場所・相手ごとの 曲（はじめて 鳴らす ときに 読み込む）。曲は Tools/make_bgm.py で 作る
+namespace SoundTable_Extra
+{
+	const SoundTableMap Table =
+	{
+		{ SoundID::BGM_CITY, { "Data/Sound/BGM/city.ogg", 100, true } },
+		{ SoundID::BGM_CAVE, { "Data/Sound/BGM/cave.ogg", 100, true } },
+		{ SoundID::BGM_RUINS, { "Data/Sound/BGM/ruins.ogg", 100, true } },
+		{ SoundID::BGM_MANSION, { "Data/Sound/BGM/mansion.ogg", 100, true } },
+		{ SoundID::BGM_SNOW, { "Data/Sound/BGM/snow.ogg", 100, true } },
+		{ SoundID::BGM_SEA, { "Data/Sound/BGM/sea.ogg", 100, true } },
+		{ SoundID::BGM_HIDEOUT, { "Data/Sound/BGM/hideout.ogg", 100, true } },
+		{ SoundID::BGM_GRAND_PALACE, { "Data/Sound/BGM/grand_palace.ogg", 100, true } },
+		{ SoundID::BGM_BATTLE_MASTER, { "Data/Sound/BGM/battle_master.ogg", 100, true } },
+		{ SoundID::BGM_BATTLE_CHAMPION, { "Data/Sound/BGM/battle_champion.ogg", 100, true } },
+		{ SoundID::BGM_BATTLE_LEGEND, { "Data/Sound/BGM/battle_legend.ogg", 100, true } },
+	};
+}
+
 namespace SoundTable
 {
 	const SoundTableMap* GetTable(LoadScene scene)
@@ -76,6 +95,7 @@ namespace SoundTable
 		case LoadScene::GAME:		return &SoundTable_Game::Table;
 		case LoadScene::BATTLE:		return &SoundTable_Battle::Table;
 		case LoadScene::GAME_CLEAR:	return &SoundTable_GameClear::Table;
+		case LoadScene::EXTRA:		return &SoundTable_Extra::Table;
 		}
 		return nullptr;
 	}
@@ -98,13 +118,21 @@ namespace SoundTable
 		return nullptr;
 	}
 
-	SoundID GetFieldBgm(int stageId)
+	SoundID GetFieldBgm(int stageId, int townId)
 	{
 		// ステージ専用の曲（増やすときはここに足す。下の「町」「宮殿」より 先に 見る）
 		static const std::unordered_map<int, SoundID> FIELD_BGM =
 		{
 			{ 3, SoundID::BGM_FIELD_3 },
 			{ 4, SoundID::BGM_FIELD_4 },
+			{ 16, SoundID::BGM_CITY }, { 18, SoundID::BGM_CITY }, { 22, SoundID::BGM_CITY }, { 23, SoundID::BGM_CITY },
+			{ 5, SoundID::BGM_GRAND_PALACE },
+			{ 28, SoundID::BGM_CAVE }, { 29, SoundID::BGM_CAVE }, { 79, SoundID::BGM_CAVE }, { 80, SoundID::BGM_CAVE },
+			{ 46, SoundID::BGM_RUINS }, { 47, SoundID::BGM_RUINS }, { 48, SoundID::BGM_RUINS },
+			{ 59, SoundID::BGM_MANSION }, { 69, SoundID::BGM_MANSION },
+			{ 49, SoundID::BGM_SNOW }, { 57, SoundID::BGM_SNOW }, { 58, SoundID::BGM_SNOW },
+			{ 44, SoundID::BGM_SEA }, { 45, SoundID::BGM_SEA },
+			{ 81, SoundID::BGM_HIDEOUT }, { 82, SoundID::BGM_HIDEOUT }, { 83, SoundID::BGM_HIDEOUT }, { 84, SoundID::BGM_HIDEOUT }, { 85, SoundID::BGM_HIDEOUT },
 		};
 		auto it = FIELD_BGM.find(stageId);
 		if (it != FIELD_BGM.end())
@@ -122,6 +150,11 @@ namespace SoundTable
 			|| (stageId >= 100 && stageId <= 299);	// 町の 家・ビルの 中（Tools/make_world_detail.py）
 		if (town)
 		{
+			// 大きな 街の 建物の 中は、街の 曲の まま
+			if (townId >= 0 && FIELD_BGM.count(townId) > 0 && FIELD_BGM.at(townId) == SoundID::BGM_CITY)
+			{
+				return SoundID::BGM_CITY;
+			}
 			return SoundID::BGM_FIELD_3;
 		}
 		const bool palace =

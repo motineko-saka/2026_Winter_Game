@@ -51,11 +51,12 @@ namespace
 	//  1行目：MONSTER_PARTY,バージョン
 	//  2行目：手持ちの数
 	//  3行目以降（1匹1行）：
-	//    図鑑番号,レベル,経験値,現在HP,状態異常,技ID1,PP1,技ID2,PP2,技ID3,PP3,技ID4,PP4,[H持ち物ID,]I個体値,E努力値,ニックネーム
+	//    図鑑番号,レベル,経験値,現在HP,状態異常,技ID1,PP1,技ID2,PP2,技ID3,PP3,技ID4,PP4,[H持ち物ID,]I個体値,E努力値,G性別,[S1,]Fなつき度,[T歩数,]ニックネーム
 	//  ニックネームは最後なので、カンマが含まれていても読める。
 	//  持ち物は「H21」のように H を付けて書く（持っていなければ書かない）。
 	//  個体値・努力値は「I31/20/5/0/12/7」「E0/4/0/0/0/12」のように 6つを / で つなぐ（HP,攻撃,防御,特攻,特防,素早さ の順）。
-	//  H や I・E が無い古いセーブもそのまま読める（個体値が 無ければ、読み込んだときに ランダムで きめる）。
+	//  G は 0=オス 1=メス 2=なし、S1 は 色違い、F は なつき度（0～255）、T は タマゴの のこり歩数。
+	//  H や I・E・G・F が無い古いセーブもそのまま読める（個体値が 無ければ、読み込んだときに ランダムで きめる）。
 	const char* const SAVE_MAGIC = "MONSTER_PARTY";
 	const int SAVE_VERSION = 1;
 	const int NUM_FIELDS = 13;	// ニックネームより前の数値の数
@@ -159,7 +160,12 @@ namespace
 		std::array<int, STAT_COUNT> iv{};
 		std::array<int, STAT_COUNT> ev{};
 		bool hasIv = false;
-		for (int guard = 0; guard < 6; guard++)
+		int gender = -1;
+		bool shiny = false;
+		int friendship = MonsterParty::FRIENDSHIP_BASE;
+		int eggSteps = 0;
+		std::string usedKeys;		// もう 読んだ 記号
+		for (int guard = 0; guard < 12; guard++)
 		{
 			const size_t comma = nickname.find(',');
 			if (comma == std::string::npos || comma < 2)
@@ -167,6 +173,10 @@ namespace
 				break;
 			}
 			const std::string token = nickname.substr(0, comma);
+			if (usedKeys.find(token[0]) != std::string::npos)
+			{
+				break;	// おなじ 記号が 2回めなら ニックネーム（「G1,～」のような 名前）
+			}
 			int value = 0;
 			if (token[0] == 'H' && ToIntStrict(token.substr(1), value) && value > 0)
 			{
@@ -184,6 +194,22 @@ namespace
 			{
 				abilitySlot = value;	// とくせいの どちらか（ふるい セーブには ない）
 			}
+			else if (token[0] == 'G' && ToIntStrict(token.substr(1), value) && value >= 0 && value <= 2)
+			{
+				gender = value;			// 性別（ふるい セーブには ない）
+			}
+			else if (token == "S1")
+			{
+				shiny = true;			// 色違い
+			}
+			else if (token[0] == 'F' && ToIntStrict(token.substr(1), value) && value >= 0 && value <= MonsterParty::FRIENDSHIP_MAX)
+			{
+				friendship = value;		// なつき度（ふるい セーブには ない）
+			}
+			else if (token[0] == 'T' && ToIntStrict(token.substr(1), value) && value > 0)
+			{
+				eggSteps = value;		// タマゴの のこり歩数
+			}
 			else if (token[0] == 'I' && ParseSix(token.substr(1), iv, MonsterParty::IV_MAX))
 			{
 				hasIv = true;
@@ -195,6 +221,7 @@ namespace
 			{
 				break;	// ここからは ニックネーム
 			}
+			usedKeys += token[0];
 			nickname = nickname.substr(comma + 1);
 		}
 
@@ -246,6 +273,15 @@ namespace
 		{
 			out.abilitySlot = abilitySlot;
 		}
+		// 性別が なかった 古いセーブ：ここで きめる（色違いには しない）
+		MonsterParty::RollGender(*master, out);
+		if (gender >= 0)
+		{
+			out.gender = gender;
+		}
+		out.shiny = shiny;
+		out.friendship = friendship;
+		out.eggSteps = eggSteps;
 
 		for (size_t i = 0; i < out.moves.size(); i++)
 		{
@@ -392,6 +428,8 @@ bool MonsterParty::Create(const MonsterData& data, int monsterId, int level, Mon
 	out.exp = MonsterGrowth::GetExpForLevel(master->growthRate, level);	// そのレベルの最低経験値
 	RollIvs(out);								// 個体値は 生まれたときに きまる
 	RollNature(out);							// せいかく・とくせいも 生まれたときに きまる
+	RollGender(*master, out);					// 性別
+	RollShiny(out);								// 色違い
 	out.currentHp = CalcMaxHp(*master, out);
 	out.ailment = StatusAilment::NONE;
 
@@ -415,9 +453,31 @@ bool MonsterParty::Create(const MonsterData& data, int monsterId, int level, Mon
 	}
 
 	// スロット数（4）を超えたら古い技から外す
-	while (learned.size() > out.moves.size())
+	//   のこる 4つが ぜんぶ へんか技に なる ときは、外す 技の なかで いちばん あたらしい こうげき技を のこす
+	if (learned.size() > out.moves.size())
 	{
-		learned.erase(learned.begin());
+		auto isAttack = [&data](int moveId)
+			{
+				const MoveData* move = data.GetMove(moveId);
+				return move != nullptr && move->power > 0;
+			};
+		const auto firstKept = learned.end() - out.moves.size();
+		int attack = 0;
+		if (std::none_of(firstKept, learned.end(), isAttack))
+		{
+			for (auto it = learned.begin(); it != firstKept; ++it)
+			{
+				if (isAttack(*it))
+				{
+					attack = *it;
+				}
+			}
+		}
+		learned.erase(learned.begin(), firstKept);
+		if (attack != 0)
+		{
+			learned.front() = attack;
+		}
 	}
 
 	for (size_t i = 0; i < learned.size(); i++)
@@ -433,9 +493,9 @@ bool MonsterParty::Create(const MonsterData& data, int monsterId, int level, Mon
 void MonsterParty::Heal(const MonsterData& data, MonsterInstance& monster)
 {
 	const MonsterMasterData* master = data.GetMonster(monster.monsterId);
-	if (master == nullptr)
+	if (master == nullptr || monster.IsEgg())
 	{
-		return;
+		return;		// タマゴは かいふくしない（HP 0 の まま）
 	}
 
 	monster.currentHp = CalcMaxHp(*master, monster);
@@ -552,6 +612,61 @@ void MonsterParty::RollIvs(MonsterInstance& monster)
 	{
 		v = dist(Rng());
 	}
+}
+
+void MonsterParty::RollGender(const MonsterMasterData& master, MonsterInstance& monster)
+{
+	if (master.malePercent < 0)
+	{
+		monster.gender = GENDER_NONE;
+		return;
+	}
+	std::uniform_int_distribution<int> dist(0, 99);
+	monster.gender = (dist(Rng()) < master.malePercent) ? GENDER_MALE : GENDER_FEMALE;
+}
+
+void MonsterParty::RollShiny(MonsterInstance& monster)
+{
+	std::uniform_int_distribution<int> dist(0, SHINY_ODDS - 1);
+	monster.shiny = (dist(Rng()) == 0);
+}
+
+void MonsterParty::AddFriendship(MonsterInstance& monster, int delta)
+{
+	if (monster.IsEgg())
+	{
+		return;
+	}
+	const int maxValue = FRIENDSHIP_MAX;
+	monster.friendship = std::max(0, std::min(monster.friendship + delta, maxValue));
+}
+
+const char* MonsterParty::GenderMark(const MonsterInstance& monster)
+{
+	if (monster.IsEgg())
+	{
+		return "";
+	}
+	return (monster.gender == GENDER_MALE) ? "♂" : (monster.gender == GENDER_FEMALE ? "♀" : "");
+}
+
+std::string MonsterParty::Label(const MonsterInstance& monster)
+{
+	if (monster.IsEgg())
+	{
+		return "タマゴ";
+	}
+	return monster.nickname + GenderMark(monster) + (monster.shiny ? "★" : "");
+}
+
+const char* MonsterParty::FriendshipText(int friendship)
+{
+	if (friendship >= 250) { return "だいすき！ さいこうの なかよし"; }
+	if (friendship >= 200) { return "とても なついている"; }
+	if (friendship >= 160) { return "だいぶ なついてきた"; }
+	if (friendship >= 100) { return "すこし なついている"; }
+	if (friendship >= 50)  { return "まだ なれていない"; }
+	return "こころを ひらいて いない";
 }
 
 int MonsterParty::GetEvTotal(const MonsterInstance& monster)
@@ -719,6 +834,19 @@ std::string MonsterParty::ToSaveLine(const MonsterInstance& monster)
 	for (int i = 0; i < STAT_COUNT; i++)
 	{
 		oss << (i > 0 ? "/" : "") << monster.ev[i];
+	}
+	if (monster.gender >= 0)
+	{
+		oss << ",G" << monster.gender;			// 性別
+	}
+	if (monster.shiny)
+	{
+		oss << ",S1";							// 色違い
+	}
+	oss << ",F" << monster.friendship;			// なつき度
+	if (monster.eggSteps > 0)
+	{
+		oss << ",T" << monster.eggSteps;		// タマゴの のこり歩数
 	}
 	oss << "," << SanitizeName(monster.nickname);
 	return oss.str();

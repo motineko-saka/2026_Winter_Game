@@ -12,7 +12,7 @@ struct MonsterInstance;
 
 // ボックス画面（モンスターの預かりシステム。ポケモンでいうPC）
 //   左：てもち　右：ボックス（Q / E でボックスを切り替え）
-//   あずける／てもちに くわえる／いれかえる／にがす
+//   あずける／てもちに くわえる／いれかえる／いどう（ほかの ボックスへも）／にがす／ボックスの なまえを かえる
 //
 // 使い方（フィールド側）：
 //   auto box = std::make_shared<BoxScene>();
@@ -21,7 +21,7 @@ struct MonsterInstance;
 //
 // 操作：
 //   ↑↓←→ / WASD … カーソル移動（ボックスの左端で←を押すと、てもちへ）
-//   Q / E        … ボックスの切り替え
+//   Q / E        … ボックスの切り替え　　R … ボックスの なまえを かえる
 //   Enter/Space  … 決定　　ESC/BackSpace … 戻る・閉じる
 class BoxScene : public SceneBase
 {
@@ -53,6 +53,7 @@ private:
 		ACTION,			// 選んだモンスターへの操作を選ぶ
 		SWAP_SELECT,	// いれかえる：てもちの相手を選ぶ
 		CONFIRM_RELEASE,// にがす：本当に逃がすか確認
+		MOVE,			// いどう：うつす 先の マスを えらぶ（Q / E で ほかの ボックスへ）
 		MESSAGE,		// メッセージ表示（Enterで元の画面へ）
 	};
 
@@ -70,6 +71,8 @@ private:
 		WITHDRAW,		// てもちに くわえる（ボックス → てもち）
 		SWAP,			// いれかえる
 		RELEASE,		// にがす
+		MOVE,			// いどう（ボックスの 中・ほかの ボックスへ）
+		RENAME_BOX,		// ボックスの なまえを かえる
 		BACK,			// もどる
 	};
 
@@ -79,6 +82,9 @@ private:
 	void UpdateSelect(void);
 	void UpdateAction(void);
 	void UpdateSwapSelect(void);
+	void UpdateMove(void);
+	void SwitchBox(void);												// Q / E で ボックスを きりかえる
+	void RenameBox(void);												// 開いている ボックスの なまえを かえる
 	void UpdateConfirmRelease(void);
 	void UpdateMessage(void);
 
@@ -133,6 +139,8 @@ private:
 	int partyCursor_ = 0;
 	int boxIndex_ = 0;													// 開いているボックス
 	int boxCursor_ = 0;													// ボックス内のスロット（0〜29）
+	int moveBox_ = 0;													// いどう：もとの ボックスと マス
+	int moveSlot_ = 0;
 	int actionCursor_ = 0;
 	int swapCursor_ = 0;												// いれかえる相手（てもちの番号）
 	int confirmCursor_ = 1;												// 0:はい 1:いいえ

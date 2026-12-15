@@ -20,6 +20,8 @@ namespace
 	const unsigned int ORANGE = 0xFF8800;
 	const unsigned int BLUE = 0x3366CC;
 
+	const int NORMAL_DEX_MAX = 120;		// ふつうに 一覧へ 出す さいごの 図鑑番号
+
 	bool Trg(int key)
 	{
 		return InputManager::GetInstance()->IsTrgDown(key);
@@ -87,7 +89,15 @@ void DexScene::Init(void)
 	ids_.clear();
 	if (data_ != nullptr)
 	{
-		ids_ = data_->GetMonsterIds();
+		for (int id : data_->GetMonsterIds())
+		{
+			// 121番から先は とくべつな モンスター。みつけるまでは 一覧に 出さない
+			if (id > NORMAL_DEX_MAX && (dex_ == nullptr || dex_->Get(id) == MonsterDex::State::NONE))
+			{
+				continue;
+			}
+			ids_.push_back(id);
+		}
 	}
 }
 
@@ -122,6 +132,16 @@ void DexScene::Update(void)
 	{
 		cursor_ = next;
 		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
+	}
+
+	// Enter：鳴き声を きく（みつけた モンスターだけ）
+	if (Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE))
+	{
+		const MonsterMasterData* m = data_->GetMonster(ids_[cursor_]);
+		if (m != nullptr && dex_->Get(ids_[cursor_]) != MonsterDex::State::NONE)
+		{
+			AudioManager::GetInstance()->PlayCry(m->crySoundPath);
+		}
 	}
 
 	// カーソルが見える範囲に一覧をずらす
@@ -259,7 +279,7 @@ void DexScene::Draw(void)
 		DrawFormatString(SX(276), SY(352 + static_cast<int>(i) * 22), UiSkin::TEXT, "%s", lines[i].c_str());
 	}
 
-	DrawFormatString(SX(276), SY(438), UiSkin::TEXT_SUB, "↑↓：えらぶ　←→：ページ　ESC：とじる");
+	DrawFormatString(SX(276), SY(438), UiSkin::TEXT_SUB, "↑↓：えらぶ　Enter：なきごえ　ESC：とじる");
 }
 
 void DexScene::Release(void)

@@ -184,6 +184,10 @@ FIXED = {
     1: ['はやてのいじ', 'どりょく'],          # シルフ（さいしょの 3びき は ピンチ＋もう1つ）
     4: ['ほむらのいじ', 'あいきょう'],
     7: ['うしおのいじ', 'みずあそび'],
+    121: ['かみのいじ', 'おじょうさまのほこり'],   # フラスパー
+    122: ['はがねのうで', 'ぶあついうろこ'],        # ズッチ
+    150: ['かみのいじ', 'ひでりのまい'],          # アマテリオス
+    151: ['うしおのいじ', 'しあわせのたね'],        # まなみ
 }
 
 
@@ -262,6 +266,29 @@ EXTRA['しめつける'] = ('BIND', 0, 100, None, None)
 EXTRA['すなのうず'] = ('BIND', 0, 100, None, None)
 EXTRA['かえんのうず'] = ('BIND', 0, 100, None, None)
 
+# 命中・回避、ため技
+EXTRA['すなかけ'] = ('ACC_DOWN', 1, 0, None, None)
+EXTRA['めくらまし'] = ('ACC_DOWN', 1, 0, None, None)
+EXTRA['すなぼこり'] = ('ACC_DOWN', 1, 0, None, None)
+EXTRA['サーチライト'] = ('EVA_DOWN', 2, 0, None, None)
+EXTRA['かげのぶんしん'] = ('EVA_UP', 1, 0, None, None)
+EXTRA['まぼろしぶんしん'] = ('EVA_UP', 1, 0, None, None)
+EXTRA['しんきろう'] = ('EVA_UP', 1, 0, None, None)
+EXTRA['ソーラーレイ'] = ('CHARGE', 0, 0, None, None)       # ひざしが つよいと ためずに 出せる
+EXTRA['スカイダイブ'] = ('CHARGE', 1, 0, 100, None)
+# 効果を かえた 技の せつめい（Move.csv の 11列めを かきかえる）
+EXTRA_DESC = {
+    'すなかけ': 'すなを かけて あいての めいちゅうを さげる',
+    'めくらまし': 'まぶしい ひかりで めを くらませ めいちゅうを さげる',
+    'すなぼこり': 'すなぼこりで あいての めいちゅうを さげる',
+    'サーチライト': 'まぶしい ライトで てらし あいての かいひを ぐーんと さげる',
+    'かげのぶんしん': 'かげの ぶんしんを つくって かいひを あげる',
+    'まぼろしぶんしん': 'まぼろしの ぶんしんを つくり かいひを あげる',
+    'しんきろう': 'しんきろうに かくれて かいひを あげる',
+    'ソーラーレイ': '1ターンめに ひかりを ため 2ターンめに はなつ。ひざしが つよいと すぐに はなてる',
+    'スカイダイブ': '1ターンめに そらへ とびあがり 2ターンめに おそいかかる',
+}
+
 # 新しい 技：(ID, 名前, タイプ, いりょく, めいちゅう, PP, 優先度, 効果, 数値, 確率, 説明, エフェクトを かりる 技, 分類)
 NEW_MOVES = [
     (1001, 'なみのり', 'WATER', 90, 100, 15, 0, 'NONE', 0, 0,
@@ -271,7 +298,38 @@ NEW_MOVES = [
     (1004, 'すなあらし', 'SOIL', 0, 0, 10, 0, 'WEATHER', 3, 0, '5ターン すなあらしを おこす。まいターン ダメージ', 'すなかけ', 'STATUS'),
     (1005, 'ゆきをよぶ', 'ICE', 0, 0, 10, 0, 'WEATHER', 4, 0, '5ターン ゆきを ふらせる。まいターン ダメージ', 'ゆきげしき', 'STATUS'),
     (1006, 'まもりのかまえ', 'NORMAL', 0, 0, 10, 4, 'PROTECT', 0, 0, 'そのターン あいての 技を うけない。つづけて つかうと しっぱい しやすい', 'もこもこガード', 'STATUS'),
+    (1007, 'ねらいをさだめる', 'NORMAL', 0, 0, 20, 0, 'ACC_UP', 2, 0, 'じっと ねらいを さだめて めいちゅうを ぐーんと あげる', 'きあいをいれる', 'STATUS'),
+    (1008, 'ちちゅうもぐり', 'SOIL', 80, 100, 10, 0, 'CHARGE', 2, 0, '1ターンめに じめんに もぐり 2ターンめに とびだして こうげきする', 'いわのつめ', 'PHYSICAL'),
+    (1009, 'しんかいもぐり', 'WATER', 80, 100, 10, 0, 'CHARGE', 3, 0, '1ターンめに みずに もぐり 2ターンめに とびだして こうげきする', 'アクアテール', 'PHYSICAL'),
+    (1010, 'かげもぐり', 'DARK', 90, 100, 10, 0, 'CHARGE', 4, 0, '1ターンめに かげに きえて 2ターンめに おそいかかる', 'かげぬい', 'PHYSICAL'),
+    (1011, 'みがわり', 'NORMAL', 0, 0, 10, 0, 'SUBSTITUTE', 0, 0, 'HPの 4ぶんの1を つかって かわりに こうげきを うける みがわりを だす', 'もこもこガード', 'STATUS'),
+    (1012, 'はがねのとばり', 'MACHINE', 0, 0, 20, 0, 'REFLECT', 0, 0, '5ターン みかたが うける ぶつりわざの ダメージを はんぶんに する', 'クリスタルウォール', 'STATUS'),
+    (1013, 'ひかりのとばり', 'LIGHT', 0, 0, 20, 0, 'LIGHT_SCREEN', 0, 0, '5ターン みかたが うける とくしゅわざの ダメージを はんぶんに する', 'ひかりのたて', 'STATUS'),
+    (1014, 'とばりやぶり', 'MARTIAL_COMBAT', 75, 100, 15, 0, 'BREAK_WALL', 0, 0, 'あいての とばりを うちやぶって こうげきする', 'からてチョップ', 'PHYSICAL'),
+    (1015, 'いばらのわな', 'SOIL', 0, 0, 20, 0, 'SPIKES', 0, 0, 'あいての 足もとに いばらを まく。でてきた あいてに ダメージ。3かいまで かさなる', 'ねっこしばり', 'STATUS'),
+    (1016, 'どくのとげわな', 'POISON', 0, 0, 20, 0, 'TOXIC_SPIKES', 0, 0, 'あいての 足もとに どくの とげを まく。でてきた あいてが どくに なる', 'どくばり', 'STATUS'),
+    (1017, 'とがったほうせき', 'JEWELRY', 0, 0, 20, 0, 'STONES', 0, 0, 'とがった ほうせきを うかべる。でてきた あいてに ほうせきタイプの ダメージ', 'ほうせきつぶて', 'STATUS'),
+    (1018, 'つむじはらい', 'WIND', 50, 100, 30, 0, 'CLEAR_HAZARD', 0, 0, 'つむじかぜで こうげきし 足もとの わなと しめつけを ふきとばす', 'つむじぎり', 'PHYSICAL'),
+    (1019, 'いちげきひっさつ', 'MARTIAL_COMBAT', 1, 30, 5, 0, 'OHKO', 0, 0, 'あたれば いちげきで たおす。じぶんより レベルの 高い あいてには きかない', 'せいけんづき', 'PHYSICAL'),
+    (1020, 'ならくおとし', 'SOIL', 1, 30, 5, 0, 'OHKO', 0, 0, 'じめんの さけめに おとして いちげきで たおす。レベルの 高い あいてには きかない', 'おおじわれ', 'PHYSICAL'),
+    (1021, 'しにがみのてまねき', 'SPIRIT', 1, 30, 5, 0, 'OHKO', 0, 0, 'あのよへ てまねきして いちげきで たおす。レベルの 高い あいてには きかない', 'しにがみのかま', 'SPECIAL'),
+    (1022, 'きずなのいちげき', 'NORMAL', 1, 100, 20, 0, 'FRIENDSHIP', 0, 0, 'なついて いるほど いりょくが あがる こうげき。さいだい 102', 'たいあたり', 'PHYSICAL'),
 ]
+# レベルで おぼえる 新しい 技：タイプ → [(技ID, おぼえる レベル, おぼえる わりあい%)]。進化しても おなじ レベルで おぼえる
+NEW_LEARN = {
+    'NORMAL': [(1007, 12, 50), (1022, 25, 80), (1011, 33, 40)],
+    'SOIL': [(1015, 20, 60), (1008, 27, 70), (1020, 52, 35)],
+    'WATER': [(1009, 29, 60)],
+    'DARK': [(1010, 30, 70)],
+    'WIND': [(1018, 17, 70)],
+    'MACHINE': [(1012, 23, 90)],
+    'LIGHT': [(1013, 23, 90)],
+    'MARTIAL_COMBAT': [(1014, 21, 80), (1019, 52, 45)],
+    'POISON': [(1016, 22, 90)],
+    'JEWELRY': [(1017, 22, 90)],
+    'SPIRIT': [(1011, 31, 60), (1021, 53, 45)],
+    'ILLUSION': [(1011, 30, 50)],
+}
 WEATHER_MOVE_BY_TYPE = {'FIRE': 1002, 'WATER': 1003, 'SOIL': 1004, 'ICE': 1005}
 
 
@@ -294,6 +352,11 @@ def write_moves():
     for mid, name, t, pw, acc, pp, prio, eff, val, ch, desc, fx, cat in NEW_MOVES:
         a, b = anim[fx]
         out.append('%d,%s,%s,%d,%d,%d,%d,%s,%d,%d,%s,%s,%s,%s' % (mid, name, t, pw, acc, pp, prio, eff, val, ch, desc, a, b, cat))
+    for i, l in enumerate(lines):
+        c = l.split(',')
+        if c[0].isdigit() and len(c) > 11 and c[1] in EXTRA_DESC:
+            c[10] = EXTRA_DESC[c[1]]
+            lines[i] = ','.join(c)
     write_lines(CSV + 'Move.csv', lines)
     replace_section(CSV + 'Move.csv', out)
 
@@ -301,7 +364,8 @@ def write_moves():
           '#  Move.csv の 技に 追加効果を つける（Move.csv の 追加効果を うわがき する）。Tools/make_battle_ext.py の EXTRA から 作る',
           '#  FLINCH=ひるみ FAKE_OUT=さいしょの ターンだけ かならず ひるませる MULTI_HIT=2〜5かい（数値が あれば その回数）',
           '#  DRAIN=あたえた ダメージの 数値% かいふく HIGH_CRIT=きゅうしょに あたりやすい RECHARGE=つぎの ターン うごけない',
-          '#  BIND=4〜5ターン しめつけて まいターン 1/8 ダメージ ATK_SPD_UP/ATK_DEF_UP/SPATK_SPDEF_UP=2つの のうりょくを あげる']
+          '#  BIND=4〜5ターン しめつけて まいターン 1/8 ダメージ ATK_SPD_UP/ATK_DEF_UP/SPATK_SPDEF_UP=2つの のうりょくを あげる',
+          '#  ACC_UP/ACC_DOWN=めいちゅう EVA_UP/EVA_DOWN=かいひ CHARGE=ため技（数値：0=ためるだけ 1=そら 2=ちちゅう 3=すいちゅう 4=かげ）']
     for name, (eff, val, ch, pw, prio) in sorted(EXTRA.items(), key=lambda kv: by_name.get(kv[0], 0)):
         if name not in by_name:
             print('MoveExtra: 技が みつからない', name)
@@ -310,12 +374,52 @@ def write_moves():
     write_lines(CSV + 'MoveExtra.csv', ex)
 
 
+def new_learnsets(mons, root, lines, added):
+    """ため技・壁・設置技 など。進化の なかまは おなじ レベルで おぼえる。
+    レベルで おぼえた さいごの 4つが ぜんぶ へんか技に なって しまう レベルは さける"""
+    power = {int(c[0]): int(c[3] or 0) for c in rows(CSV + 'Move.csv') if c[1]}
+    learn = {m: [] for m in mons}                                  # [(レベル, 技ID)]（ファイルの じゅん）
+    for l in lines + added:
+        c = l.split(',')
+        if c[0].isdigit() and len(c) >= 3 and c[2].strip().isdigit() and int(c[0]) in learn:
+            learn[int(c[0])].append((int(c[1]), int(c[2])))
+
+    def safe(entries):
+        es = sorted(entries, key=lambda e: e[0])
+        return all(any(power.get(k, 0) > 0 for _, k in es[max(0, i - 3):i + 1])
+                   for i in range(len(es)) if i + 1 == len(es) or es[i + 1][0] != es[i][0])
+
+    out = []
+    for r in sorted(set(root.values())):
+        rt = random.Random(r * 7919)
+        family = [m for m in sorted(mons) if root[m] == r]
+        base_types = {mons[r][1], mons[r][2]}
+        for t in TYPES:
+            for mid, lv, pct in NEW_LEARN.get(t, []):
+                hit, shift = rt.randint(1, 100) <= pct, rt.randint(-2, 4)
+                who = [m for m in family if t in mons[m][1:3] and (t in base_types or lv >= 20)
+                       and all(k != mid for _, k in learn[m])]
+                if not hit or not who:
+                    continue
+                for d in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, 6, 7, 8, 9, 10]:
+                    level = max(2, lv + shift + d)
+                    if all(safe(learn[m] + [(level, mid)]) for m in who):
+                        for m in who:
+                            learn[m].append((level, mid))
+                            out.append('%d,%d,%d' % (m, level, mid))
+                        break
+                else:
+                    print('おぼえさせられる レベルが ない', r, mid)
+    return sorted(out, key=lambda l: [int(v) for v in l.split(',')])
+
+
 def write_learnsets(mons):
     lines = [l for l in read_lines(CSV + 'MonsterLearnset.csv')
              if not (l[:1].isdigit() and len(l.split(',')) >= 3 and l.split(',')[2].strip().isdigit()
                      and int(l.split(',')[2]) >= 1000)]
     write_lines(CSV + 'MonsterLearnset.csv', lines)
     out = []
+    root = family_roots(mons)
     for m, (name, t1, t2) in sorted(mons.items()):
         types = {t1, t2}
         rnd = random.Random(m * 613)
@@ -327,6 +431,7 @@ def write_learnsets(mons):
         wm = WEATHER_MOVE_BY_TYPE.get(t1)
         if wm:
             out.append('%d,%d,%d' % (m, 26 + rnd.randint(0, 10), wm))
+    out += new_learnsets(mons, root, lines, out)
     replace_section(CSV + 'MonsterLearnset.csv', out)
 
 

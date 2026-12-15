@@ -163,6 +163,40 @@ void AudioManager::PlaySE(SoundID id)
 	PlaySoundMem(handle, DX_PLAYTYPE_BACK, true);
 }
 
+void AudioManager::PlayCry(const std::string& path, bool faint)
+{
+	if (path.empty())
+		return;
+
+	auto it = cries_.find(path);
+	if (it == cries_.end())
+	{
+		// 読み込みすぎない ように、たまったら いちど 消す
+		if (cries_.size() >= 24)
+		{
+			for (const auto& pair : cries_)
+			{
+				if (pair.second >= 0)
+					DeleteSoundMem(pair.second);
+			}
+			cries_.clear();
+		}
+		it = cries_.emplace(path, LoadSoundMem(path.c_str())).first;	// 失敗(-1)も おぼえておく
+	}
+	const int handle = it->second;
+	if (handle < 0)
+		return;
+
+	ChangeVolumeSoundMem(255 * CRY_VOLUME * seVolume_ * masterVolume_ / (100 * VOLUME_MAX * VOLUME_MAX), handle);
+
+	// たおれた ときは ひくく ゆっくり（22050Hz の 音を 7わりの はやさで 鳴らす）
+	if (faint)
+		SetFrequencySoundMem(22050 * 7 / 10, handle);
+	else
+		ResetFrequencySoundMem(handle);
+	PlaySoundMem(handle, DX_PLAYTYPE_BACK, true);
+}
+
 void AudioManager::LoopSE(SoundID id)
 {
 	// サウンドハンドルを取得
@@ -221,6 +255,16 @@ void AudioManager::DeleteAll(void)
 
 	// 配列をクリア
 	handles_.clear();
+
+	// 鳴き声
+	for (const auto& pair : cries_)
+	{
+		if (pair.second >= 0)
+		{
+			DeleteSoundMem(pair.second);
+		}
+	}
+	cries_.clear();
 
 	currentBgm_ = SoundID::NONE;
 	currentLoopSe_ = SoundID::NONE;

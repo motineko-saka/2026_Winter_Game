@@ -24,6 +24,11 @@ bool ItemUse::CanUseOnMonster(const MonsterData& data, const ItemMasterData& ite
 {
 	reason = "つかっても こうかがない！";
 	const int maxHp = MonsterParty::GetMaxHp(data, mon);
+	if (mon.IsEgg())
+	{
+		reason = "タマゴには つかえない！";
+		return false;
+	}
 
 	switch (item.effect)
 	{
@@ -170,7 +175,7 @@ int ItemUse::GetItemEvolution(const MonsterData& data, const MonsterInstance& mo
 
 	for (const Evolution& e : master->evolutions)
 	{
-		if (e.itemId == itemId && mon.level >= e.level)
+		if (e.itemId == itemId && mon.level >= e.level && mon.friendship >= e.friendship && !mon.IsEgg())
 		{
 			return e.toId;
 		}

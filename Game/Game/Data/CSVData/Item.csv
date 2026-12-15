@@ -1,6 +1,7 @@
 # アイテム：#アイテムID,名前,分類,効果,効果値,状態異常,価格,バトル中,フィールド,消費,アイコン,説明
 # 分類 SCROLL・効果 TEACH_MOVE（まきもの）は 効果値＝おぼえる 技の ID。消費 0 なので なんどでも つかえる
 # この ファイルは Tools/item_catalog.py が 作る（なおす ときは そちらを なおして 実行）
+# 13列め（なくてもよい）：対象。タイプ・能力（きのみ）・宝珠の つかまえやすくなる じょうけん
 1,やくそう,MEDICINE,HEAL_HP,20,,300,1,1,1,Data/Image/Item/1.png,のはらの やくそう。HPを 20 かいふくする
 2,じょうやくそう,MEDICINE,HEAL_HP,50,,700,1,1,1,Data/Image/Item/2.png,よく きく やくそう。HPを 50 かいふくする
 3,せんねんやくそう,MEDICINE,HEAL_HP,200,,1500,1,1,1,Data/Image/Item/3.png,1000ねん いきた やくそう。HPを 200 かいふく
@@ -42,6 +43,57 @@
 39,かぜきりのはね,HOLD,HOLD_SPD,20,,0,0,0,0,Data/Image/Item/39.png,もたせると すばやさが ぐんと あがる
 40,ロザリオのおまもり,HOLD,HOLD_EXP,80,,0,0,0,0,Data/Image/Item/40.png,もらえる けいけんちが 1.8ばいに なる
 41,すずらんのかみかざり,HOLD,HOLD_CURE,0,POISON,600,0,0,0,Data/Image/Item/41.png,どくに なったら 1かいだけ なおす
+42,たいようのいし,EVOLUTION,EVOLVE,0,,2100,0,1,1,Data/Image/Item/42.png,おひさまの ように あたたかい いし。進化する モンスターが いる
+43,つきのいし,EVOLUTION,EVOLVE,0,,2100,0,1,1,Data/Image/Item/43.png,つきの ひかりを ためた いし。進化する モンスターが いる
+44,まよけのおふだ,BATTLE,REPEL,100,,350,0,1,1,Data/Image/Item/44.png,100ぽの あいだ よわい 野生の モンスターが よってこない
+45,じょうまよけのおふだ,BATTLE,REPEL,200,,600,0,1,1,Data/Image/Item/45.png,200ぽの あいだ よわい 野生の モンスターが よってこない
+46,ごくまよけのおふだ,BATTLE,REPEL,250,,750,0,1,1,Data/Image/Item/46.png,250ぽの あいだ よわい 野生の モンスターが よってこない
+47,さんごの宝珠,BALL,CATCH,350,,1000,1,0,1,Data/Image/Item/47.png,みず・こおりタイプの モンスターを つかまえやすい 宝珠,TYPE:WATER|ICE
+48,あさつゆの宝珠,BALL,CATCH,500,,1000,1,0,1,Data/Image/Item/48.png,たたかいの 1ターンめに なげると とても つかまえやすい 宝珠,FIRST
+49,ときわの宝珠,BALL,CATCH,400,,1000,1,0,1,Data/Image/Item/49.png,ターンが すぎるほど つかまえやすく なる 宝珠,TURN
+50,よいやみの宝珠,BALL,CATCH,300,,1000,1,0,1,Data/Image/Item/50.png,どうくつなど くらい ばしょで つかまえやすい 宝珠,DARK
+51,ゆめみの宝珠,BALL,CATCH,400,,1000,1,0,1,Data/Image/Item/51.png,ねむりや ゆめの あいてを つかまえやすい 宝珠,SLEEP
+52,なじみの宝珠,BALL,CATCH,350,,1000,1,0,1,Data/Image/Item/52.png,つかまえたことの ある しゅるいを つかまえやすい 宝珠,CAUGHT
+53,ひなたの宝珠,BALL,CATCH,400,,1000,1,0,1,Data/Image/Item/53.png,レベルの ひくい モンスターほど つかまえやすい 宝珠,LOWLV
+54,なかよしの宝珠,BALL,CATCH,100,,1000,1,0,1,Data/Image/Item/54.png,つかまえた モンスターが すぐに なついてくれる 宝珠,FRIEND
+55,いやしの宝珠,BALL,CATCH,100,,500,1,0,1,Data/Image/Item/55.png,つかまえた モンスターの きずが すっかり なおる 宝珠,HEAL
+56,いげんの宝珠,BALL,CATCH,800,,1000,1,0,1,Data/Image/Item/56.png,こちらの レベルが 高いほど つかまえやすい 宝珠,LEVEL
+57,しおさいの宝珠,BALL,CATCH,350,,1000,1,0,1,Data/Image/Item/57.png,なみのりを して いるときに つかまえやすい 宝珠,SEA
+58,ほのおのおうぎ,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/58.png,もたせると ほのおわざの いりょくが あがる,FIRE
+59,しずくのこびん,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/59.png,もたせると みずわざの いりょくが あがる,WATER
+60,そよかぜのふうりん,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/60.png,もたせると かぜわざの いりょくが あがる,WIND
+61,しろいハンカチ,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/61.png,もたせると ノーマルわざの いりょくが あがる,NORMAL
+62,ほうせきのゆびわ,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/62.png,もたせると ほうせきわざの いりょくが あがる,JEWELRY
+63,ぎんのはぐるま,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/63.png,もたせると きかいわざの いりょくが あがる,MACHINE
+64,おくりびのちょうちん,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/64.png,もたせると れいわざの いりょくが あがる,SPIRIT
+65,あけぼののレンズ,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/65.png,もたせると ひかりわざの いりょくが あがる,LIGHT
+66,よるのベール,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/66.png,もたせると やみわざの いりょくが あがる,DARK
+67,りゅうのツノかざり,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/67.png,もたせると りゅうわざの いりょくが あがる,DRAGON
+68,ぎんのオルゴール,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/68.png,もたせると おとわざの いりょくが あがる,SOUND
+69,ゆめのまくら,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/69.png,もたせると まぼろしわざの いりょくが あがる,ILLUSION
+70,いんがのてんびん,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/70.png,もたせると ごうわざの いりょくが あがる,KARMA
+71,こおりのかんざし,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/71.png,もたせると こおりわざの いりょくが あがる,ICE
+72,どくのこうすい,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/72.png,もたせると どくわざの いりょくが あがる,POISON
+73,だいちのすなどけい,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/73.png,もたせると つちわざの いりょくが あがる,SOIL
+74,こうけんのはちまき,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/74.png,もたせると かくとうわざの いりょくが あがる,MARTIAL_COMBAT
+75,かみのおすず,HOLD,HOLD_TYPE,20,,2500,0,0,0,Data/Image/Item/75.png,もたせると かみわざの いりょくが あがる,GOD
+76,いちずなてぶくろ,HOLD,HOLD_CHOICE_ATK,50,,8000,0,0,0,Data/Image/Item/76.png,こうげきが 1.5ばいに なるが おなじ 技しか 出せない
+77,いちずなめがね,HOLD,HOLD_CHOICE_SPATK,50,,8000,0,0,0,Data/Image/Item/77.png,とくこうが 1.5ばいに なるが おなじ 技しか 出せない
+78,いちずなブーツ,HOLD,HOLD_CHOICE_SPD,50,,8000,0,0,0,Data/Image/Item/78.png,すばやさが 1.5ばいに なるが おなじ 技しか 出せない
+79,いのちがけのゆびわ,HOLD,HOLD_LIFE_ORB,30,,8000,0,0,0,Data/Image/Item/79.png,技の いりょくが 1.3ばいに なるが 当てるたび HPが へる
+80,まもりのおび,HOLD,HOLD_SASH,0,,4000,0,0,0,Data/Image/Item/80.png,HPが まんたんなら 1かいだけ たおれずに すむ
+81,おどろきのツノ,HOLD,HOLD_FLINCH,10,,5000,0,0,0,Data/Image/Item/81.png,こうげきした あいてが ときどき ひるむ
+82,はやうちのツメ,HOLD,HOLD_QUICK,20,,5000,0,0,0,Data/Image/Item/82.png,ときどき あいてより さきに うごける
+83,しゃげきのめがね,HOLD,HOLD_CRIT,0,,5000,0,0,0,Data/Image/Item/83.png,技が きゅうしょに あたりやすく なる
+84,いばらのティアラ,HOLD,HOLD_SPIKY,0,,5000,0,0,0,Data/Image/Item/84.png,ぶつりわざを うけると あいてに きずを おわせる
+85,まばゆいこな,HOLD,HOLD_DODGE,10,,5000,0,0,0,Data/Image/Item/85.png,あいての 技が すこし あたりにくく なる
+86,よくみえるモノクル,HOLD,HOLD_AIM,10,,4000,0,0,0,Data/Image/Item/86.png,技が すこし あたりやすく なる
+87,てんきのかがみ,HOLD,HOLD_LONG_WEATHER,8,,4000,0,0,0,Data/Image/Item/87.png,天気を かえる 技が 8ターン つづく
+88,とばりのいと,HOLD,HOLD_LONG_WALL,8,,4000,0,0,0,Data/Image/Item/88.png,とばりの 技が 8ターン つづく
+89,なかよしのすず,HOLD,HOLD_FRIEND,50,,4000,0,0,0,Data/Image/Item/89.png,もたせると はやく なかよく なれる
+90,こばんのおまもり,HOLD,HOLD_MONEY,100,,6000,0,0,0,Data/Image/Item/90.png,たたかいに 出ると しょうきんが 2ばいに なる
+91,めざましのおちゃ,HOLD,HOLD_NO_CHARGE,0,,1500,0,0,0,Data/Image/Item/91.png,ためて 出す 技を 1かいだけ すぐに 出せる
+92,がんじょうブーツ,HOLD,HOLD_HAZARD_GUARD,0,,4000,0,0,0,Data/Image/Item/92.png,足もとの わなを ふんでも へいきに なる
 101,のしかかりのまきもの,SCROLL,TEACH_MOVE,66,,3000,0,1,0,Data/Image/Item/101.png,のしかかりを おぼえる（ノーマル・いりょく85）。なんどでも つかえる
 102,ぜんりょくビームのまきもの,SCROLL,TEACH_MOVE,74,,4000,0,1,0,Data/Image/Item/102.png,ぜんりょくビームを おぼえる（ノーマル・いりょく100）。なんどでも つかえる
 103,ひとやすみのまきもの,SCROLL,TEACH_MOVE,15,,2000,0,1,0,Data/Image/Item/103.png,ひとやすみを おぼえる（ノーマル・へんか）。なんどでも つかえる
@@ -86,3 +138,38 @@
 142,すなあらしのまきもの,SCROLL,TEACH_MOVE,1004,,3000,0,1,0,Data/Image/Item/142.png,すなあらしを おぼえる（つち・へんか）。なんどでも つかえる
 143,ゆきをよぶのまきもの,SCROLL,TEACH_MOVE,1005,,3000,0,1,0,Data/Image/Item/143.png,ゆきをよぶを おぼえる（こおり・へんか）。なんどでも つかえる
 144,まもりのかまえのまきもの,SCROLL,TEACH_MOVE,1006,,2500,0,1,0,Data/Image/Item/144.png,まもりのかまえを おぼえる（ノーマル・へんか）。なんどでも つかえる
+145,みがわりのまきもの,SCROLL,TEACH_MOVE,1011,,3000,0,1,0,Data/Image/Item/145.png,みがわりを おぼえる（ノーマル・へんか）。なんどでも つかえる
+146,はがねのとばりのまきもの,SCROLL,TEACH_MOVE,1012,,3000,0,1,0,Data/Image/Item/146.png,はがねのとばりを おぼえる（きかい・へんか）。なんどでも つかえる
+147,ひかりのとばりのまきもの,SCROLL,TEACH_MOVE,1013,,3000,0,1,0,Data/Image/Item/147.png,ひかりのとばりを おぼえる（ひかり・へんか）。なんどでも つかえる
+148,とばりやぶりのまきもの,SCROLL,TEACH_MOVE,1014,,3000,0,1,0,Data/Image/Item/148.png,とばりやぶりを おぼえる（かくとう・いりょく75）。なんどでも つかえる
+149,いばらのわなのまきもの,SCROLL,TEACH_MOVE,1015,,3000,0,1,0,Data/Image/Item/149.png,いばらのわなを おぼえる（つち・へんか）。なんどでも つかえる
+150,どくのとげわなのまきもの,SCROLL,TEACH_MOVE,1016,,3000,0,1,0,Data/Image/Item/150.png,どくのとげわなを おぼえる（どく・へんか）。なんどでも つかえる
+151,とがったほうせきのまきもの,SCROLL,TEACH_MOVE,1017,,3000,0,1,0,Data/Image/Item/151.png,とがったほうせきを おぼえる（ほうせき・へんか）。なんどでも つかえる
+152,つむじはらいのまきもの,SCROLL,TEACH_MOVE,1018,,2500,0,1,0,Data/Image/Item/152.png,つむじはらいを おぼえる（かぜ・いりょく50）。なんどでも つかえる
+153,きずなのいちげきのまきもの,SCROLL,TEACH_MOVE,1022,,3000,0,1,0,Data/Image/Item/153.png,きずなのいちげきを おぼえる（ノーマル・いりょくが かわる）。なんどでも つかえる
+154,ねらいをさだめるのまきもの,SCROLL,TEACH_MOVE,1007,,1500,0,1,0,Data/Image/Item/154.png,ねらいをさだめるを おぼえる（ノーマル・へんか）。なんどでも つかえる
+160,まるもものみ,HOLD,HOLD_BERRY_HP,25,,400,0,0,0,Data/Image/Item/160.png,HPが はんぶんに なると たべて かいふくする
+161,まっかなみ,HOLD,HOLD_BERRY_STAT,1,,1200,0,0,0,Data/Image/Item/161.png,ピンチに なると たべて こうげきが あがる,ATK
+162,かちかちのみ,HOLD,HOLD_BERRY_STAT,1,,1200,0,0,0,Data/Image/Item/162.png,ピンチに なると たべて ぼうぎょが あがる,DEF
+163,むらさきのみ,HOLD,HOLD_BERRY_STAT,1,,1200,0,0,0,Data/Image/Item/163.png,ピンチに なると たべて とくこうが あがる,SPATK
+164,しらたまのみ,HOLD,HOLD_BERRY_STAT,1,,1200,0,0,0,Data/Image/Item/164.png,ピンチに なると たべて とくぼうが あがる,SPDEF
+165,はじけるみ,HOLD,HOLD_BERRY_STAT,1,,1200,0,0,0,Data/Image/Item/165.png,ピンチに なると たべて すばやさが あがる,SPD
+166,ひらめきのみ,HOLD,HOLD_BERRY_PP,10,,800,0,0,0,Data/Image/Item/166.png,わざの PPが なくなると たべて 10 かいふくする
+167,ほのおよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/167.png,こうかばつぐんの ほのおわざを 1かいだけ よわめる,FIRE
+168,みずよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/168.png,こうかばつぐんの みずわざを 1かいだけ よわめる,WATER
+169,かぜよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/169.png,こうかばつぐんの かぜわざを 1かいだけ よわめる,WIND
+170,ノーマルよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/170.png,こうかばつぐんの ノーマルわざを 1かいだけ よわめる,NORMAL
+171,ほうせきよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/171.png,こうかばつぐんの ほうせきわざを 1かいだけ よわめる,JEWELRY
+172,きかいよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/172.png,こうかばつぐんの きかいわざを 1かいだけ よわめる,MACHINE
+173,れいよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/173.png,こうかばつぐんの れいわざを 1かいだけ よわめる,SPIRIT
+174,ひかりよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/174.png,こうかばつぐんの ひかりわざを 1かいだけ よわめる,LIGHT
+175,やみよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/175.png,こうかばつぐんの やみわざを 1かいだけ よわめる,DARK
+176,りゅうよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/176.png,こうかばつぐんの りゅうわざを 1かいだけ よわめる,DRAGON
+177,おとよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/177.png,こうかばつぐんの おとわざを 1かいだけ よわめる,SOUND
+178,まぼろしよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/178.png,こうかばつぐんの まぼろしわざを 1かいだけ よわめる,ILLUSION
+179,ごうよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/179.png,こうかばつぐんの ごうわざを 1かいだけ よわめる,KARMA
+180,こおりよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/180.png,こうかばつぐんの こおりわざを 1かいだけ よわめる,ICE
+181,どくよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/181.png,こうかばつぐんの どくわざを 1かいだけ よわめる,POISON
+182,つちよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/182.png,こうかばつぐんの つちわざを 1かいだけ よわめる,SOIL
+183,かくとうよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/183.png,こうかばつぐんの かくとうわざを 1かいだけ よわめる,MARTIAL_COMBAT
+184,かみよけのみ,HOLD,HOLD_BERRY_RESIST,50,,800,0,0,0,Data/Image/Item/184.png,こうかばつぐんの かみわざを 1かいだけ よわめる,GOD

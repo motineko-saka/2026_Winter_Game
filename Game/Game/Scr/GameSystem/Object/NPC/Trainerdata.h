@@ -8,6 +8,8 @@ struct TrainerPartyEntry
 {
 	int monsterId;		// 図鑑番号
 	int level;			// レベル
+	int heldItemId = 0;	// 持ち物（0なら なし）
+	std::vector<int> moves;	// わざを きめたい とき（なければ レベルで おぼえる わざ）
 };
 
 // ---------- マスターデータ（変わらない定義） ----------
@@ -36,6 +38,9 @@ struct TrainerMasterData
 	std::string rematchMessage;		// 倒したあとに話しかけたときの「再戦する？」のセリフ（空ならふつうのセリフ）
 	std::string rematchDeclineMessage;	// 再戦で「いいえ」を選んだときのセリフ（空ならふつうのセリフ）
 	std::vector<TrainerPartyEntry> party;	// 出してくるモンスター（先頭から順に）
+	std::vector<int> items;					// たたかいで つかう 道具（アイテムID。1つ 1かい）
+	int smart = 0;							// かしこさ：0=交代しない 1=ふりな ときに ときどき 交代する 2=よく 交代する
+	std::string bgm;						// 戦闘の 曲：空=ふつう MASTER=宮殿の 主など CHAMPION=四柱・統率者
 };
 
 // トレーナーの向き

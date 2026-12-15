@@ -49,6 +49,15 @@ void GameClearScene::LoadEnd(void)
 void GameClearScene::Update(void)
 {
 	AudioManager::GetInstance()->PlayBGM(SoundID::BGM_CLEAR);
+
+	// エンディングが おわって さいしょの 1回だけ：クリアデータを セーブする
+	if (onClear_)
+	{
+		const std::function<bool(void)> save = std::move(onClear_);
+		onClear_ = nullptr;
+		saveText_ = save() ? "クリアデータを セーブしました" : "セーブに しっぱいしました…";
+	}
+
 	timer_++;
 
 	// 文字が出きってから、Enterで次へ
@@ -79,6 +88,10 @@ void GameClearScene::Draw(void)
 	UiSkin::DrawGameClear(Application::SCREEN_SIZE_X / 2, cy - 60);		// 金の ロゴ
 	DrawCenteredText(cy + 90, UiSkin::TEXT, 1.5, "あそんでくれて ありがとう！");
 	DrawCenteredText(cy + 150, UiSkin::TEXT_SUB, 1.0, "(α版)");
+	if (!saveText_.empty())
+	{
+		DrawCenteredText(cy + 190, UiSkin::TEXT, 1.0, saveText_.c_str());
+	}
 
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }

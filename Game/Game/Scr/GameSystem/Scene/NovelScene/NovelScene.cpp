@@ -10,6 +10,7 @@
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../Object/Monster/MonsterData.h"
 #include "../../Object/Monster/MonsterParty.h"
+#include "../../Object/Monster/MonsterGrowth.h"
 #include "../../Object/Item/Inventory.h"
 #include "../../Object/Monster/MonsterDex.h"
 #include "../../Flag/GameFlags.h"
@@ -243,7 +244,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		int index = -1;
 		for (int i = 0; i < party_->GetCount(); i++)
 		{
-			if (party_->Get(i)->monsterId == want)
+			if (party_->Get(i)->monsterId == want && !party_->Get(i)->IsEgg())
 			{
 				index = i;
 				break;
@@ -258,6 +259,12 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		if (args.size() > 3 && !args[3].empty())
 		{
 			monster.nickname = args[3];
+		}
+		// もらった モンスターが こうかんで 進化する しゅるいなら、その場で 進化する
+		const int evoId = MonsterGrowth::GetTradeEvolution(*data_, monster);
+		if (evoId != 0)
+		{
+			MonsterGrowth::Evolve(*data_, monster, evoId);
 		}
 		*party_->Get(index) = monster;
 		if (dex_ != nullptr)
@@ -284,7 +291,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		{
 			for (int i = 0; i < party_->GetCount() && !ok; i++)
 			{
-				ok = (party_->Get(i)->monsterId == value);
+				ok = (party_->Get(i)->monsterId == value && !party_->Get(i)->IsEgg());
 			}
 		}
 		else if (kind == "lead")
@@ -311,8 +318,13 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 	}
 
 	// @nickname （直前の @give で もらった モンスターに 名前を つける）
+	//   @nickname 番号 なら 手持ちの その番号（0から）の モンスターに つける（タマゴが かえった とき）
 	if (name == "nickname")
 	{
+		if (!args.empty())
+		{
+			lastGivenIndex_ = std::atoi(args[0].c_str());
+		}
 		MonsterInstance* mon = (lastGivenIndex_ >= 0) ? party_->Get(lastGivenIndex_) : nullptr;
 		if (mon == nullptr)
 		{

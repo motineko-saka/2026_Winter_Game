@@ -771,7 +771,7 @@ void BattleTransitionScene::Start(std::shared_ptr<BattleScene> battle, BattleInt
 	SetStyleColors(g_style);
 
 	// 戦闘の BGM は 演出の はじめから 鳴らす（戦闘画面でも おなじ曲なので 鳴らしなおさない）
-	AudioManager::GetInstance()->PlayBGM(intro == BattleIntro::TRAINER ? SoundID::BGM_BATTLE_TRAINER : SoundID::BGM_BATTLE_WILD);
+	AudioManager::GetInstance()->PlayBGM(battle->GetBgm());
 
 	auto scene = std::make_shared<BattleTransitionScene>();
 	scene->battle_ = battle;

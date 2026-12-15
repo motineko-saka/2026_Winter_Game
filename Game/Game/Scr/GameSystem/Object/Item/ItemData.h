@@ -53,6 +53,31 @@ enum class ItemEffect
 	HOLD_CURE,     // 持ち物：状態異常を1回治す
 	HOLD_EXP,      // 持ち物：経験値アップ
 	TEACH_MOVE,    // まきもの：技を覚える
+	// ---- 追加（もちもの・まよけ） ----
+	REPEL,             // 効果値の 歩数だけ、先頭の 子より よわい 野生が 出なくなる
+	HOLD_TYPE,         // 持ち物：param の タイプの 技が 効果値% つよくなる
+	HOLD_CHOICE_ATK,   // 持ち物：こうげきが 効果値% あがるが、おなじ 技しか 出せない
+	HOLD_CHOICE_SPATK, // 持ち物：とくこうが 〃
+	HOLD_CHOICE_SPD,   // 持ち物：すばやさが 〃
+	HOLD_LIFE_ORB,     // 持ち物：技が 効果値% つよくなるが、当てるたびに 最大HPの 1/10 へる
+	HOLD_SASH,         // 持ち物：HPが まんたんなら 1かいだけ たおれない（なくなる）
+	HOLD_FLINCH,       // 持ち物：こうげき技で 効果値% の かくりつで ひるませる
+	HOLD_QUICK,        // 持ち物：効果値% の かくりつで さきに うごける
+	HOLD_CRIT,         // 持ち物：きゅうしょに あたりやすい
+	HOLD_SPIKY,        // 持ち物：ぶつりわざを うけると あいてに 最大HPの 1/6 の ダメージ
+	HOLD_DODGE,        // 持ち物：あいての 命中が 効果値% さがる
+	HOLD_AIM,          // 持ち物：自分の 命中が 効果値% あがる
+	HOLD_LONG_WEATHER, // 持ち物：天気の 技が 効果値 ターン つづく
+	HOLD_LONG_WALL,    // 持ち物：壁の 技が 効果値 ターン つづく
+	HOLD_FRIEND,       // 持ち物：なつき度が 効果値% あがりやすい
+	HOLD_MONEY,        // 持ち物：たたかいに 出ると 賞金が 効果値% ふえる
+	HOLD_NO_CHARGE,    // 持ち物：ため技を 1かいだけ すぐ 出せる（なくなる）
+	HOLD_HAZARD_GUARD, // 持ち物：設置技を ふんでも へいき
+	// きのみ（もたせて おくと じぶんで つかう。つかうと なくなる）
+	HOLD_BERRY_HP,     // HPが はんぶん いかで 最大HPの 効果値% かいふく
+	HOLD_BERRY_STAT,   // HPが 1/4 いかで param の 能力（ATK/DEF/SPATK/SPDEF/SPD）が 効果値 だん あがる
+	HOLD_BERRY_RESIST, // param の タイプの こうかばつぐんの 技の ダメージを 1かいだけ はんぶん
+	HOLD_BERRY_PP,     // わざの PPが 0に なったら 効果値 かいふく
 };
 
 // ---------- マスターデータ（変わらない定義） ----------
@@ -71,6 +96,8 @@ struct ItemMasterData
 	bool consumable;         // 使うと減るか
 	std::string iconPath;    // アイコン画像のパス
 	std::string description; // 説明
+	std::string param;       // 対象（13列目・省略可）。HOLD_TYPE・HOLD_BERRY_RESIST＝タイプ、HOLD_BERRY_STAT＝能力、CATCH＝つかまえやすくなる 条件（BattleScene::BallRate）
+	ElementType paramType = ElementType::NONE;	// param が タイプの 名前の とき
 };
 
 // アイテムのマスターデータを管理するクラス（MonsterData と同じ作り）

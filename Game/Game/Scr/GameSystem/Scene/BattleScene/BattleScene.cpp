@@ -267,6 +267,20 @@ void BattleScene::SetupTrainer(const MonsterData* data, MonsterParty* party, con
 	prize_ = 0;
 }
 
+SoundID BattleScene::GetBgm(void) const
+{
+	if (trainer_ != nullptr)
+	{
+		// Trainer.csv の 12列目（Tools/trainer_parties.py の MASTER_BGM・CHAMPION_BGM）
+		if (trainer_->bgm == "CHAMPION")	{ return SoundID::BGM_BATTLE_CHAMPION; }
+		if (trainer_->bgm == "MASTER")		{ return SoundID::BGM_BATTLE_MASTER; }
+		return SoundID::BGM_BATTLE_TRAINER;
+	}
+	// いちど だけ 会える 伝説の モンスター
+	const bool legend = (wildId_ >= 114 && wildId_ <= 122) || (wildId_ >= 147 && wildId_ <= 151);
+	return legend ? SoundID::BGM_BATTLE_LEGEND : SoundID::BGM_BATTLE_WILD;
+}
+
 void BattleScene::SetItems(const ItemData* items, Inventory* inventory)
 {
 	items_ = items;
@@ -286,7 +300,7 @@ void BattleScene::Init(void)
 {
 	// 野生とトレーナーで BGM を変える（SoundTable の BGM_BATTLE_WILD / BGM_BATTLE_TRAINER）
 	// ※PushScene では Init だけが呼ばれる（Load / LoadEnd は呼ばれない）ので、ここで鳴らす
-	AudioManager::GetInstance()->PlayBGM(trainer_ != nullptr ? SoundID::BGM_BATTLE_TRAINER : SoundID::BGM_BATTLE_WILD);
+	AudioManager::GetInstance()->PlayBGM(GetBgm());
 
 	sendOut_ = {};
 	catch_ = {};
@@ -300,6 +314,14 @@ void BattleScene::Init(void)
 	evolveBegun_ = false;
 	needSwitch_ = false;
 	runAttempts_ = 0;
+	field_ = {};
+	turn_ = 0;
+	enemyItems_ = (trainer_ != nullptr) ? trainer_->items : std::vector<int>();
+	enemySwitchWait_ = 0;
+	plannedEnemy_ = -1;
+	shinyTimer_ = { { -1, -1 } };
+	wildCried_ = false;
+	moneyBonus_ = 0;
 	bagList_.clear();
 	usingItemId_ = 0;
 	itemTarget_ = 0;
@@ -419,6 +441,23 @@ void BattleScene::Update(void)
 			return;
 		}
 		intro_ = BattleIntro::NONE;
+	}
+
+	// 野生が すがたを 見せた：鳴き声
+	if (!wildCried_)
+	{
+		wildCried_ = true;
+		if (trainer_ == nullptr && side_[ENEMY].mon != nullptr)
+		{
+			PlayAppear(ENEMY);
+		}
+	}
+	for (int& t : shinyTimer_)
+	{
+		if (t >= 0 && ++t > SHINY_FRAMES)
+		{
+			t = -1;
+		}
 	}
 
 	UpdateMoveAnim();
@@ -556,6 +595,7 @@ void BattleScene::Draw(void)
 	DrawSendOut();	// ボールの演出
 	DrawMoveAnim();	// 技エフェクト（ステータス枠より下に描く）
 	DrawFx();		// 能力変化・状態異常に なった ときの エフェクト
+	DrawShiny();	// 色違いの きらめき
 	DrawTrainerPortrait();	// トレーナーの立ち絵（戦闘の最初と、勝ったあと）
 	DrawWeather();			// 天気（あめ・ゆき など）
 
@@ -843,6 +883,13 @@ void BattleScene::Finish(void)
 		return;
 	}
 
+	// ため技を ためている：つぎの ターンは かならず その 技を 出す
+	if (side_[PLAYER].chargeSlot >= 0 && side_[PLAYER].mon != nullptr && side_[PLAYER].mon->currentHp > 0)
+	{
+		BeginTurn(ActionType::MOVE, side_[PLAYER].chargeSlot);
+		return;
+	}
+
 	phase_ = Phase::COMMAND;
 }
 
@@ -864,20 +911,47 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 		c.usedProtect = false;
 	}
 
-	const int enemySlot = ChooseEnemyMove();
+	turn_++;
+	const EnemyAct enemyAct = ChooseEnemyAction();
+	const bool enemyMoves = (enemyAct.type == ActionType::MOVE);
+	const int enemySlot = enemyMoves ? enemyAct.arg : -1;
+
+	// 相手トレーナーの 交代・道具は、技より さき
+	auto pushEnemyAct = [this, enemyAct]()
+		{
+			if (enemyAct.type == ActionType::SWITCH)
+			{
+				const int index = enemyAct.arg;
+				Push([this, index]() { EnemySwitch(index); });
+			}
+			else if (enemyAct.type == ActionType::ITEM)
+			{
+				const int itemId = enemyAct.arg;
+				Push([this, itemId]() { EnemyUseItem(itemId); });
+			}
+		};
+	auto pushEnemyMove = [this, enemyMoves, enemySlot]()
+		{
+			if (enemyMoves)
+			{
+				Push([this, enemySlot]() { ExecMove(ENEMY, enemySlot); });
+			}
+		};
 
 	if (type == ActionType::SWITCH)
 	{
 		// 交代は技より先
 		Push([this, arg]() { SwitchPlayer(arg); });
-		Push([this, enemySlot]() { ExecMove(ENEMY, enemySlot); });
+		pushEnemyAct();
+		pushEnemyMove();
 	}
 	else if (type == ActionType::ITEM)
 	{
 		// アイテム：arg＝アイテムID。ボールが成功すれば result_ が CAUGHT になり、敵の行動は行われない
 		const int target = itemTarget_;
 		Push([this, arg, target]() { UseItem(arg, target); });
-		Push([this, enemySlot]() { ExecMove(ENEMY, enemySlot); });
+		pushEnemyAct();
+		pushEnemyMove();
 	}
 	else if (type == ActionType::RUN)
 	{
@@ -903,7 +977,8 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 					Say("にげられない！");
 				}
 			});
-		Push([this, enemySlot]() { ExecMove(ENEMY, enemySlot); });
+		pushEnemyAct();
+		pushEnemyMove();
 	}
 	else
 	{
@@ -921,9 +996,26 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 			const int ps = EffectiveSpeed(PLAYER);
 			const int es = EffectiveSpeed(ENEMY);
 			playerFirst = (ps != es) ? (ps > es) : (Rand(0, 1) == 0);
+
+			// はやうちの 持ち物：ときどき さきに うごける
+			const int pq = HeldValue(PLAYER, ItemEffect::HOLD_QUICK);
+			const int eq = HeldValue(ENEMY, ItemEffect::HOLD_QUICK);
+			const bool pFast = (pq > 0 && Rand(1, 100) <= pq);
+			const bool eFast = (eq > 0 && Rand(1, 100) <= eq);
+			if (enemyMoves && pFast != eFast && pFast != playerFirst)
+			{
+				playerFirst = pFast;
+				const int fast = pFast ? PLAYER : ENEMY;
+				PushSay(Name(fast) + "は " + HeldItemOf(side_[fast].mon)->name + "で はやく うごけた！");
+			}
 		}
 
-		if (playerFirst)
+		if (!enemyMoves)
+		{
+			pushEnemyAct();
+			Push([this, slot]() { ExecMove(PLAYER, slot); });
+		}
+		else if (playerFirst)
 		{
 			Push([this, slot]() { ExecMove(PLAYER, slot); });
 			Push([this, enemySlot]() { ExecMove(ENEMY, enemySlot); });
@@ -951,9 +1043,17 @@ int BattleScene::ChooseEnemyMove(void)
 	{
 		return SLOT_RECHARGE;	// はんどうで うごけない
 	}
+	if (side_[ENEMY].chargeSlot >= 0)
+	{
+		return side_[ENEMY].chargeSlot;	// ためている 技を 出す
+	}
 	std::vector<int> usable;
 	for (size_t i = 0; i < enemy_.moves.size(); i++)
 	{
+		if (side_[ENEMY].choiceSlot >= 0 && static_cast<int>(i) != side_[ENEMY].choiceSlot)
+		{
+			continue;	// 「いちずな〜」で 技が きまっている
+		}
 		if (enemy_.moves[i].moveId != MonsterParty::MOVE_NONE && enemy_.moves[i].currentPp > 0)
 		{
 			usable.push_back(static_cast<int>(i));
@@ -990,6 +1090,171 @@ int BattleScene::ChooseEnemyMove(void)
 	return usable.back();
 }
 
+// ---------- 相手トレーナーの 交代・道具 ----------
+
+BattleScene::EnemyAct BattleScene::ChooseEnemyAction(void)
+{
+	EnemyAct act;
+	const Combatant& me = side_[ENEMY];
+	if (enemySwitchWait_ > 0)
+	{
+		enemySwitchWait_--;
+	}
+	// トレーナー戦だけ。はんどう・ため技の とちゅうは ほかの 行動が できない
+	if (trainer_ != nullptr && !me.recharge && me.chargeSlot < 0)
+	{
+		const int itemId = ChooseEnemyItem();
+		if (itemId > 0)
+		{
+			act.type = ActionType::ITEM;
+			act.arg = itemId;
+			return act;
+		}
+		const int index = ChooseEnemySwitch();
+		if (index >= 0)
+		{
+			act.type = ActionType::SWITCH;
+			act.arg = index;
+			return act;
+		}
+	}
+	act.arg = ChooseEnemyMove();
+	return act;
+}
+
+int BattleScene::ChooseEnemyItem(void) const
+{
+	if (items_ == nullptr)
+	{
+		return 0;
+	}
+	const int maxHp = MonsterParty::GetMaxHp(*data_, enemy_);
+	for (int id : enemyItems_)
+	{
+		const ItemMasterData* item = items_->GetItem(id);
+		if (item == nullptr)
+		{
+			continue;
+		}
+		if (item->effect == ItemEffect::HEAL_HP && enemy_.currentHp * 3 <= maxHp)
+		{
+			return id;		// HPが 1/3 いか
+		}
+		if (item->effect == ItemEffect::CURE_STATUS && enemy_.ailment != StatusAilment::NONE
+			&& (item->cureTarget == StatusAilment::NONE || item->cureTarget == enemy_.ailment)
+			&& enemy_.currentHp * 2 > maxHp)
+		{
+			return id;		// まだ 元気な ときだけ 状態異常を なおす
+		}
+	}
+	return 0;
+}
+
+float BattleScene::MatchScore(const MonsterInstance& me) const
+{
+	const MonsterMasterData* mine = data_->GetMonster(me.monsterId);
+	const MonsterMasterData* foe = side_[PLAYER].master;
+	if (mine == nullptr || foe == nullptr)
+	{
+		return 0.0f;
+	}
+	// こちらの 技の いちばん よい 相性
+	float attack = 0.0f;
+	for (const MoveSlot& slot : me.moves)
+	{
+		const MoveData* move = (slot.currentPp > 0) ? data_->GetMove(slot.moveId) : nullptr;
+		if (move != nullptr && move->power > 0)
+		{
+			attack = std::max(attack, data_->GetTypeEffectiveness(move->type, foe->type1, foe->type2));
+		}
+	}
+	// 相手の タイプの 技を うけたときの 相性
+	float defend = data_->GetTypeEffectiveness(foe->type1, mine->type1, mine->type2);
+	if (foe->type2 != ElementType::NONE)
+	{
+		defend = std::max(defend, data_->GetTypeEffectiveness(foe->type2, mine->type1, mine->type2));
+	}
+	return attack - defend;
+}
+
+int BattleScene::ChooseEnemySwitch(void)
+{
+	const Combatant& me = side_[ENEMY];
+	if (trainer_->smart <= 0 || enemySwitchWait_ > 0 || me.bindTurns > 0 || me.turnsOut < 1 || !HasNextEnemy())
+	{
+		return -1;
+	}
+	const float now = MatchScore(enemy_);
+	const bool weak = (me.atkRank <= -3 || me.spAtkRank <= -3 || me.accRank <= -3);
+	if (now > -0.9f && !weak)
+	{
+		return -1;		// そんなに ふりでは ない
+	}
+	if (Rand(1, 100) > (trainer_->smart >= 2 ? 65 : 30))
+	{
+		return -1;
+	}
+	int best = -1;
+	float bestScore = now + 0.9f;		// はっきり よくなる ときだけ
+	for (int i = 0; i < static_cast<int>(enemyParty_.size()); i++)
+	{
+		if (i == enemyIndex_ || enemyParty_[i].currentHp <= 0)
+		{
+			continue;
+		}
+		const float score = MatchScore(enemyParty_[i]);
+		if (score > bestScore)
+		{
+			bestScore = score;
+			best = i;
+		}
+	}
+	return best;
+}
+
+void BattleScene::EnemySwitch(int index)
+{
+	if (result_ != Result::NONE || enemy_.currentHp <= 0
+		|| index < 0 || index >= static_cast<int>(enemyParty_.size()) || enemyParty_[index].currentHp <= 0)
+	{
+		return;
+	}
+	enemySwitchWait_ = 3;
+	Say(trainer_->name + "は " + enemy_.nickname + "を ひっこめた！");
+	Push([this, index]()
+		{
+			enemyParty_[enemyIndex_] = enemy_;		// いまの HP などを のこしておく
+			enemyIndex_ = index;
+			enemy_ = enemyParty_[index];
+			SetCombatant(ENEMY, &enemy_);
+			Say(trainer_->name + "は " + enemy_.nickname + "を くりだした！");
+			StartSendOut(ENEMY);
+			Push([this]() { OnEnterField(ENEMY); });
+		});
+}
+
+void BattleScene::EnemyUseItem(int itemId)
+{
+	if (result_ != Result::NONE || enemy_.currentHp <= 0)
+	{
+		return;
+	}
+	auto it = std::find(enemyItems_.begin(), enemyItems_.end(), itemId);
+	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(itemId) : nullptr;
+	if (it == enemyItems_.end() || item == nullptr)
+	{
+		return;
+	}
+	enemyItems_.erase(it);
+	Say(trainer_->name + "は " + item->name + "を つかった！");
+	std::string msg;
+	if (ItemUse::ApplyToMonster(*data_, *item, enemy_, msg))
+	{
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_HEAL);
+		PushSay("あいての " + msg);
+	}
+}
+
 // トレーナーAI：技の良さを点数にする（大きいほど良い）
 int BattleScene::ScoreEnemyMove(int slot) const
 {
@@ -1023,7 +1288,15 @@ int BattleScene::ScoreEnemyMove(int slot) const
 		{
 			eff *= 2.0f;	// さいしょの ターンは つかいたい
 		}
-		float score = move->power * eff * (move->accuracy > 0 ? move->accuracy / 100.0f : 1.0f);
+		if (move->effect == MoveEffect::OHKO)
+		{
+			return (foe.mon->level <= me.mon->level) ? 4 : 1;
+		}
+		if (move->effect == MoveEffect::CHARGE)
+		{
+			eff *= (move->effectValue > 0) ? 0.7f : 0.55f;	// 2ターン かかる
+		}
+		float score = MovePower(ENEMY, *move) * eff * (move->accuracy > 0 ? move->accuracy / 100.0f : 1.0f);
 		if (move->type == me.master->type1 || move->type == me.master->type2)
 		{
 			score *= 1.5f;
@@ -1072,6 +1345,26 @@ int BattleScene::ScoreEnemyMove(int slot) const
 	case MoveEffect::WEATHER:	return (weather_ != static_cast<Weather>(move->effectValue)) ? 6 : 1;
 	case MoveEffect::PROTECT:	return (me.protectChain == 0) ? 3 : 1;
 	case MoveEffect::ATK_SPD_UP:	return (me.atkRank < 2) ? 7 : 1;
+	case MoveEffect::ACC_UP:	return (me.accRank < 1) ? 3 : 1;
+	case MoveEffect::EVA_UP:	return (me.evaRank < 2) ? 5 : 1;
+	case MoveEffect::ACC_DOWN:	return (foe.accRank > -2) ? 5 : 1;
+	case MoveEffect::EVA_DOWN:	return (foe.evaRank > 0) ? 4 : 1;
+	case MoveEffect::REFLECT:	return (field_[ENEMY].reflect <= 0) ? 7 : 1;
+	case MoveEffect::LIGHT_SCREEN:	return (field_[ENEMY].lightScreen <= 0) ? 7 : 1;
+	case MoveEffect::SUBSTITUTE:
+		return (me.subHp <= 0 && me.mon->currentHp * 2 > MonsterParty::CalcMaxHp(*me.master, *me.mon)) ? 6 : 1;
+	case MoveEffect::SPIKES: case MoveEffect::TOXIC_SPIKES: case MoveEffect::STONES:
+	{
+		int rest = 0;		// 相手に まだ ひかえが いる ときだけ いみが ある
+		for (int i = 0; i < party_->GetCount(); i++)
+		{
+			rest += (i != activeIndex_ && party_->Get(i)->currentHp > 0) ? 1 : 0;
+		}
+		const FieldSide& fs = field_[PLAYER];
+		const bool set = (move->effect == MoveEffect::SPIKES) ? (fs.spikes >= 1)
+			: (move->effect == MoveEffect::TOXIC_SPIKES) ? fs.toxicSpikes : fs.stones;
+		return (rest >= 2 && !set) ? 8 : 1;
+	}
 	case MoveEffect::ATK_DEF_UP:	return (me.atkRank < 2) ? 6 : 1;
 	case MoveEffect::SPATK_SPDEF_UP:	return (me.spAtkRank < 2) ? 6 : 1;
 	default:					return 2;
@@ -1104,8 +1397,94 @@ float BattleScene::HeldStatMul(int side, RankStat stat) const
 	case RankStat::SPEED:		want = ItemEffect::HOLD_SPD; break;
 	case RankStat::SP_ATTACK:	want = ItemEffect::HOLD_SPATK; break;
 	case RankStat::SP_DEFENSE:	want = ItemEffect::HOLD_SPDEF; break;
+	default: return 1.0f;
+	}
+	// 「いちずな〜」：あがるが おなじ 技しか 出せない
+	if ((item->effect == ItemEffect::HOLD_CHOICE_ATK && stat == RankStat::ATTACK)
+		|| (item->effect == ItemEffect::HOLD_CHOICE_SPATK && stat == RankStat::SP_ATTACK)
+		|| (item->effect == ItemEffect::HOLD_CHOICE_SPD && stat == RankStat::SPEED))
+	{
+		return 1.0f + item->effectValue / 100.0f;
 	}
 	return (item->effect == want) ? 1.0f + item->effectValue / 100.0f : 1.0f;
+}
+
+bool BattleScene::HasHeld(int side, ItemEffect effect) const
+{
+	const ItemMasterData* item = HeldItemOf(side_[side].mon);
+	return item != nullptr && item->effect == effect;
+}
+
+int BattleScene::HeldValue(int side, ItemEffect effect) const
+{
+	return HasHeld(side, effect) ? HeldItemOf(side_[side].mon)->effectValue : 0;
+}
+
+// きのみ：HPが へった・PPが なくなった ときに じぶんで 食べる
+void BattleScene::CheckBerry(int side)
+{
+	Combatant& c = side_[side];
+	const ItemMasterData* item = HeldItemOf(c.mon);
+	if (result_ != Result::NONE || item == nullptr || c.mon->currentHp <= 0)
+	{
+		return;
+	}
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
+	const std::string eat = Name(side) + "は " + item->name + "を たべた！";
+	switch (item->effect)
+	{
+	case ItemEffect::HOLD_BERRY_HP:
+		if (c.mon->currentHp * 2 <= maxHp)
+		{
+			c.mon->currentHp = std::min(maxHp, c.mon->currentHp + std::max(1, maxHp * item->effectValue / 100));
+			ConsumeHeld(side);
+			Say(eat);
+			PushSay(Name(side) + "の HPが かいふくした！");
+		}
+		break;
+
+	case ItemEffect::HOLD_BERRY_STAT:
+		if (c.mon->currentHp * 4 <= maxHp)
+		{
+			RankStat stat = RankStat::ATTACK;
+			if (item->param == "DEF")			{ stat = RankStat::DEFENSE; }
+			else if (item->param == "SPATK")	{ stat = RankStat::SP_ATTACK; }
+			else if (item->param == "SPDEF")	{ stat = RankStat::SP_DEFENSE; }
+			else if (item->param == "SPD")		{ stat = RankStat::SPEED; }
+			const int up = std::max(1, item->effectValue);
+			ConsumeHeld(side);
+			Say(eat);
+			ChangeStatRank(side, stat, up);
+		}
+		break;
+
+	case ItemEffect::HOLD_BERRY_PP:
+		for (MoveSlot& slot : c.mon->moves)
+		{
+			const MoveData* move = (slot.moveId != MonsterParty::MOVE_NONE) ? data_->GetMove(slot.moveId) : nullptr;
+			if (move != nullptr && slot.currentPp <= 0)
+			{
+				slot.currentPp = std::min(move->pp, item->effectValue);
+				ConsumeHeld(side);
+				Say(eat);
+				PushSay(move->name + "の PPが かいふくした！");
+				break;
+			}
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+int BattleScene::MovePower(int side, const MoveData& move) const
+{
+	if (move.effect == MoveEffect::FRIENDSHIP && side_[side].mon != nullptr)
+	{
+		return std::max(1, side_[side].mon->friendship * 2 / 5);	// なつき度 255 で 102
+	}
+	return move.power;
 }
 
 // ターンの終わり：持ち物で回復する（HOLD_HEAL）
@@ -1189,6 +1568,11 @@ bool BattleScene::CanCatch(std::string& reason) const
 		reason = "この モンスターは つかまえられない！";
 		return false;
 	}
+	if (side_[ENEMY].hideKind > 0)
+	{
+		reason = "すがたが みえなくて なげられない！";
+		return false;
+	}
 	// 手持ちが満員でも、ボックスに空きがあれば捕まえられる（捕まえたらボックスへ送られる）
 	if (party_->IsFull() && (box_ == nullptr || box_->IsFull()))
 	{
@@ -1217,7 +1601,7 @@ void BattleScene::UseItem(int itemId, int partyIndex)
 	switch (item->effect)
 	{
 	case ItemEffect::CATCH:
-		TryCatch(itemId, item->effectValue / 100.0, item->name);
+		TryCatch(itemId, BallRate(*item), item->name, item->effectValue >= 255);
 		return;
 
 	case ItemEffect::ATK_UP:
@@ -1275,11 +1659,80 @@ void BattleScene::RefreshBagList(void)
 	}
 }
 
+// くらい 場所か（いまの マップの 戦闘背景で きめる）
+bool BattleScene::IsDarkPlace(void)
+{
+	const std::map<int, std::string>& table = GetBattleBackgrounds();
+	const int stageId = (StageManager::GetInstance() != nullptr) ? StageManager::GetInstance()->GetCurrentStageId() : BATTLE_BG_DEFAULT_ID;
+	auto it = table.find(stageId);
+	if (it == table.end())
+	{
+		return false;
+	}
+	for (const char* key : { "cave", "ruins", "mansion", "victory", "hideout" })
+	{
+		if (it->second.find(key) != std::string::npos)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// 宝珠の つかまえやすさ。効果値（%）は「条件が あった ときの ばいりつ」、条件は Item.csv の 13列目
+//   TYPE:WATER|ICE … その タイプ ／ FIRST … 1ターンめ ／ TURN … ターンが すぎるほど（さいだい 効果値）
+//   DARK … どうくつ など くらい 場所 ／ SEA … なみのり中 ／ SLEEP … ねむり・ゆめ の あいて
+//   CAUGHT … 図鑑に いる しゅるい ／ LOWLV … レベルが ひくいほど ／ LEVEL … こちらの レベルが 高いほど
+//   FRIEND・HEAL … ばいりつは そのまま（つかまえた あとに いいことが ある）
+double BattleScene::BallRate(const ItemMasterData& item) const
+{
+	const double value = item.effectValue / 100.0;
+	const std::string& cond = item.param;
+	if (cond.empty() || cond == "FRIEND" || cond == "HEAL")
+	{
+		return value;
+	}
+	const Combatant& e = side_[ENEMY];
+	const int level = e.mon->level;
+	bool ok = false;
+	if (cond.compare(0, 5, "TYPE:") == 0)
+	{
+		size_t start = 5;
+		while (start <= cond.size())
+		{
+			size_t bar = cond.find('|', start);
+			if (bar == std::string::npos)
+			{
+				bar = cond.size();
+			}
+			ElementType t = ElementType::NONE;
+			if (MonsterData::ParseElement(cond.substr(start, bar - start), t) && (e.master->type1 == t || e.master->type2 == t))
+			{
+				ok = true;
+			}
+			start = bar + 1;
+		}
+	}
+	else if (cond == "FIRST")	{ ok = (turn_ <= 1); }
+	else if (cond == "DARK")	{ ok = IsDarkPlace(); }
+	else if (cond == "SEA")		{ ok = (StageManager::GetInstance() != nullptr && StageManager::GetInstance()->IsSurfing()); }
+	else if (cond == "SLEEP")	{ ok = (e.mon->ailment == StatusAilment::SLEEP || e.mon->ailment == StatusAilment::DREAM); }
+	else if (cond == "CAUGHT")	{ ok = (dex_ != nullptr && dex_->Get(e.mon->monsterId) == MonsterDex::State::CAUGHT); }
+	else if (cond == "TURN")	{ return std::min(value, 1.0 + (turn_ - 1) * 0.3); }
+	else if (cond == "LOWLV")	{ return std::max(1.0, std::min(value, (41 - level) / 10.0)); }
+	else if (cond == "LEVEL")
+	{
+		const int mine = side_[PLAYER].mon->level;
+		return (mine >= level * 4) ? value : (mine >= level * 2) ? value / 2.0 : (mine > level) ? value / 4.0 : 1.0;
+	}
+	return ok ? value : 1.0;
+}
+
 // 捕獲判定（ポケモン第3世代に近い式）
 //  捕獲値 a = (3*最大HP - 2*現在HP) * 捕獲率 * ボール補正 * 状態異常補正 / (3*最大HP)
 //  a >= 255 なら確定で捕獲。そうでなければ4回のゆれ判定をすべて通れば捕獲。
 //  捕獲率は 1〜255 の想定（MonsterMaster.csv の値）。
-void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballName)
+void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballName, bool sure)
 {
 	Combatant& e = side_[ENEMY];
 	const std::string name = e.mon->nickname;
@@ -1305,7 +1758,7 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 	// ゆれる回数（0〜3）を決める。4回目まで通れば捕獲成功
 	int shakes = 0;
 	bool caught = false;
-	if (a >= 255.0 || ballRate >= 2.55)	// 効果値 255 いじょうの 宝珠（こくようの宝珠）は かならず つかまえる
+	if (a >= 255.0 || sure)	// 効果値 255 いじょうの 宝珠（こくようの宝珠）は かならず つかまえる
 	{
 		caught = true;
 		shakes = 3;
@@ -1328,6 +1781,17 @@ void BattleScene::TryCatch(int itemId, double ballRate, const std::string& ballN
 	{
 		result_ = Result::CAUGHT;
 		enemy_.ballId = itemId;		// つかまえた 宝珠（出す ときの 演出に つかう。セーブにも のこる）
+		{
+			const ItemMasterData* ballItem = (items_ != nullptr) ? items_->GetItem(itemId) : nullptr;
+			if (ballItem != nullptr && ballItem->param == "FRIEND")
+			{
+				enemy_.friendship = 200;		// なかよしの宝珠：さいしょから なついている
+			}
+			if (ballItem != nullptr && ballItem->param == "HEAL")
+			{
+				MonsterParty::Heal(*data_, enemy_);		// いやしの宝珠：元気に なる
+			}
+		}
 		if (dex_ != nullptr)
 		{
 			dex_->MarkCaught(enemy_.monsterId);
@@ -1471,6 +1935,11 @@ void BattleScene::ExecMove(int atk, int slot)
 	}
 	a.acted = true;		// このターンの 行動（ひるみは まだ 行動していない あいてにだけ きく）
 
+	// ためていた 技を 出す。うごけなかったら ためた ぶんは むだに なる
+	a.releasing = (a.chargeSlot >= 0 && a.chargeSlot == slot);
+	a.chargeSlot = -1;
+	a.hideKind = 0;
+
 	// はんどうで うごけない ターン（ぜんりょくビーム など の つぎ）
 	if (slot == SLOT_RECHARGE || a.recharge)
 	{
@@ -1587,11 +2056,22 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		{
 			return;
 		}
-		if (ms.currentPp > 0)
+		if (ms.currentPp > 0 && !a.releasing)
 		{
 			ms.currentPp--;
 		}
+		// 「いちずな〜」の 持ち物：出ている あいだ この 技しか 出せない
+		if (HasHeld(atk, ItemEffect::HOLD_CHOICE_ATK) || HasHeld(atk, ItemEffect::HOLD_CHOICE_SPATK) || HasHeld(atk, ItemEffect::HOLD_CHOICE_SPD))
+		{
+			a.choiceSlot = slot;
+		}
+		else
+		{
+			a.choiceSlot = -1;
+		}
 	}
+	const bool releasing = a.releasing;
+	a.releasing = false;
 
 	Say(Name(atk) + "の " + move->name + "！");
 
@@ -1617,12 +2097,21 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		return;
 	}
 
-	// 自分に つかう 技（命中・まもり の 判定を しない）
+	// ため技：1ターンめは ためるだけ
+	if (move->effect == MoveEffect::CHARGE && !releasing && slot >= 0 && StartCharge(atk, *move, slot))
+	{
+		return;
+	}
+
+	// 自分に つかう 技（命中・まもり の 判定を しない）。設置技も あいての 足もとに おくので おなじ
 	const MoveEffect e = move->effect;
 	const bool selfMove = (move->power <= 0)
 		&& (e == MoveEffect::ATK_UP || e == MoveEffect::DEF_UP || e == MoveEffect::SPD_UP || e == MoveEffect::SPATK_UP
 			|| e == MoveEffect::SPDEF_UP || e == MoveEffect::HEAL || e == MoveEffect::WEATHER
-			|| e == MoveEffect::ATK_SPD_UP || e == MoveEffect::ATK_DEF_UP || e == MoveEffect::SPATK_SPDEF_UP);
+			|| e == MoveEffect::ATK_SPD_UP || e == MoveEffect::ATK_DEF_UP || e == MoveEffect::SPATK_SPDEF_UP
+			|| e == MoveEffect::ACC_UP || e == MoveEffect::EVA_UP || e == MoveEffect::SUBSTITUTE
+			|| e == MoveEffect::REFLECT || e == MoveEffect::LIGHT_SCREEN
+			|| e == MoveEffect::SPIKES || e == MoveEffect::TOXIC_SPIKES || e == MoveEffect::STONES);
 
 	// あいてが まもっている
 	if (!selfMove && d.protecting)
@@ -1638,8 +2127,37 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		return;
 	}
 
+	// あいてが ため技で かくれている（そら・ちちゅう など）
+	if (!selfMove && d.hideKind > 0)
+	{
+		PushSay(Name(atk) + "の こうげきは はずれた！");
+		return;
+	}
+
+	// 一撃必殺：レベルが 高い あいて・ふんばりごし には きかない
+	if (e == MoveEffect::OHKO)
+	{
+		if (d.mon->level > a.mon->level || HasAbility(def, AbilityEffect::STURDY))
+		{
+			PushSay((HasAbility(def, AbilityEffect::STURDY) ? AbilityTag(def) : std::string()) + Name(def) + "には きかなかった！");
+			return;
+		}
+	}
+
 	// 命中判定（自分に使う変化技と、命中率0の技は必中）
 	int accuracy = move->accuracy;
+	if (accuracy > 0 && e == MoveEffect::OHKO)
+	{
+		accuracy += a.mon->level - d.mon->level;		// レベルの 差だけ あたりやすい
+	}
+	else if (accuracy > 0)
+	{
+		// 命中ランク − 回避ランク（3段かいで 2ばい／はんぶん）と 持ち物
+		const int rank = std::max(-RANK_MAX, std::min(a.accRank - d.evaRank, RANK_MAX));
+		accuracy = (rank >= 0) ? accuracy * (3 + rank) / 3 : accuracy * 3 / (3 - rank);
+		accuracy = accuracy * (100 + HeldValue(atk, ItemEffect::HOLD_AIM)) / 100;
+		accuracy = accuracy * (100 - HeldValue(def, ItemEffect::HOLD_DODGE)) / 100;
+	}
 	if (accuracy > 0 && HasAbility(atk, AbilityEffect::ACCURACY))
 	{
 		accuracy = accuracy * (100 + AbilityOf(atk)->value) / 100;
@@ -1647,6 +2165,14 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 	if (!selfMove && accuracy > 0 && Rand(1, 100) > accuracy)
 	{
 		PushSay(Name(atk) + "の こうげきは はずれた！");
+		return;
+	}
+
+	// みがわり：へんか技は きかない（おとわざは つきぬける）
+	const bool subBlocks = (!selfMove && d.subHp > 0 && move->type != ElementType::SOUND);
+	if (subBlocks && move->power <= 0)
+	{
+		PushSay("しかし みがわりには きかなかった！");
 		return;
 	}
 
@@ -1675,7 +2201,15 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 	StartMoveAnim(*move, atk);
 
 	// ダメージ計算
-	int dealt = 0;
+	int dealt = 0;			// 本体に あたえた ダメージ
+	int subDealt = 0;		// みがわりに あたえた ダメージ
+	if (e == MoveEffect::BREAK_WALL && data_->GetTypeEffectiveness(move->type, d.master->type1, d.master->type2) > 0.0f
+		&& (field_[def].reflect > 0 || field_[def].lightScreen > 0))
+	{
+		field_[def].reflect = 0;
+		field_[def].lightScreen = 0;
+		PushSay("とばりを うちやぶった！");
+	}
 	if (move->power > 0)
 	{
 		const float eff = data_->GetTypeEffectiveness(move->type, d.master->type1, d.master->type2);
@@ -1700,19 +2234,61 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 			}
 		}
 
+		// きのみ：こうかばつぐんの 技を 1かいだけ はんぶんに する
+		float berryMul = 1.0f;
+		{
+			const ItemMasterData* dh = HeldItemOf(d.mon);
+			if (eff > 1.0f && !subBlocks && dh != nullptr && dh->effect == ItemEffect::HOLD_BERRY_RESIST && dh->paramType == move->type)
+			{
+				berryMul = 0.5f;
+				PushSay(Name(def) + "は " + dh->name + "で いりょくを よわめた！");
+				ConsumeHeld(def);
+			}
+		}
+
 		const bool wasFull = (d.mon->currentHp >= MonsterParty::CalcMaxHp(*d.master, *d.mon));
 		bool sturdy = false;
+		bool sash = false;
 		int landed = 0;
 		for (int h = 0; h < hits && d.mon->currentHp > 0; h++)
 		{
 			bool crit = false;
 			int dmg = CalcMoveDamage(atk, *move, eff, crit);
+			dmg = std::max(1, static_cast<int>(dmg * berryMul));
+			if (e == MoveEffect::OHKO)
+			{
+				dmg = subBlocks ? d.subHp : d.mon->currentHp;
+				crit = false;
+			}
+			// みがわりが かわりに うける
+			if (subBlocks)
+			{
+				if (d.subHp <= 0)
+				{
+					break;
+				}
+				dmg = std::min(dmg, d.subHp);
+				d.subHp -= dmg;
+				subDealt += dmg;
+				landed++;
+				if (crit)
+				{
+					PushSay("きゅうしょに あたった！");
+				}
+				continue;
+			}
 			// ふんばりごし：HPが まんたんなら 1かいで たおれない
 			if (wasFull && h == 0 && dmg >= d.mon->currentHp && d.mon->currentHp > 1
 				&& HasAbility(def, AbilityEffect::STURDY))
 			{
 				dmg = d.mon->currentHp - 1;
 				sturdy = true;
+			}
+			// まもりのおび：HPが まんたんなら 1かいだけ たえる
+			else if (wasFull && h == 0 && dmg >= d.mon->currentHp && d.mon->currentHp > 1 && HasHeld(def, ItemEffect::HOLD_SASH))
+			{
+				dmg = d.mon->currentHp - 1;
+				sash = true;
 			}
 			dmg = std::min(dmg, d.mon->currentHp);
 			d.mon->currentHp -= dmg;
@@ -1746,10 +2322,49 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 		{
 			PushSay(AbilityTag(def) + Name(def) + "は こらえた！");
 		}
+		if (sash)
+		{
+			PushSay(Name(def) + "は " + HeldItemOf(d.mon)->name + "で もちこたえた！");
+			ConsumeHeld(def);
+		}
+		if (e == MoveEffect::OHKO)
+		{
+			PushSay("いちげき ひっさつ！");
+		}
+		if (subDealt > 0)
+		{
+			PushSay(d.subHp > 0 ? Name(def) + "の みがわりが かわりに うけた！" : Name(def) + "の みがわりは きえてしまった…！");
+		}
 	}
 
-	// 追加効果
-	ApplyEffect(atk, *move, dealt);
+	// 追加効果（みがわりに あたった ときは、自分に かかわる ものだけ）
+	if (subDealt <= 0)
+	{
+		ApplyEffect(atk, *move, dealt);
+	}
+	else if (e == MoveEffect::RECOIL || e == MoveEffect::RECHARGE || e == MoveEffect::CLEAR_HAZARD)
+	{
+		ApplyEffect(atk, *move, subDealt);
+	}
+
+	// 持ち物：ひるませる・いばら・いのちがけ
+	if (dealt > 0 && d.mon->currentHp > 0 && !d.acted && Rand(1, 100) <= HeldValue(atk, ItemEffect::HOLD_FLINCH)
+		&& !HasAbility(def, AbilityEffect::INNER_FOCUS))
+	{
+		d.flinch = true;
+	}
+	if (dealt > 0 && move->category == MoveCategory::PHYSICAL && a.mon->currentHp > 0 && HasHeld(def, ItemEffect::HOLD_SPIKY))
+	{
+		const int hurt = std::max(1, MonsterParty::CalcMaxHp(*a.master, *a.mon) / 6);
+		a.mon->currentHp = std::max(0, a.mon->currentHp - hurt);
+		PushSay(Name(atk) + "は " + HeldItemOf(d.mon)->name + "で きずついた！");
+	}
+	if (dealt + subDealt > 0 && slot >= 0 && a.mon->currentHp > 0 && HasHeld(atk, ItemEffect::HOLD_LIFE_ORB))
+	{
+		const int hurt = std::max(1, MonsterParty::CalcMaxHp(*a.master, *a.mon) / 10);
+		a.mon->currentHp = std::max(0, a.mon->currentHp - hurt);
+		PushSay(Name(atk) + "は " + HeldItemOf(a.mon)->name + "で いのちが すこし けずられた！");
+	}
 
 	// とくせい：ぶつりわざを うけた（せいでんき など）
 	if (dealt > 0 && move->category == MoveCategory::PHYSICAL && a.mon->currentHp > 0
@@ -1779,6 +2394,45 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 	{
 		PushFaint(atk);
 	}
+
+	// きのみ
+	Push([this, def]() { CheckBerry(def); });
+	Push([this, atk]() { CheckBerry(atk); });
+}
+
+bool BattleScene::StartCharge(int atk, const MoveData& move, int slot)
+{
+	Combatant& a = side_[atk];
+	if (move.effectValue == 0 && move.type == ElementType::LIGHT && weather_ == Weather::SUN)
+	{
+		return false;		// ひざしが つよいと ひかりの 技は すぐ 出せる
+	}
+	if (HasHeld(atk, ItemEffect::HOLD_NO_CHARGE))
+	{
+		PushSay(Name(atk) + "は " + HeldItemOf(a.mon)->name + "で ちからが みなぎった！");
+		ConsumeHeld(atk);
+		return false;
+	}
+	a.chargeSlot = slot;
+	a.hideKind = std::max(0, std::min(move.effectValue, 4));
+	static const char* const TEXT[5] =
+	{
+		"は ちからを ためている！", "は そらたかく とびあがった！", "は じめんに もぐった！",
+		"は みずの なかに もぐった！", "は かげの なかに きえた！",
+	};
+	PushSay(Name(atk) + TEXT[a.hideKind]);
+	return true;
+}
+
+bool BattleScene::IsGrounded(int side) const
+{
+	const Combatant& c = side_[side];
+	if (c.master->type1 == ElementType::WIND || c.master->type2 == ElementType::WIND)
+	{
+		return false;
+	}
+	const AbilityData* ab = AbilityOf(side);
+	return !(ab != nullptr && ab->effect == AbilityEffect::IMMUNE && ab->type == ElementType::SOIL);
 }
 
 // 1かいぶんの ダメージ（タイプ相性は eff で わたす。きゅうしょ かどうかが crit に 入る）
@@ -1800,12 +2454,16 @@ int BattleScene::CalcMoveDamage(int atk, const MoveData& move, float eff, bool& 
 	{
 		critStage++;
 	}
+	if (HasHeld(atk, ItemEffect::HOLD_CRIT))
+	{
+		critStage++;
+	}
 	static const int CRIT_DIV[3] = { 24, 8, 2 };
 	crit = (Rand(1, CRIT_DIV[std::min(critStage, 2)]) == 1);
 
 	const int level = a.mon->level;
-	float power = static_cast<float>(move.power);
-	if (aa != nullptr && aa->effect == AbilityEffect::TECHNICIAN && move.power <= 60)
+	float power = static_cast<float>(MovePower(atk, move));
+	if (aa != nullptr && aa->effect == AbilityEffect::TECHNICIAN && power <= 60.0f)
 	{
 		power *= 1.0f + aa->value / 100.0f;	// こわざのたつじん
 	}
@@ -1877,6 +2535,21 @@ int BattleScene::CalcMoveDamage(int atk, const MoveData& move, float eff, bool& 
 		}
 	}
 
+	// 持ち物：タイプ強化・いのちがけ
+	{
+		const ItemMasterData* held = HeldItemOf(a.mon);
+		if (held != nullptr && ((held->effect == ItemEffect::HOLD_TYPE && held->paramType == move.type)
+			|| held->effect == ItemEffect::HOLD_LIFE_ORB))
+		{
+			dmg *= 1.0f + held->effectValue / 100.0f;
+		}
+	}
+	// 壁（きゅうしょには きかない）
+	if (!crit && (special ? field_[def].lightScreen : field_[def].reflect) > 0)
+	{
+		dmg *= 0.5f;
+	}
+
 	if (crit)
 	{
 		dmg *= 1.5f;
@@ -1916,7 +2589,89 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 	case MoveEffect::MULTI_HIT:
 	case MoveEffect::HIGH_CRIT:
 	case MoveEffect::PROTECT:
+	case MoveEffect::CHARGE:
+	case MoveEffect::BREAK_WALL:
+	case MoveEffect::OHKO:
+	case MoveEffect::FRIENDSHIP:
 		return;		// ExecMoveBody・CalcMoveDamage で 処理ずみ
+
+	case MoveEffect::CLEAR_HAZARD:
+		if (dealt > 0)
+		{
+			FieldSide& fs = field_[atk];
+			const bool any = (fs.spikes > 0 || fs.toxicSpikes || fs.stones || a.bindTurns > 0);
+			fs.spikes = 0;
+			fs.toxicSpikes = false;
+			fs.stones = false;
+			a.bindTurns = 0;
+			if (any)
+			{
+				PushSay(Name(atk) + "は 足もとの わなを ふきとばした！");
+			}
+		}
+		return;
+
+	case MoveEffect::SUBSTITUTE:
+	{
+		const int cost = MonsterParty::CalcMaxHp(*a.master, *a.mon) / 4;
+		if (a.subHp > 0 || cost <= 0 || a.mon->currentHp <= cost)
+		{
+			PushSay(a.subHp > 0 ? "もう みがわりが いる！" : "みがわりを 出す げんきが ない！");
+			return;
+		}
+		a.mon->currentHp -= cost;
+		a.subHp = cost;
+		a.bindTurns = 0;
+		subImg_[atk] = LoadMonsterImage(atk == ENEMY ? "Data/Image/Battle/substitute_front.png" : "Data/Image/Battle/substitute_back.png");
+		PushSay(Name(atk) + "の みがわりが あらわれた！");
+		return;
+	}
+
+	case MoveEffect::REFLECT:
+	case MoveEffect::LIGHT_SCREEN:
+	{
+		const bool phys = (move.effect == MoveEffect::REFLECT);
+		int& turns = phys ? field_[atk].reflect : field_[atk].lightScreen;
+		if (turns > 0)
+		{
+			PushSay("しかし うまく きまらなかった！");
+			return;
+		}
+		turns = std::max(5, HeldValue(atk, ItemEffect::HOLD_LONG_WALL));
+		PushSay(std::string(atk == PLAYER ? "みかた" : "あいて") + (phys ? "は ぶつりわざに つよく なった！" : "は とくしゅわざに つよく なった！"));
+		return;
+	}
+
+	case MoveEffect::SPIKES:
+	case MoveEffect::TOXIC_SPIKES:
+	case MoveEffect::STONES:
+	{
+		FieldSide& fs = field_[def];
+		const bool full = (move.effect == MoveEffect::SPIKES) ? (fs.spikes >= 3)
+			: (move.effect == MoveEffect::TOXIC_SPIKES) ? fs.toxicSpikes : fs.stones;
+		if (full)
+		{
+			PushSay("しかし うまく きまらなかった！");
+			return;
+		}
+		const std::string who = (def == PLAYER) ? "みかたの" : "あいての";
+		if (move.effect == MoveEffect::SPIKES)
+		{
+			fs.spikes++;
+			PushSay(who + " 足もとに いばらが ひろがった！");
+		}
+		else if (move.effect == MoveEffect::TOXIC_SPIKES)
+		{
+			fs.toxicSpikes = true;
+			PushSay(who + " 足もとに どくの とげが ちらばった！");
+		}
+		else
+		{
+			fs.stones = true;
+			PushSay(who + " まわりに とがった ほうせきが うかんだ！");
+		}
+		return;
+	}
 
 	case MoveEffect::DRAIN:
 	{
@@ -2019,7 +2774,7 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 		}
 		else
 		{
-			SetWeather(w, 5, true);
+			SetWeather(w, std::max(5, HeldValue(atk, ItemEffect::HOLD_LONG_WEATHER)), true);
 		}
 		break;
 	}
@@ -2037,6 +2792,22 @@ void BattleScene::ApplyEffect(int atk, const MoveData& move, int dealt)
 	case MoveEffect::SPATK_SPDEF_UP:
 		ChangeStatRank(atk, RankStat::SP_ATTACK, value);
 		ChangeStatRank(atk, RankStat::SP_DEFENSE, value);
+		break;
+
+	case MoveEffect::ACC_UP:
+		ChangeStatRank(atk, RankStat::ACCURACY, value);
+		break;
+
+	case MoveEffect::EVA_UP:
+		ChangeStatRank(atk, RankStat::EVASION, value);
+		break;
+
+	case MoveEffect::ACC_DOWN:
+	case MoveEffect::EVA_DOWN:
+		if (d.mon->currentHp > 0)
+		{
+			ChangeStatRank(def, move.effect == MoveEffect::ACC_DOWN ? RankStat::ACCURACY : RankStat::EVASION, -value, true);
+		}
 		break;
 
 	case MoveEffect::ATK_DOWN:
@@ -2136,6 +2907,8 @@ void BattleScene::ChangeStatRank(int side, RankStat stat, int delta, bool byFoe)
 	if (stat == RankStat::SPEED) { rankPtr = &c.spdRank; statName = "すばやさ"; }
 	if (stat == RankStat::SP_ATTACK) { rankPtr = &c.spAtkRank; statName = "とくこう"; }
 	if (stat == RankStat::SP_DEFENSE) { rankPtr = &c.spDefRank; statName = "とくぼう"; }
+	if (stat == RankStat::ACCURACY) { rankPtr = &c.accRank; statName = "めいちゅう"; }
+	if (stat == RankStat::EVASION) { rankPtr = &c.evaRank; statName = "かいひ"; }
 
 	int& rank = *rankPtr;
 	const int before = rank;
@@ -2245,6 +3018,18 @@ void BattleScene::OnFaint(int side)
 {
 	Say(Name(side) + "は たおれた！");
 	AudioManager::GetInstance()->PlaySE(SoundID::SE_FAINT);
+	AudioManager::GetInstance()->PlayCry(side_[side].master->crySoundPath, true);
+	side_[side].chargeSlot = -1;
+	side_[side].hideKind = 0;
+	side_[side].subHp = 0;
+	if (side == PLAYER)
+	{
+		MonsterParty::AddFriendship(*side_[PLAYER].mon, -1);	// たおれると すこし なつき度が さがる
+	}
+	else if (trainer_ != nullptr && enemyIndex_ < static_cast<int>(enemyParty_.size()))
+	{
+		enemyParty_[enemyIndex_] = enemy_;		// たおれた ことを 手持ちに きろくする
+	}
 
 	if (side == ENEMY)
 	{
@@ -2337,6 +3122,15 @@ void BattleScene::GainMonsterExp(int partyIndex, int amount)
 			const std::string text = p->nickname + "は レベル" + std::to_string(r.newLevel) + "に あがった！";
 			Push([this, text]() { AudioManager::GetInstance()->PlaySE(SoundID::SE_LEVELUP); Say(text); });
 		}
+		// レベルアップで なつき度が あがる（なつくほど あがりにくい）
+		{
+			int up = (p->friendship < 100) ? 5 : (p->friendship < 200 ? 4 : 3);
+			if (held != nullptr && held->effect == ItemEffect::HOLD_FRIEND)
+			{
+				up += std::max(1, up * held->effectValue / 100);
+			}
+			MonsterParty::AddFriendship(*p, up * (r.newLevel - r.oldLevel));
+		}
 		CheckEvolution(*p, r.newLevel);	// 実際の進化はバトル終了後（ENDでEnterを押したあと）
 	}
 	for (int moveId : r.learnedMoves)
@@ -2383,7 +3177,7 @@ void BattleScene::CheckEvolution(MonsterInstance& mon, int level)
 	EvolveEntry entry;
 	for (const Evolution& e : master->evolutions)
 	{
-		if (e.itemId != 0 || e.level <= 0 || e.level > level)
+		if (e.level > level || !MonsterGrowth::CanEvolveByLevel(e, mon))		// レベル・なつき度
 		{
 			continue;
 		}
@@ -2434,13 +3228,13 @@ bool BattleScene::StartEvolve(void)
 		return false;
 	}
 
-	evolveOldImg_ = LoadMonsterImage(oldMaster->frontPath);	// 進化画面は正面画像
+	evolveOldImg_ = LoadMonsterImage(MonsterData::PictureOf(oldMaster->frontPath, *evolveCur_.mon));	// 進化画面は正面画像
 
 	// 候補の正面画像を先に読んでおく（選択画面と演出で使う）
 	evolveCandImgs_.clear();
 	for (int id : evolveCur_.candidates)
 	{
-		evolveCandImgs_.push_back(LoadMonsterImage(data_->GetMonster(id)->frontPath));
+		evolveCandImgs_.push_back(LoadMonsterImage(MonsterData::PictureOf(data_->GetMonster(id)->frontPath, *evolveCur_.mon)));
 	}
 
 	// 候補が1つならそれで確定、複数なら選択後に上書きされる
@@ -2567,7 +3361,7 @@ void BattleScene::ApplyEvolution(MonsterInstance& mon, int toId)
 		if (c.mon == &mon)
 		{
 			c.master = newMaster;
-			c.image = LoadMonsterImage(newMaster->backPath);	// 戦闘中の味方は背面画像
+			c.image = LoadMonsterImage(MonsterData::PictureOf(newMaster->backPath, mon));	// 戦闘中の味方は背面画像
 		}
 	}
 }
@@ -2608,6 +3402,10 @@ void BattleScene::SetCombatant(int side, MonsterInstance* mon)
 	c.mon = mon;
 	c.master = data_->GetMonster(mon->monsterId);
 	c.dispHp = static_cast<float>(mon->currentHp);
+	if (side == PLAYER)
+	{
+		moneyBonus_ = std::max(moneyBonus_, HeldValue(PLAYER, ItemEffect::HOLD_MONEY));	// 1どでも 出たら 賞金が ふえる
+	}
 
 	// 相手が出てきたら図鑑に「見つけた」と記録する
 	if (side == ENEMY && dex_ != nullptr)
@@ -2618,7 +3416,7 @@ void BattleScene::SetCombatant(int side, MonsterInstance* mon)
 	// 敵は正面、味方は背面の画像を使う
 	if (c.master != nullptr)
 	{
-		c.image = LoadMonsterImage(side == ENEMY ? c.master->frontPath : c.master->backPath);
+		c.image = LoadMonsterImage(MonsterData::PictureOf(side == ENEMY ? c.master->frontPath : c.master->backPath, *mon));
 	}
 }
 
@@ -2967,8 +3765,14 @@ void BattleScene::MoveCursor(int count)
 
 bool BattleScene::HasUsableMove(void) const
 {
-	for (const auto& m : side_[PLAYER].mon->moves)
+	const int locked = side_[PLAYER].choiceSlot;
+	for (int i = 0; i < static_cast<int>(side_[PLAYER].mon->moves.size()); i++)
 	{
+		const MoveSlot& m = side_[PLAYER].mon->moves[i];
+		if (locked >= 0 && locked != i)
+		{
+			continue;
+		}
 		if (m.moveId != MonsterParty::MOVE_NONE && m.currentPp > 0)
 		{
 			return true;
@@ -3076,6 +3880,17 @@ void BattleScene::UpdateMoveSelect(void)
 	if (IsConfirm(input))
 	{
 		const MoveSlot& m = side_[PLAYER].mon->moves[cursor_];
+		const int locked = side_[PLAYER].choiceSlot;
+		if (locked >= 0 && locked != cursor_)
+		{
+			// 「いちずな〜」の 持ち物：はじめに 出した 技しか えらべない
+			const MoveData* lockMove = data_->GetMove(side_[PLAYER].mon->moves[locked].moveId);
+			steps_.clear();
+			insertIdx_ = 0;
+			PushSay((lockMove != nullptr ? lockMove->name : std::string("さいしょの 技")) + "しか 出せない！");
+			StartMessages();
+			return;
+		}
 		if (m.moveId != MonsterParty::MOVE_NONE && m.currentPp > 0)
 		{
 			lastMoveCursor_[side_[PLAYER].mon] = cursor_;	// つぎの ターンは ここから
@@ -3363,6 +4178,7 @@ void BattleScene::UpdateEvolve(void)
 		const std::string oldNick = mon->nickname;
 		const std::string newName = data_->GetMonster(evolveCur_.toId)->name;
 		ApplyEvolution(*mon, evolveCur_.toId);
+		AudioManager::GetInstance()->PlayCry(data_->GetMonster(evolveCur_.toId)->crySoundPath);
 
 		evolved_ = true;
 		evolveState_ = EvolveState::RESULT;
@@ -3433,6 +4249,12 @@ void BattleScene::DrawHpBar(int x, int y, int w, int h, float ratio) const
 
 void BattleScene::DrawMonsterImage(int side, int cx, int bottomY, int size) const
 {
+	if (side_[side].hideKind > 0)
+	{
+		return;		// ため技で かくれている
+	}
+	const int img = (side_[side].subHp > 0 && subImg_[side] != -1) ? subImg_[side] : side_[side].image;	// みがわり
+
 	// 技の演出によるずれ（前に出る・揺れる）と、赤い点滅
 	int ox = 0;
 	int oy = 0;
@@ -3450,14 +4272,14 @@ void BattleScene::DrawMonsterImage(int side, int cx, int bottomY, int size) cons
 		AilmentTint(side, r, g, b);
 		SetDrawBright(r, g, b);
 	}
-	DrawImageFit(side_[side].image, cx + ox, bottomY + oy, size);
+	DrawImageFit(img, cx + ox, bottomY + oy, size);
 	SetDrawBright(255, 255, 255);
 	if (red)
 	{
 		// 赤を重ねて、暗い色のモンスターでも点滅が分かるようにする
 		SetDrawBlendMode(DX_BLENDMODE_ADD, 110);
 		SetDrawBright(255, 0, 0);
-		DrawImageFit(side_[side].image, cx + ox, bottomY + oy, size);
+		DrawImageFit(img, cx + ox, bottomY + oy, size);
 		SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 		SetDrawBright(255, 255, 255);
 	}
@@ -3499,7 +4321,7 @@ void BattleScene::DrawStatusBox(int side, int x, int y) const
 
 	UiSkin::DrawFrame(UiSkin::Frame::STATUS, x, y, x + boxW, y + boxH);
 
-	DrawFormatString(x + SX(10), y + SY(6), black, "%s  Lv%d", c.mon->nickname.c_str(), c.mon->level);
+	DrawFormatString(x + SX(10), y + SY(6), black, "%s  Lv%d", MonsterParty::Label(*c.mon).c_str(), c.mon->level);
 	const char* ailment = AilmentText(c.mon->ailment);
 	if (ailment[0] != '\0')
 	{
@@ -3566,7 +4388,8 @@ void BattleScene::DrawMoveMenu(void) const
 			DrawString(x, y, "－", UiSkin::TEXT_OFF);
 			continue;
 		}
-		const unsigned int color = (slot.currentPp > 0) ? black : UiSkin::TEXT_OFF;
+		const bool locked = (side_[PLAYER].choiceSlot >= 0 && side_[PLAYER].choiceSlot != i);
+		const unsigned int color = (slot.currentPp > 0 && !locked) ? black : UiSkin::TEXT_OFF;
 		DrawFormatString(x, y, color, "%s", move->name.c_str());
 	}
 
@@ -3580,7 +4403,14 @@ void BattleScene::DrawMoveMenu(void) const
 	{
 		DrawFormatString(SX(480), SY(368), black, "PP %d / %d", sel.currentPp, selMove->pp);
 		DrawFormatString(SX(480), SY(388), black, "タイプ %s", ElementText(selMove->type));
-		DrawFormatString(SX(480), SY(408), black, "威力 %d 命中 %d", selMove->power, selMove->accuracy);
+		if (selMove->effect == MoveEffect::OHKO)
+		{
+			DrawFormatString(SX(480), SY(408), black, "威力 － 命中 %d", selMove->accuracy);
+		}
+		else
+		{
+			DrawFormatString(SX(480), SY(408), black, "威力 %d 命中 %d", MovePower(PLAYER, *selMove), selMove->accuracy);
+		}
 
 		// 分類（ぶつり／とくしゅ／へんか）
 		const char* catText = "へんか";
@@ -3628,6 +4458,12 @@ void BattleScene::DrawPartyMenu(void) const
 		const int y = SY(48 + i * 48);
 		const int maxHp = MonsterParty::GetMaxHp(*data_, *m);
 
+		if (m->IsEgg())
+		{
+			DrawString(SX(110), y, "タマゴ", UiSkin::TEXT_SUB);
+			continue;
+		}
+
 		unsigned int color = black;
 		if (m->currentHp <= 0)
 		{
@@ -3637,7 +4473,7 @@ void BattleScene::DrawPartyMenu(void) const
 		{
 			color = UiSkin::TEXT_SUB;
 		}
-		DrawFormatString(SX(110), y, color, "%s  Lv%d", m->nickname.c_str(), m->level);
+		DrawFormatString(SX(110), y, color, "%s  Lv%d", MonsterParty::Label(*m).c_str(), m->level);
 		DrawFormatString(SX(400), y, color, "HP %d / %d", std::max(0, m->currentHp), maxHp);
 		DrawHpBar(SX(110), y + SY(22), SX(200), SY(8), static_cast<float>(m->currentHp) / static_cast<float>(std::max(1, maxHp)));
 		if (i == activeIndex_)
@@ -3721,6 +4557,10 @@ void BattleScene::DrawPartyBalls(int side, int rightX, int y) const
 		for (int i = 0; i < count; i++)
 		{
 			const MonsterInstance* m = party_->Get(i);
+			if (m != nullptr && m->IsEgg())
+			{
+				continue;	// タマゴは かぞえない
+			}
 			state[i] = (m == nullptr || m->currentHp <= 0) ? 3 : (m->ailment != StatusAilment::NONE ? 2 : 1);
 		}
 	}
@@ -3729,7 +4569,7 @@ void BattleScene::DrawPartyBalls(int side, int rightX, int y) const
 		count = std::min(MAX_SLOTS, static_cast<int>(enemyParty_.size()));
 		for (int i = 0; i < count; i++)
 		{
-			const MonsterInstance& m = enemyParty_[i];
+			const MonsterInstance& m = (i == enemyIndex_) ? enemy_ : enemyParty_[i];
 			state[i] = (m.currentHp <= 0) ? 3 : (m.ailment != StatusAilment::NONE ? 2 : 1);
 		}
 	}
@@ -3905,6 +4745,17 @@ bool BattleScene::CreateEnemy(void)
 		MonsterInstance m{};
 		if (MonsterParty::Create(*data_, e.monsterId, e.level, m))
 		{
+			m.shiny = false;
+			m.heldItemId = e.heldItemId;
+			for (size_t i = 0; i < e.moves.size() && i < m.moves.size(); i++)	// 技を きめてある とき
+			{
+				const MoveData* move = data_->GetMove(e.moves[i]);
+				if (move != nullptr)
+				{
+					m.moves[i].moveId = move->id;
+					m.moves[i].currentPp = move->pp;
+				}
+			}
 			enemyParty_.push_back(m);
 		}
 	}
@@ -3918,7 +4769,40 @@ bool BattleScene::CreateEnemy(void)
 
 bool BattleScene::HasNextEnemy(void) const
 {
-	return enemyIndex_ + 1 < static_cast<int>(enemyParty_.size());
+	return NextEnemyIndex() >= 0;
+}
+
+// つぎに 出す 手持ち：ふつうは 並び順。かしこさ 2 の トレーナーは 相性の いい もの（エースは さいご）
+int BattleScene::NextEnemyIndex(void) const
+{
+	const int count = static_cast<int>(enemyParty_.size());
+	int first = -1;
+	int best = -1;
+	float bestScore = 0.0f;
+	int alive = 0;
+	for (int i = 0; i < count; i++)
+	{
+		if (i == enemyIndex_ || enemyParty_[i].currentHp <= 0)
+		{
+			continue;
+		}
+		alive++;
+		if (first < 0)
+		{
+			first = i;
+		}
+		if (i == count - 1 && alive > 1)
+		{
+			continue;		// エースは とっておく
+		}
+		const float score = MatchScore(enemyParty_[i]);
+		if (best < 0 || score > bestScore)
+		{
+			best = i;
+			bestScore = score;
+		}
+	}
+	return (trainer_ != nullptr && trainer_->smart >= 2) ? best : first;
 }
 
 void BattleScene::SendNextEnemy(void)
@@ -3927,7 +4811,13 @@ void BattleScene::SendNextEnemy(void)
 	steps_.clear();
 	insertIdx_ = 0;
 
-	enemyIndex_++;
+	const int next = (plannedEnemy_ >= 0) ? plannedEnemy_ : NextEnemyIndex();
+	plannedEnemy_ = -1;
+	if (next < 0)
+	{
+		return;
+	}
+	enemyIndex_ = next;
 	enemy_ = enemyParty_[enemyIndex_];
 	SetCombatant(ENEMY, &enemy_);
 	ResetParticipants();	// 新しい相手：ここから出た個体だけが満額
@@ -3976,7 +4866,8 @@ void BattleScene::AskShift(void)
 		return;
 	}
 	shiftCursor_ = 0;
-	Say(trainer_->name + "は " + enemyParty_[enemyIndex_ + 1].nickname + "を くりだそうと している。\nモンスターを いれかえますか？");
+	plannedEnemy_ = NextEnemyIndex();
+	Say(trainer_->name + "は " + enemyParty_[plannedEnemy_].nickname + "を くりだそうと している。\nモンスターを いれかえますか？");
 	phase_ = Phase::SHIFT_ASK;
 }
 
@@ -4053,7 +4944,7 @@ void BattleScene::OnTrainerDefeated(void)
 	}
 	if (trainer_->prize > 0)
 	{
-		prize_ = trainer_->prize;
+		prize_ = trainer_->prize * (100 + moneyBonus_) / 100;
 		PushSay("しょうきんとして " + std::to_string(prize_) + "円を てにいれた！");
 	}
 }
@@ -4185,6 +5076,7 @@ void BattleScene::UpdateSendOut(void)
 			break;
 		case SendOutStage::EMERGE:
 			hidden_[sendOut_.side] = false;	// ここから通常の描画に戻る
+			PlayAppear(sendOut_.side);		// 鳴き声
 			sendOut_ = {};
 			return;
 		}
@@ -4698,6 +5590,8 @@ int BattleScene::StatFxId(RankStat stat, bool up)
 	case RankStat::SPEED:		index = 2; break;
 	case RankStat::SP_ATTACK:	index = 3; break;
 	case RankStat::SP_DEFENSE:	index = 4; break;
+	case RankStat::ACCURACY:	index = 0; break;
+	case RankStat::EVASION:		index = 2; break;
 	}
 	return (up ? 300 : 310) + index;
 }
@@ -4923,8 +5817,120 @@ std::string BattleScene::AbilityTag(int side) const
 	return Name(side) + "の " + ab->name + "！\n";
 }
 
-// 出てきたとき：あいきょう（あいての こうげきを さげる）・天気を かえる とくせい
+// 出てきたとき：設置技を ふむ → とくせい
 void BattleScene::OnEnterField(int side)
+{
+	if (result_ != Result::NONE || side_[side].mon == nullptr || side_[side].mon->currentHp <= 0)
+	{
+		return;
+	}
+	EnterHazards(side);
+	Push([this, side]() { OnEnterAbility(side); });
+}
+
+void BattleScene::EnterHazards(int side)
+{
+	Combatant& c = side_[side];
+	FieldSide& fs = field_[side];
+	if ((fs.spikes <= 0 && !fs.toxicSpikes && !fs.stones) || HasHeld(side, ItemEffect::HOLD_HAZARD_GUARD))
+	{
+		return;
+	}
+	const int maxHp = MonsterParty::CalcMaxHp(*c.master, *c.mon);
+	int dmg = 0;
+	if (fs.stones)
+	{
+		const float eff = data_->GetTypeEffectiveness(ElementType::JEWELRY, c.master->type1, c.master->type2);
+		if (eff > 0.0f)
+		{
+			dmg += std::max(1, static_cast<int>(maxHp * eff / 8.0f));
+			PushSay(Name(side) + "に とがった ほうせきが くいこんだ！");
+		}
+	}
+	if (fs.spikes > 0 && IsGrounded(side))
+	{
+		static const int DIV[3] = { 8, 6, 4 };
+		dmg += std::max(1, maxHp / DIV[std::min(fs.spikes, 3) - 1]);
+		PushSay(Name(side) + "は いばらで きずついた！");
+	}
+	c.mon->currentHp = std::max(0, c.mon->currentHp - dmg);
+	if (c.mon->currentHp <= 0)
+	{
+		PushFaint(side);
+		return;
+	}
+	if (fs.toxicSpikes && IsGrounded(side))
+	{
+		if (c.master->type1 == ElementType::POISON || c.master->type2 == ElementType::POISON)
+		{
+			fs.toxicSpikes = false;		// どくタイプが ふむと とりのぞく
+			PushSay(Name(side) + "が どくの とげを とりのぞいた！");
+		}
+		else
+		{
+			InflictAilment(side, StatusAilment::POISON, false);
+		}
+	}
+	if (dmg > 0)
+	{
+		Push([this, side]() { CheckBerry(side); });
+	}
+}
+
+void BattleScene::EndOfTurnWalls(int side)
+{
+	if (result_ != Result::NONE)
+	{
+		return;
+	}
+	FieldSide& fs = field_[side];
+	const std::string who = (side == PLAYER) ? "みかた" : "あいて";
+	if (fs.reflect > 0 && --fs.reflect == 0)
+	{
+		PushSay(who + "の ぶつりの とばりが きえた！");
+	}
+	if (fs.lightScreen > 0 && --fs.lightScreen == 0)
+	{
+		PushSay(who + "の ひかりの とばりが きえた！");
+	}
+}
+
+// すがたを 見せた とき：鳴き声。色違いなら きらめく
+void BattleScene::PlayAppear(int side)
+{
+	const Combatant& c = side_[side];
+	if (c.mon == nullptr || c.master == nullptr)
+	{
+		return;
+	}
+	AudioManager::GetInstance()->PlayCry(c.master->crySoundPath);
+	if (c.mon->shiny)
+	{
+		shinyTimer_[side] = 0;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_ITEM);
+	}
+}
+
+void BattleScene::DrawShiny(void) const
+{
+	BallEffectMaster gold = defaultBall_;
+	gold.glowR = 255;
+	gold.glowG = 230;
+	gold.glowB = 130;
+	for (int side : { PLAYER, ENEMY })
+	{
+		if (shinyTimer_[side] < 0 || hidden_[side])
+		{
+			continue;
+		}
+		int cx = 0, bottom = 0, size = 0;
+		GetMonsterLayout(side, cx, bottom, size);
+		DrawCatchSparkle(cx, bottom - size / 2, static_cast<float>(shinyTimer_[side]) / SHINY_FRAMES, gold);
+	}
+}
+
+// 出てきたときの とくせい：あいきょう（あいての こうげきを さげる）・天気を かえる
+void BattleScene::OnEnterAbility(int side)
 {
 	if (result_ != Result::NONE)
 	{
@@ -5013,6 +6019,10 @@ void BattleScene::EndOfTurnField(void)
 	Push([this]() { EndOfTurnBind(PLAYER); });
 	Push([this]() { EndOfTurnBind(ENEMY); });
 	Push([this]() { EndOfTurnWeatherCount(); });
+	Push([this]() { EndOfTurnWalls(PLAYER); });
+	Push([this]() { EndOfTurnWalls(ENEMY); });
+	Push([this]() { CheckBerry(PLAYER); });
+	Push([this]() { CheckBerry(ENEMY); });
 	Push([this]()
 		{
 			for (Combatant& c : side_)
