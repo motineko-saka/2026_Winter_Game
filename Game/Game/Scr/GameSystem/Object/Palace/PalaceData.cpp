@@ -142,7 +142,7 @@ void PalaceData::Load(void)
 		}
 	}
 
-	// 順番,トレーナーID,肩書き,統率者(1/0)
+	// 順番,トレーナーID,肩書き,統率者(1/0),ほんきの しょうぶの トレーナーID
 	for (const auto& r : ReadRows(GRAND_CSV))
 	{
 		GrandPalaceInfo g;
@@ -150,6 +150,7 @@ void PalaceData::Load(void)
 		g.trainerId = ToInt(r, 1);
 		g.title = Str(r, 2);
 		g.isMaster = ToInt(r, 3) != 0;
+		g.strongId = ToInt(r, 4);
 		if (g.trainerId > 0)
 		{
 			grand_.push_back(g);
@@ -234,6 +235,30 @@ bool PalaceData::IsGrandPalaceTrainer(int trainerId) const
 	for (const auto& g : grand_)
 	{
 		if (g.trainerId == trainerId)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+int PalaceData::GetStrongId(int trainerId) const
+{
+	for (const auto& g : grand_)
+	{
+		if (g.trainerId == trainerId)
+		{
+			return g.strongId;
+		}
+	}
+	return 0;
+}
+
+bool PalaceData::IsStrongTrainer(int trainerId) const
+{
+	for (const auto& g : grand_)
+	{
+		if (g.strongId > 0 && g.strongId == trainerId)
 		{
 			return true;
 		}

@@ -23,6 +23,10 @@ public:
 	// 出発と 到着の ステージから 種類を きめる（戦闘背景と 地名の あるなしで 見わける）
 	static Kind KindOf(int fromStage, int toStage);
 
+	// 暗い ところ（どうくつ・遺跡・やしき・アジト）か ／ 建物の 中か
+	static bool IsDark(int stageId);
+	static bool IsIndoor(int stageId);
+
 	// かかる フレーム数（opening=false：おおう／true：ひらく）。はやさは ここの 中の 表で かえられる
 	static int Frames(Kind kind, bool opening);
 

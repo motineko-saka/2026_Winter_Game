@@ -15,6 +15,7 @@
 
 #include "../../../Common/Debug.h"
 #include "../../../Common/DebugView.h"
+#include "../../../Common/DebugWalk.h"
 
 namespace
 {
@@ -43,6 +44,11 @@ namespace
 	// 足もとの 四角が 通れない マスに かかっているか
 	bool HitBlocked(float x, float y)
 	{
+		if (DebugWalk::IsOn())
+		{
+			// デバッグ：かべも 人も すりぬける（マップの 外だけ 止まる）
+			return StageManager::GetInstance()->IsAreaOutside(x - HIT_HALF_W, y + HIT_TOP, x + HIT_HALF_W, y + HIT_BOTTOM);
+		}
 		return StageManager::GetInstance()->IsAreaBlocked(x - HIT_HALF_W, y + HIT_TOP, x + HIT_HALF_W, y + HIT_BOTTOM);
 	}
 }
@@ -466,6 +472,15 @@ bool Player::UpdateForcedMove(void)
 	}
 	const int tx = static_cast<int>(image_.pos.x) / csx;
 	const int ty = static_cast<int>(image_.pos.y) / csy;
+	if (DebugWalk::IsOn())
+	{
+		// デバッグ：すべる床・矢印の 床でも 流されない
+		forceDx_ = 0;
+		forceDy_ = 0;
+		lastTileX_ = tx;
+		lastTileY_ = ty;
+		return false;
+	}
 	const bool entered = (tx != lastTileX_ || ty != lastTileY_);
 	lastTileX_ = tx;
 	lastTileY_ = ty;

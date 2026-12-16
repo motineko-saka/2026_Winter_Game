@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include "../Monster/MonsterData.h"
 
 // アイテムの分類（バッグのポケット分けや、使える場面の目安に使う）
@@ -125,6 +126,9 @@ public:
 
 	// アイテムのマスターデータを取得する関数（なければnullptr）
 	const ItemMasterData* GetItem(int id) const;
+
+	// 読み込めたアイテムのIDを小さい順に返す（デバッグの「モンスター へんしゅう」用）
+	std::vector<int> GetItemIds(void) const;
 
 private:
 

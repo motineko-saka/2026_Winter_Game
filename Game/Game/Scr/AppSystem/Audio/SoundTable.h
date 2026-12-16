@@ -44,6 +44,23 @@ enum class SoundID
 	SE_ITEM,			// アイテム入手
 	SE_BUY,				// 買い物
 	SE_ALERT,			// トレーナーに見つかった
+	// ---- 能力の 変化・状態異常・タイトル（Tools/make_se.py。技ごとの 音は AudioManager::PlayMoveSe） ----
+	SE_STAT_UP,			// 能力が あがった
+	SE_STAT_UP2,		// ぐーんと あがった
+	SE_STAT_DOWN,		// 能力が さがった
+	SE_STAT_DOWN2,		// ぐーんと さがった
+	SE_ST_POISON,		// どく
+	SE_ST_SLEEP,		// ねむり
+	SE_ST_BURN,			// やけど
+	SE_ST_DREAM,		// ゆめ
+	SE_ST_COLD,			// かぜ
+	SE_ST_PARALYSIS,	// まひ
+	SE_ST_CURE,			// 状態異常が なおった
+	SE_TITLE_GLINT,		// タイトル：光の点
+	SE_TITLE_FLASH,		// タイトル：ぱっと 光って モンスター登場
+	SE_TITLE_LOGO,		// タイトル：ロゴ
+	SE_TITLE_SLIDE,		// タイトル：モンスターの 入れかわり
+	SE_TITLE_START,		// タイトル：PUSH SPACE を おした
 };
 
 // 読み込むシーン（テーブルの単位）

@@ -50,6 +50,7 @@ struct GrandPalaceInfo
 	int trainerId = 0;			// トレーナーID
 	std::string title;			// 肩書き（守護者の四柱／統率者）
 	bool isMaster = false;		// true なら統率者（勝つとクリア）
+	int strongId = 0;			// クリア後の「ほんきの しょうぶ」の トレーナーID（0なら なし）
 };
 
 class PalaceData
@@ -71,6 +72,8 @@ public:
 	const PalaceInfo* FindByMaster(int trainerId) const;	// パレスの主なら、そのパレス
 	bool IsGrandPalaceTrainer(int trainerId) const;			// 大宮殿のトレーナーか
 	int GetGrandMasterId(void) const;						// 統率者のトレーナーID（いなければ -1）
+	int GetStrongId(int trainerId) const;					// その人の「ほんきの しょうぶ」の トレーナーID（なければ 0）
+	bool IsStrongTrainer(int trainerId) const;				// 「ほんきの しょうぶ」の トレーナーか
 
 	int GetRequiredRosarios(void) const { return static_cast<int>(palaces_.size()); }
 

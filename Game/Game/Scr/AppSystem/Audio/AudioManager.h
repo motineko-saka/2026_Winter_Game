@@ -54,6 +54,15 @@ public:
 	void PlaySE(SoundID id);		// SEを再生（同じSEは頭から鳴らし直す）
 	void PlayCry(const std::string& path, bool faint = false);	// モンスターの 鳴き声（path は MonsterMaster.csv の 鳴き声パス。faint なら ひくい 声）
 	static const int CRY_VOLUME = 90;	// 鳴き声の 音量（%）
+	// ファイルを えらんで 効果音を 鳴らす（あるく 音・台本の @se など）。volume は %、pitch は 高さ（%。100 で そのまま）
+	void PlaySeFile(const std::string& path, int volume, int pitch = 100);
+	void PlayMoveSe(int moveId);	// 技の 音（Data/Sound/SE/Move/<技ID>.ogg。0 は わるあがき。Tools/make_se.py で 作る）
+	static const int MOVE_SE_VOLUME = 95;	// 技の 音の 音量（%）
+
+	// ゲーム全体の BGM と SE の つりあい（%）。オプションの 音量に さらに かける
+	//   BGMを もっと 下げたい → BGM_MIX を 小さく ／ SEを もっと 上げたい → SE_MIX を 大きく
+	static const int BGM_MIX = 75;
+	static const int SE_MIX = 135;
 	void LoopSE(SoundID id);		// SEをループ再生
 	void StopSE(void);				// ループSEを止める
 	void DeleteAll(void);			// 全てのサウンド削除
@@ -74,14 +83,22 @@ private:
 	// ハンドルを取得（読み込んでいなければその場で読み込む。失敗なら -1）
 	int GetHandle(SoundID id);
 
-	// 音量を反映する（categoryVolume は BGM か SE の音量）
+	// 音量を反映する（categoryVolume は BgmLevel か SeLevel）
 	void ApplyVolume(SoundID id, int handle, int categoryVolume) const;
+
+	// オプションの 音量 × つりあい（%。SE は 100 を こえる ことも ある）
+	int BgmLevel(void) const { return bgmVolume_ * BGM_MIX / 100; }
+	int SeLevel(void) const { return seVolume_ * SE_MIX / 100; }
+
+	// 実音量（0～255）＝ 255 × 音ごと(%) × BGM/SE × マスター
+	int RealVolume(int soundVolume, int categoryVolume) const;
 
 	// 鳴っているBGM・ループSEに今の音量を反映する
 	void RefreshPlayingVolume(void);
 
 	std::unordered_map<SoundID, int> handles_;	// ハンドル管理用（-1 = 読み込み失敗。何度も読み込みを試さない）
 	std::unordered_map<std::string, int> cries_;	// 鳴き声（パス → ハンドル。さいしょに 鳴らすときに 読み込む）
+	std::unordered_map<std::string, int> fileSes_;	// PlaySeFile の 音（パス → ハンドル。さいしょに 鳴らすときに 読み込む）
 
 	// 現在再生されているBGM
 	SoundID currentBgm_;

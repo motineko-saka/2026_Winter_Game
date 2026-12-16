@@ -1,12 +1,15 @@
 // ワルツの ステップ（a・あか の 床）。お手本：きいろ → みどり → あか → あお
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
 @if $p7_step_a == 2 ok2
 @set $p7_step_a = 0
+@se wrong
 #ナレーション
 ステップを まちがえた！\nさいしょから やりなおし！
 @warp 10 30
 @end
 *ok2
 @set $p7_step_a = 3
+@se dance_red
 #ナレーション
 ♪ あか！（3／4）
 @end

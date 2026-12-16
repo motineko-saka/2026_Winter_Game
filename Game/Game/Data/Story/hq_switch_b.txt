@@ -1,4 +1,5 @@
 // 本部 B2F の そうさばん B（ひがしの シャッター）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
 @if $hq_shutter_b
 #ナレーション
 シャッター B は もう あいている。
@@ -9,6 +10,7 @@
 #{player}
 ガムは つつんで すてなさいな……。\nえいっ！
 @on hq_shutter_b
+@se shutter
 #ナレーション
 ガシャーン！\nきたの ほうで シャッターが あいた！
 *fin

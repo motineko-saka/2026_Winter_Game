@@ -98,6 +98,9 @@ void InputManager::Init(void)
 	Add(KEY_INPUT_DELETE);
 
 	Add(KEY_INPUT_F1);		// デバッグ：ロザリオを全部もらう
+	Add(KEY_INPUT_F2);		// デバッグ：どこでも はいれる モード
+	Add(KEY_INPUT_F4);		// デバッグ：ばしょ いちらん
+	Add(KEY_INPUT_F5);		// デバッグ：モンスター へんしゅう
 
 	InputManager::MouseInfo info;
 

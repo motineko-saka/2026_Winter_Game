@@ -1,6 +1,9 @@
 FLAGS,1
+caught_122,1
+caught_150,1
 event_13_done,1
 event_1_done,1
+event_8002_done,1
 gift_teacher,1
 got_starter,1
 palace1_q1,1
@@ -8,6 +11,12 @@ palace1_q2,1
 palace1_q3,1
 rosario,1
 rosario_1,1
+st_rival1,1
+trainer_101_won,1
+trainer_102_won,1
+trainer_103_won,1
+trainer_104_won,1
+trainer_105_won,1
 trainer_1_won,1
 trainer_2_won,1
 trainer_3_won,1
@@ -15,3 +24,6 @@ trainer_4_won,1
 trainer_5_won,1
 trainer_6_won,1
 visited_2,1
+visited_30,1
+visited_5,1
+walk_steps,111

@@ -106,3 +106,9 @@
 83,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B1F,
 84,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B2F,
 85,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B3F,
+# ---- 大宮殿の 間（Tools/make_grand_palace.py） ----
+86,Data/Image/Battle/bg_palace_homura.png,ほのおの間,
+87,Data/Image/Battle/bg_palace_minamo.png,みずの間,
+88,Data/Image/Battle/bg_palace_hayate.png,かぜの間,
+89,Data/Image/Battle/bg_palace_yumeno.png,ゆめの間,
+90,Data/Image/Battle/bg_palace_master.png,統率者の間,

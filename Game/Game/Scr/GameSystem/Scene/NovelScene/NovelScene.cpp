@@ -70,6 +70,12 @@ void NovelScene::Init(void)
 			OutputDebugStringA(("[novel] " + m + "\n").c_str());
 		};
 
+	// 台本の @se 名前：Data/Sound/SE/Event/名前.wav（Tools/make_field_se.py で 作る）
+	novel_.onSe = [](const std::string& name)
+		{
+			AudioManager::GetInstance()->PlaySeFile("Data/Sound/SE/Event/" + name + ".wav", 90);
+		};
+
 	novel_.SetCommandHandler([this](const std::string& name, const std::vector<std::string>& args)
 		{
 			return OnCommand(name, args);

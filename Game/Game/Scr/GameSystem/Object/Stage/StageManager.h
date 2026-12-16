@@ -156,6 +156,14 @@ public:
 	// 現在のステージID
 	int GetCurrentStageId(void) const { return currentStageId; }
 
+	// ---------- デバッグの「ばしょ いちらん」用 ----------
+	std::vector<int> GetStageIds(void) const;				// StageList.csv の ぜんぶの ステージID（小さい順）
+	std::string GetStageFile(int stageId) const;			// 地面の CSV の ファイル名（なければ 空）
+	std::vector<int> GetWarpTargets(int stageId) const;		// その ステージの とびら・階段の 行き先
+	bool FindEntrance(int stageId, int& tileX, int& tileY) const;	// ほかの マップから 入ってきた ときに 立つ マス
+	// 四角が マップの 外に はみ出すか（どこでも はいれる モードの ときの 当たり判定）
+	bool IsAreaOutside(float left, float top, float right, float bottom) const;
+
 	// 地名（StageList.csv の9列目。なければ空）
 	std::string GetStageName(int stageId) const
 	{

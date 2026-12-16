@@ -1,6 +1,9 @@
 // こおりの どうくつの おく：ふゆの けもの フユゴモリ（Lv50）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+@se cold_wind
 #ナレーション
 ぶあつい こおりの なかで　なにかが ねむっている……
+@se ice_crack
 #ナレーション
 こおりに ひびが はいった！　ふゆの けものが めを さました！
 @battle 117 50
@@ -17,6 +20,7 @@
 @jump fin
 *beat
 @on fuyugomori_done
+@se cold_wind
 #ナレーション
 フユゴモリは　ふぶきと ともに すがたを けした……
 @jump fin

@@ -3,11 +3,16 @@
   エラー … このままだと 動かない・読み込まれない
   注意   … 動くけれど たぶん まちがい（わざとなら そのままで よい）
 
-[注意]   Data/Story/wd_berry_r1_3_24.txt 3行目：フラグ「berry_ok」は どこでも 立てていません（つづりまちがい？）
+[注意]   Data/Story/wd_berry_r1_3_24.txt 4行目：フラグ「berry_ok」は どこでも 立てていません（つづりまちがい？）
 
 ---- メモ（数には 入れていません） ----
 Data/Story/Story.txt は どこからも 使われていません
 Data/Story/ending.txt は どこからも 使われていません
+Data/Story/grand_strong_111.txt は どこからも 使われていません
+Data/Story/grand_strong_112.txt は どこからも 使われていません
+Data/Story/grand_strong_113.txt は どこからも 使われていません
+Data/Story/grand_strong_114.txt は どこからも 使われていません
+Data/Story/grand_strong_115.txt は どこからも 使われていません
 Data/Story/house_locked.txt は どこからも 使われていません
 Data/Story/item_route1.txt は どこからも 使われていません
 Data/Story/item_route2.txt は どこからも 使われていません

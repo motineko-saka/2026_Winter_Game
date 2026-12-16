@@ -107,6 +107,7 @@ private:
 
 	State state_ = State::INTRO;
 	int frame_ = 0;			// 演出の 経過フレーム
+	int bgmFrame_ = 0;		// BGM が はじまってからの フレーム（曲の おわりで デモを くりかえす）
 	int stateFrame_ = 0;	// 今の State に なってからの フレーム
 	bool burstDone_ = false;
 	std::vector<Particle> particles_;		// レガルフレアの 火の粉

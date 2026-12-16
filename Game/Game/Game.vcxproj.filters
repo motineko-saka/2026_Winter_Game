@@ -108,7 +108,19 @@
     <ClCompile Include="Scr\GameSystem\Object\Palace\PalaceData.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Scr\GameSystem\Object\NameFilter\NameFilter.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Scr\GameSystem\Scene\MapScene\MapScene.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Scr\GameSystem\Scene\DebugStageScene\DebugStageScene.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Scr\GameSystem\Scene\DebugMonsterScene\DebugMonsterScene.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Scr\GameSystem\Object\Stage\FieldSound.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Scr\GameSystem\Object\Stage\StageManager.cpp">
@@ -221,6 +233,9 @@
     <ClInclude Include="Scr\Common\DebugView.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Scr\Common\DebugWalk.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Scr\Common\Debug.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -287,7 +302,19 @@
     <ClInclude Include="Scr\GameSystem\Object\Palace\PalaceData.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Object\NameFilter\NameFilter.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Scr\GameSystem\Scene\MapScene\MapScene.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Scene\DebugStageScene\DebugStageScene.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Scene\DebugMonsterScene\DebugMonsterScene.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Object\Stage\FieldSound.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Scr\GameSystem\Object\Stage\StageManager.h">

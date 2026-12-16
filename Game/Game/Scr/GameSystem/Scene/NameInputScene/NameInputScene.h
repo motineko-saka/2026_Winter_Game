@@ -16,6 +16,7 @@
 //   scene->Setup("シルフの ニックネームは？", "シルフ", [](bool decided, const std::string& name) { … });
 //   SceneManager::GetInstance()->PushScene(scene);
 //   → けってい／やめる で 関数が よばれて、画面は 自動で とじる
+//     つけられない 名前（NgName.csv）は けってい できず、入力の つづきに もどる
 //     decided が false（やめた・空のまま けってい）なら、名前は 変えないこと
 class NameInputScene : public SceneBase
 {
@@ -72,4 +73,5 @@ private:
 	int cursorY_ = 0;
 	int blink_ = 0;
 	bool finished_ = false;
+	bool rejected_ = false;				// つけられない 名前を けってい しようとした（名前を 直すと 消える）
 };

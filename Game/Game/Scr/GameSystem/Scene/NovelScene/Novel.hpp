@@ -192,6 +192,9 @@ namespace Novel {
 		const std::vector<std::string>& Warnings() const { return warnings_; }
 		std::function<void(const std::string&)> onWarning;
 
+		// Optional: plays @se instead of the engine (the game uses AudioManager: volume options, no cut at the end).
+		std::function<void(const std::string&)> onSe;
+
 		struct LogEntry { std::string speaker, text; };
 		const std::vector<LogEntry>& Backlog() const { return backlog_; }
 
@@ -556,6 +559,7 @@ namespace Novel {
 		}
 		void StopBgm() { if (bgmHandle_ >= 0) StopSoundMem(bgmHandle_); bgmHandle_ = -1; }
 		void CmdSe(const std::string& name) {
+			if (onSe) { onSe(name); return; }
 			int h = GetSound(cfg.seDir, name);
 			if (h >= 0) { ChangeVolumeSoundMem(255 * cfg.seVolume / 100, h); PlaySoundMem(h, DX_PLAYTYPE_BACK); }
 		}

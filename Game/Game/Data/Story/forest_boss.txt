@@ -1,6 +1,9 @@
 // もりの ぬし：ドクダケオウ（Lv12）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+@se appear
 #ナレーション
 おおきな キノコが ゆらりと うごいた……！
+@se appear
 #ナレーション
 もりの ぬしが めを さました！
 @battle 22 12
@@ -17,6 +20,7 @@
 @jump fin
 *beat
 @on forest_boss_done
+@se vanish
 #ナレーション
 ドクダケオウは もりの おくへ きえていった……
 @jump fin

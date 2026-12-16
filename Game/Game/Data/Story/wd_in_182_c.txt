@@ -1,9 +1,11 @@
 // 町の イベント（Tools/make_world_detail.py）：onsen
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
 #おんせんの おかみ
 いらっしゃいませ。\nひとっぷろ あびて いきますか？
 @choice "はいる" yes "やめておく" no
 *yes
 @heal
+@se hot_spring
 #ナレーション
 ゆったりと おんせんに つかった……。\nてもちの モンスターが みんな げんきに なった！
 #{player}

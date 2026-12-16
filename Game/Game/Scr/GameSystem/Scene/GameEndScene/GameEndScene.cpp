@@ -5,6 +5,7 @@
 
 #include "../../../AppSystem/Application/Application.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 
 #include "../SceneManager.h"
 #include "../../UI/UiSkin.h"
@@ -36,20 +37,25 @@ void GameEndScene::Update(void)
 		|| InputManager::GetInstance()->IsTrgDown(KEY_INPUT_BACK))	// BackSpace（パッドの B）でも とじる
 	{
 		// 自分自身を消す
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
 		SceneManager::GetInstance()->PopScene();
+		return;
 	}
 
 	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_LEFT))
 	{
 		selectGameEnd_ = true;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 	else if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_RIGHT))
 	{
 		selectGameEnd_ = false;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
 
 	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_RETURN))
 	{
+		AudioManager::GetInstance()->PlaySE(selectGameEnd_ ? SoundID::SE_DECIDE : SoundID::SE_CANCEL);
 		if (selectGameEnd_) SceneManager::GetInstance()->GameEnd();
 		else SceneManager::GetInstance()->PopScene();
 	}

@@ -1,0 +1,24 @@
+// 大宮殿：守護者の四柱 ホムラ の「ほんき」に はじめて かった（Tools/make_grand_palace.py）
+#守護者の四柱 ホムラ
+この ゆびわは いのちの ほのおを ちからに かえる もの。\nいまの あなたなら つかいこなせるでしょう。
+@item 79 1
+@item 4 2
+#ナレーション
+いのちがけのゆびわ、りゅうのしずく 2こ を もらった！
+@if $trainer_111_won a
+@jump fin
+*a
+@if $trainer_112_won b
+@jump fin
+*b
+@if $trainer_113_won c
+@jump fin
+*c
+@if $trainer_114_won d
+@jump fin
+*d
+@se light
+#ナレーション
+四柱 ぜんいんの ほんきに かった！\n統率者の ほんきに いどめるように なった！
+*fin
+@end

@@ -70,18 +70,6 @@ namespace
 		return false;
 	}
 
-	bool IsDark(int stageId)
-	{
-		return HasAny(BackgroundOf(stageId), { "cave", "ruins", "mansion", "victory", "hideout" });
-	}
-
-	bool IsIndoor(int stageId)
-	{
-		// 地名の ない マップは 家や お店の 中
-		return HasAny(BackgroundOf(stageId), { "indoor", "palace" })
-			|| StageManager::GetInstance()->GetStageName(stageId).empty();
-	}
-
 	// いちばん 遠い すみまでの きょり（この 半径なら 画面が ぜんぶ 見える）
 	float FullRadius(int x, int y)
 	{
@@ -249,6 +237,18 @@ namespace
 			}
 		}
 	}
+}
+
+bool MapFade::IsDark(int stageId)
+{
+	return HasAny(BackgroundOf(stageId), { "cave", "ruins", "mansion", "victory", "hideout" });
+}
+
+bool MapFade::IsIndoor(int stageId)
+{
+	// 地名の ない マップは 家や お店の 中
+	return HasAny(BackgroundOf(stageId), { "indoor", "palace" })
+		|| StageManager::GetInstance()->GetStageName(stageId).empty();
 }
 
 MapFade::Kind MapFade::KindOf(int fromStage, int toStage)

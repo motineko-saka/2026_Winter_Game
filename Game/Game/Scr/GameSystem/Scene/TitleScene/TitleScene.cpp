@@ -54,7 +54,8 @@ namespace
 	constexpr int SLIDE_IN = 620;			// 右から 入ってくる きょり
 
 	// ---- スペースを おさないと デモを もう一度 ----
-	constexpr int IDLE_LIMIT = 60 * 20;		// PUSH SPACE の まま 20秒
+	constexpr int BGM_FRAMES = 4605;		// タイトル曲の 長さ（76.75秒。曲を さしかえたら ここも かえる）
+	constexpr int IDLE_LIMIT = 60 * 10;		// PUSH SPACE の まま 10秒 以上 たって、曲が おわる ところで デモを もう一度
 	constexpr int FADE_LEN = 45;			// 黒く なるまで
 	constexpr int MON_CX = 970;				// 右がわに 大きく
 	constexpr int MON_CY = 330;
@@ -222,6 +223,7 @@ void TitleScene::Restart(void)
 {
 	state_ = State::INTRO;
 	frame_ = 0;
+	bgmFrame_ = 0;
 	stateFrame_ = 0;
 	burstDone_ = false;
 	cursor_ = 0;
@@ -285,12 +287,29 @@ void TitleScene::Update(void)
 	InputManager* input = InputManager::GetInstance();
 
 	frame_++;
+	bgmFrame_++;
 	stateFrame_++;
+
+	// 演出に あわせた 効果音
+	if (frame_ == T_GLINT)
+	{
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_TITLE_GLINT);
+	}
+	if (frame_ == T_TITLE)
+	{
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_TITLE_LOGO);
+	}
+	// モンスターの 入れかわり（メニューを ひらいている ときは 鳴らさない）
+	if (state_ == State::PRESS && frame_ > T_INTRO_END && (frame_ - T_INTRO_END) % SHOW_LEN == SHOW_LEN - TRANS_LEN)
+	{
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_TITLE_SLIDE);
+	}
 
 	// 光った しゅんかんに 光の粒を はじけさせる
 	if (!burstDone_ && frame_ >= T_FLASH)
 	{
 		burstDone_ = true;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_TITLE_FLASH);
 		SpawnBurst();
 	}
 	if (frame_ >= T_FLASH && state_ != State::FADE_OUT)
@@ -320,6 +339,10 @@ void TitleScene::Update(void)
 		// 決定キーで 演出を とばす
 		if (decide && frame_ < T_INTRO_END)
 		{
+			if (frame_ < T_TITLE)
+			{
+				AudioManager::GetInstance()->PlaySE(SoundID::SE_TITLE_LOGO);
+			}
 			frame_ = T_INTRO_END;
 			if (!burstDone_)
 			{
@@ -337,12 +360,12 @@ void TitleScene::Update(void)
 	case State::PRESS:
 		if (decide)
 		{
-			AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_TITLE_START);
 			state_ = State::MENU;
 			stateFrame_ = 0;
 			cursor_ = 0;
 		}
-		else if (stateFrame_ >= IDLE_LIMIT)
+		else if (stateFrame_ >= IDLE_LIMIT && bgmFrame_ % BGM_FRAMES >= BGM_FRAMES - FADE_LEN)
 		{
 			// しばらく おされなかったら 黒く して デモを もう一度
 			state_ = State::FADE_OUT;
@@ -359,6 +382,7 @@ void TitleScene::Update(void)
 		}
 		else if (stateFrame_ >= FADE_LEN)
 		{
+			AudioManager::GetInstance()->StopBGM();	// 曲も はじめから（演出と あわせる）
 			Restart();
 		}
 		break;

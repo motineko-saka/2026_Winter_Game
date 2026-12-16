@@ -111,6 +111,7 @@ namespace
 	};
 
 	// ---------- 状態異常の調整値（ここを変えればバランスを変えられる） ----------
+	const int HIT_SE_WAIT_FRAMES = 18;			// 技の エフェクトを みない とき、技の 音から あたった 音までの 間
 	const int PARALYSIS_STOP_PERCENT = 25;		// まひ：しびれて動けない確率(%)
 	const float PARALYSIS_SPEED_MUL = 0.5f;		// まひ：素早さの倍率
 	const int COLD_SNEEZE_PERCENT = 20;			// かぜ：くしゃみで動けない確率(%)
@@ -720,6 +721,7 @@ void BattleScene::Release(void)
 	playerSprite_.clear();
 	sendOut_ = {};
 	moveAnim_ = {};
+	hitSe_ = SoundID::NONE;
 	images_.clear();
 	bgHandle_ = -1;			// 画像は images_ といっしょに消えている
 	bgLoaded_ = false;
@@ -1526,7 +1528,7 @@ void BattleScene::TryHeldCure(int side)
 	const std::string itemName = item->name;
 	c.mon->ailment = StatusAilment::NONE;
 	c.mon->heldItemId = 0;	// 使ったのでなくなる
-	PushSay(Name(side) + "は " + itemName + "で じょうたいが もとに もどった！");
+	PushSaySe(Name(side) + "は " + itemName + "で じょうたいが もとに もどった！", SoundID::SE_ST_CURE);
 }
 
 // 素早さ（ランク補正・まひ込み）
@@ -1959,11 +1961,13 @@ void BattleScene::ExecMove(int atk, int slot)
 		a.sleepTurns--;
 		if (a.sleepTurns > 0)
 		{
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_ST_SLEEP);
 			Say(Name(atk) + "は ぐうぐう ねむっている。");
 		}
 		else
 		{
 			a.mon->ailment = StatusAilment::NONE;
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_ST_CURE);
 			Say(Name(atk) + "は めをさました！");
 		}
 		return;
@@ -1971,6 +1975,7 @@ void BattleScene::ExecMove(int atk, int slot)
 	case StatusAilment::PARALYSIS:
 		if (Rand(1, 100) <= PARALYSIS_STOP_PERCENT)
 		{
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_ST_PARALYSIS);
 			Say(Name(atk) + "は からだが しびれて うごけない！");
 			return;
 		}
@@ -1979,6 +1984,7 @@ void BattleScene::ExecMove(int atk, int slot)
 	case StatusAilment::COLD:
 		if (Rand(1, 100) <= COLD_SNEEZE_PERCENT)
 		{
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_ST_COLD);
 			Say(Name(atk) + "は くしゃみが とまらない！");
 			return;
 		}
@@ -1995,10 +2001,12 @@ void BattleScene::ExecMove(int atk, int slot)
 		if (a.dreamTurns <= 0)
 		{
 			a.mon->ailment = StatusAilment::NONE;
+			AudioManager::GetInstance()->PlaySE(SoundID::SE_ST_CURE);
 			Say(Name(atk) + "は ゆめから さめた！");
 			Push([this, atk, slot]() { ExecMoveBody(atk, slot); });
 			return;
 		}
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_ST_DREAM);
 		Say(Name(atk) + "は ゆめを みている…");
 		if (Rand(1, 100) <= DREAM_SELF_HIT_PERCENT)
 		{
@@ -2009,7 +2017,7 @@ void BattleScene::ExecMove(int atk, int slot)
 			const float dmgF = (2.0f * level / 5.0f + 2.0f) * DREAM_SELF_HIT_POWER * attack / std::max(1.0f, defense) / 50.0f + 2.0f;
 			const int dmg = std::min(std::max(1, static_cast<int>(dmgF)), a.mon->currentHp);
 			a.mon->currentHp -= dmg;
-			PushSay("ゆめうつつで じぶんを こうげきした！");
+			PushSaySe("ゆめうつつで じぶんを こうげきした！", SoundID::SE_HIT);
 			if (a.mon->currentHp <= 0)
 			{
 				PushFaint(atk);
@@ -2300,7 +2308,9 @@ void BattleScene::ExecMoveBody(int atk, int slot)
 			}
 		}
 
-		AudioManager::GetInstance()->PlaySE(eff > 1.0f ? SoundID::SE_HIT_SUPER : (eff < 1.0f ? SoundID::SE_HIT_WEAK : SoundID::SE_HIT));
+		// あたった 音は、技の 音の あと（食らう 演出と いっしょ）に 鳴らす
+		hitSe_ = eff > 1.0f ? SoundID::SE_HIT_SUPER : (eff < 1.0f ? SoundID::SE_HIT_WEAK : SoundID::SE_HIT);
+		hitSeWait_ = HIT_SE_WAIT_FRAMES;
 		if (moveAnim_.active)
 		{
 			moveAnim_.hit = true;	// ダメージが入った：エフェクトのあとに、相手が赤く点滅して揺れる
@@ -2921,7 +2931,8 @@ void BattleScene::ChangeStatRank(int side, RankStat stat, int delta, bool byFoe)
 	}
 	PushSayFx(Name(side) + "の " + statName + "が "
 		+ (std::abs(delta) >= 2 ? "ぐーんと " : "") + (delta > 0 ? "あがった！" : "さがった！"),
-		side, StatFxId(stat, delta > 0));
+		side, StatFxId(stat, delta > 0),
+		delta > 0 ? (delta >= 2 ? SoundID::SE_STAT_UP2 : SoundID::SE_STAT_UP) : (delta <= -2 ? SoundID::SE_STAT_DOWN2 : SoundID::SE_STAT_DOWN));
 }
 
 bool BattleScene::InflictAilment(int side, StatusAilment ailment, bool showFail)
@@ -2960,14 +2971,15 @@ bool BattleScene::InflictAilment(int side, StatusAilment ailment, bool showFail)
 
 	c.mon->ailment = ailment;
 	const int fxId = AilmentFxId(ailment);	// メッセージと いっしょに 流す エフェクト
+	const SoundID se = AilmentSe(ailment);
 	switch (ailment)
 	{
-	case StatusAilment::POISON:		PushSayFx(Name(side) + "は どくを あびた！", side, fxId); break;
-	case StatusAilment::PARALYSIS:	PushSayFx(Name(side) + "は まひして わざが でにくくなった！", side, fxId); break;
-	case StatusAilment::SLEEP:		c.sleepTurns = 0; PushSayFx(Name(side) + "は ねむってしまった！", side, fxId); break;
-	case StatusAilment::BURN:		PushSayFx(Name(side) + "は やけどを おった！", side, fxId); break;
-	case StatusAilment::DREAM:		c.dreamTurns = 0; PushSayFx(Name(side) + "は ゆめの なかへ さそわれた！", side, fxId); break;
-	case StatusAilment::COLD:		PushSayFx(Name(side) + "は かぜを ひいてしまった！", side, fxId); break;
+	case StatusAilment::POISON:		PushSayFx(Name(side) + "は どくを あびた！", side, fxId, se); break;
+	case StatusAilment::PARALYSIS:	PushSayFx(Name(side) + "は まひして わざが でにくくなった！", side, fxId, se); break;
+	case StatusAilment::SLEEP:		c.sleepTurns = 0; PushSayFx(Name(side) + "は ねむってしまった！", side, fxId, se); break;
+	case StatusAilment::BURN:		PushSayFx(Name(side) + "は やけどを おった！", side, fxId, se); break;
+	case StatusAilment::DREAM:		c.dreamTurns = 0; PushSayFx(Name(side) + "は ゆめの なかへ さそわれた！", side, fxId, se); break;
+	case StatusAilment::COLD:		PushSayFx(Name(side) + "は かぜを ひいてしまった！", side, fxId, se); break;
 	default: break;
 	}
 	TryHeldCure(side);		// 持ち物で すぐ治ることがある
@@ -3007,6 +3019,7 @@ void BattleScene::EndOfTurnDamage(int side)
 	const int dmg = std::min(std::max(1, maxHp / div), c.mon->currentHp);
 	c.mon->currentHp -= dmg;
 	StartFx(side, AilmentFxId(c.mon->ailment), true);	// どく・やけどの エフェクト
+	AudioManager::GetInstance()->PlaySE(AilmentSe(c.mon->ailment));
 	Say(Name(side) + text);
 	if (c.mon->currentHp <= 0)
 	{
@@ -3446,10 +3459,13 @@ void BattleScene::StartMoveAnim(const MoveData& move, int atk)
 {
 	moveAnim_ = {};
 	lastMoveAnimId_ = 0;
+	hitSe_ = SoundID::NONE;
+	const int seId = std::max(0, move.id);	// わるあがき（-1）は 0.ogg
 
 	// オプションで「技の エフェクト：みない」なら、演出を とばす（ダメージや効果は そのまま）
 	if (!GameConfig::GetInstance().IsMoveEffectOn())
 	{
+		AudioManager::GetInstance()->PlayMoveSe(seId);	// 音だけは 鳴らす
 		return;
 	}
 
@@ -3470,6 +3486,7 @@ void BattleScene::StartMoveAnim(const MoveData& move, int atk)
 	const bool lunge = (move.power > 0);
 	if (!lunge && anim == nullptr)
 	{
+		AudioManager::GetInstance()->PlayMoveSe(seId);
 		return;	// 何も演出しない
 	}
 
@@ -3483,6 +3500,21 @@ void BattleScene::StartMoveAnim(const MoveData& move, int atk)
 	moveAnim_.lunge = lunge;
 	moveAnim_.hit = false;
 	moveAnim_.timer = 0;
+	moveAnim_.moveId = seId;
+	if (!lunge)
+	{
+		AudioManager::GetInstance()->PlayMoveSe(seId);	// 前に 出ない 技は すぐ エフェクトが はじまる
+		moveAnim_.moveId = -1;
+	}
+}
+
+void BattleScene::PlayHitSe(void)
+{
+	if (hitSe_ != SoundID::NONE)
+	{
+		AudioManager::GetInstance()->PlaySE(hitSe_);
+		hitSe_ = SoundID::NONE;
+	}
 }
 
 int BattleScene::MoveAnimStageFrames(void) const
@@ -3509,6 +3541,11 @@ void BattleScene::UpdateMoveAnim(void)
 {
 	if (!moveAnim_.active)
 	{
+		// 「技の エフェクト：みない」の とき：技の 音から 少し おくらせて あたった 音
+		if (hitSe_ != SoundID::NONE && --hitSeWait_ <= 0)
+		{
+			PlayHitSe();
+		}
 		return;
 	}
 
@@ -3522,9 +3559,15 @@ void BattleScene::UpdateMoveAnim(void)
 		{
 		case MoveAnimStage::LUNGE:
 			moveAnim_.stage = MoveAnimStage::EFFECT;
+			if (moveAnim_.moveId >= 0)
+			{
+				AudioManager::GetInstance()->PlayMoveSe(moveAnim_.moveId);
+				moveAnim_.moveId = -1;
+			}
 			break;
 		case MoveAnimStage::EFFECT:
 			moveAnim_.stage = MoveAnimStage::HIT;
+			PlayHitSe();
 			break;
 		case MoveAnimStage::HIT:
 			moveAnim_.stage = MoveAnimStage::RETURN;
@@ -4736,6 +4779,11 @@ bool BattleScene::CreateEnemy(void)
 	// 野生：1匹だけ
 	if (trainer_ == nullptr)
 	{
+		if (hasWildPreset_)
+		{
+			enemy_ = wildPreset_;
+			return data_->GetMonster(enemy_.monsterId) != nullptr;
+		}
 		return MonsterParty::Create(*data_, wildId_, wildLevel_, enemy_);
 	}
 
@@ -5611,6 +5659,20 @@ int BattleScene::AilmentFxId(StatusAilment ailment)
 	}
 }
 
+SoundID BattleScene::AilmentSe(StatusAilment ailment)
+{
+	switch (ailment)
+	{
+	case StatusAilment::POISON:		return SoundID::SE_ST_POISON;
+	case StatusAilment::SLEEP:		return SoundID::SE_ST_SLEEP;
+	case StatusAilment::BURN:		return SoundID::SE_ST_BURN;
+	case StatusAilment::DREAM:		return SoundID::SE_ST_DREAM;
+	case StatusAilment::COLD:		return SoundID::SE_ST_COLD;
+	case StatusAilment::PARALYSIS:	return SoundID::SE_ST_PARALYSIS;
+	default:						return SoundID::NONE;
+	}
+}
+
 int BattleScene::AilmentAuraId(StatusAilment ailment)
 {
 	// 状態異常の あいだ ずっと ついている エフェクト（MoveAnim.csv の 500〜505）
@@ -5626,11 +5688,21 @@ int BattleScene::AilmentAuraId(StatusAilment ailment)
 	}
 }
 
-void BattleScene::PushSayFx(const std::string& text, int side, int animId)
+void BattleScene::PushSaySe(const std::string& text, SoundID se)
 {
-	Push([this, text, side, animId]()
+	Push([this, text, se]()
+		{
+			AudioManager::GetInstance()->PlaySE(se);
+			Say(text);
+		});
+}
+
+void BattleScene::PushSayFx(const std::string& text, int side, int animId, SoundID se)
+{
+	Push([this, text, side, animId, se]()
 		{
 			StartFx(side, animId);
+			AudioManager::GetInstance()->PlaySE(se);
 			Say(text);
 		});
 }

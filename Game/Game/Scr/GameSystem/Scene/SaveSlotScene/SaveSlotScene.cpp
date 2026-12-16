@@ -5,6 +5,7 @@
 #include "../SceneManager.h"
 #include "../../UI/UiSkin.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
+#include "../../../AppSystem/Audio/AudioManager.h"
 
 namespace
 {
@@ -20,6 +21,11 @@ namespace
 	bool IsDecideTrg(void)
 	{
 		return Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_Z);
+	}
+
+	void Se(SoundID id)
+	{
+		AudioManager::GetInstance()->PlaySE(id);
 	}
 }
 
@@ -128,6 +134,7 @@ void SaveSlotScene::UpdateSelect(void)
 {
 	if (Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK))	// BackSpace（パッドの B）でも もどる
 	{
+		Se(SoundID::SE_CANCEL);
 		SceneManager::GetInstance()->PopScene();
 		return;
 	}
@@ -137,10 +144,16 @@ void SaveSlotScene::UpdateSelect(void)
 	if (Trg(KEY_INPUT_LEFT)) { MoveCursor(-VISIBLE_ROWS); }		// 前のページ
 	if (Trg(KEY_INPUT_RIGHT)) { MoveCursor(VISIBLE_ROWS); }		// 次のページ
 
+	if (Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN) || Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT))
+	{
+		Se(SoundID::SE_CURSOR);
+	}
+
 	const SaveSystem::SlotInfo& info = infos_[cursor_];
 
 	if (Trg(KEY_INPUT_DELETE) && info.exists)
 	{
+		Se(SoundID::SE_DECIDE);
 		state_ = State::CONFIRM_DELETE;
 		confirmYes_ = false;		// 誤操作を防ぐため、最初は「いいえ」
 		return;
@@ -152,15 +165,18 @@ void SaveSlotScene::UpdateSelect(void)
 		{
 			if (!info.exists)
 			{
+				Se(SoundID::SE_CANCEL);
 				message_ = "このスロットには セーブデータがありません";
 				messageTimer_ = 90;
 				return;
 			}
+			Se(SoundID::SE_DECIDE);
 			Decide(cursor_);
 			return;
 		}
 
 		// SAVE
+		Se(SoundID::SE_DECIDE);
 		if (info.exists)
 		{
 			state_ = State::CONFIRM_OVERWRITE;
@@ -176,10 +192,12 @@ void SaveSlotScene::UpdateConfirm(void)
 	if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN))
 	{
 		confirmYes_ = !confirmYes_;
+		Se(SoundID::SE_CURSOR);
 	}
 
 	if (Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK))
 	{
+		Se(SoundID::SE_CANCEL);
 		state_ = State::SELECT;
 		return;
 	}
@@ -188,6 +206,8 @@ void SaveSlotScene::UpdateConfirm(void)
 	{
 		return;
 	}
+
+	Se(confirmYes_ ? SoundID::SE_DECIDE : SoundID::SE_CANCEL);
 
 	if (!confirmYes_)
 	{

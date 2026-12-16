@@ -1,10 +1,13 @@
 // かいの スイッチ（フラグ p3_water_a を きりかえる）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
 @if $p3_water_a == 1 back
 @on p3_water_a
+@se water_level
 #ナレーション
 かいの スイッチを おした！\nゴゴゴ……　すいいが かわった！
 @end
 *back
 @off p3_water_a
+@se water_level
 #ナレーション
 かいの スイッチを おした！\nゴゴゴ……　すいいが かわった！

@@ -1,12 +1,16 @@
 // ピラミッドの おく：たいようの けもの ナツビ（Lv50）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+@se light
 #ナレーション
 さいだんの うえで まばゆい ひかりが うずを まいている……
+@se appear
 #ナレーション
 ひかりの なかから なにかが あらわれた！
 @battle 115 50
 @if battle_result == 3 caught
 @if battle_result == 1 beat
 @if battle_result == 0 lost
+@se light
 #ナレーション
 ひかりは まだ さいだんの うえで ゆらめいている……
 @jump fin
@@ -17,6 +21,7 @@
 @jump fin
 *beat
 @on natsubi_done
+@se vanish
 #ナレーション
 ナツビは ひかりの つぶに なって そらへ のぼっていった……
 @jump fin

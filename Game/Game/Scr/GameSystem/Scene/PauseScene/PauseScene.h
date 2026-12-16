@@ -66,6 +66,7 @@ public:
 	}
 
 	// 「トレーナー」画面に出す プレイじかん（秒）
+	void SetTitle(const std::string& title) { title_ = title; }	// 「トレーナー」画面の しょうごう（空なら 出さない）
 	void SetPlayTime(int seconds) { playSeconds_ = seconds; }
 
 	// つぎの もくてき（メニューの 左に 出す。から なら 出さない）
@@ -188,6 +189,7 @@ private:
 	int money_ = -1;					// おかね（-1なら表示しない）
 	int rosario_ = 0;					// 持っているロザリオの数
 	int rosarioMax_ = 0;				// ロザリオの数（パレスの数）
+	std::string title_;				// しょうごう
 	int playSeconds_ = 0;				// プレイじかん（秒）
 	Inventory* inventory_ = nullptr;
 	std::function<bool(void)> saveFunc_;

@@ -122,7 +122,7 @@ void AudioManager::PlayBGM(SoundID id)
 	if (handle < 0) return;
 
 	// 音量を変更
-	ApplyVolume(id, handle, bgmVolume_);
+	ApplyVolume(id, handle, BgmLevel());
 
 	// ループするBGMはループ再生
 	const bool loop = (data == nullptr) || data->loop;
@@ -157,7 +157,7 @@ void AudioManager::PlaySE(SoundID id)
 		return;
 
 	// 音量を変更
-	ApplyVolume(id, handle, seVolume_);
+	ApplyVolume(id, handle, SeLevel());
 
 	// 同じSEは頭から鳴らし直す
 	PlaySoundMem(handle, DX_PLAYTYPE_BACK, true);
@@ -187,7 +187,7 @@ void AudioManager::PlayCry(const std::string& path, bool faint)
 	if (handle < 0)
 		return;
 
-	ChangeVolumeSoundMem(255 * CRY_VOLUME * seVolume_ * masterVolume_ / (100 * VOLUME_MAX * VOLUME_MAX), handle);
+	ChangeVolumeSoundMem(RealVolume(CRY_VOLUME, SeLevel()), handle);
 
 	// たおれた ときは ひくく ゆっくり（22050Hz の 音を 7わりの はやさで 鳴らす）
 	if (faint)
@@ -195,6 +195,43 @@ void AudioManager::PlayCry(const std::string& path, bool faint)
 	else
 		ResetFrequencySoundMem(handle);
 	PlaySoundMem(handle, DX_PLAYTYPE_BACK, true);
+}
+
+void AudioManager::PlayMoveSe(int moveId)
+{
+	PlaySeFile("Data/Sound/SE/Move/" + std::to_string(moveId) + ".ogg", MOVE_SE_VOLUME);
+}
+
+void AudioManager::PlaySeFile(const std::string& path, int volume, int pitch)
+{
+	auto it = fileSes_.find(path);
+	if (it == fileSes_.end())
+	{
+		// 読み込みすぎない ように、たまったら 鳴りおわった ものを 消す
+		if (fileSes_.size() >= 64)
+		{
+			for (auto i = fileSes_.begin(); i != fileSes_.end();)
+			{
+				if (i->second >= 0 && CheckSoundMem(i->second) == 1)
+				{
+					++i;
+					continue;
+				}
+				if (i->second >= 0)
+					DeleteSoundMem(i->second);
+				i = fileSes_.erase(i);
+			}
+		}
+		it = fileSes_.emplace(path, LoadSoundMem(path.c_str())).first;	// 失敗(-1)も おぼえておく
+	}
+	if (it->second < 0)
+		return;
+
+	ChangeVolumeSoundMem(RealVolume(volume, SeLevel()), it->second);
+	ResetFrequencySoundMem(it->second);
+	if (pitch != 100)
+		SetFrequencySoundMem(GetFrequencySoundMem(it->second) * pitch / 100, it->second);
+	PlaySoundMem(it->second, DX_PLAYTYPE_BACK, true);
 }
 
 void AudioManager::LoopSE(SoundID id)
@@ -217,7 +254,7 @@ void AudioManager::LoopSE(SoundID id)
 	currentLoopSe_ = id;
 
 	// 音量を変更（SE用）
-	ApplyVolume(id, handle, seVolume_);
+	ApplyVolume(id, handle, SeLevel());
 
 	// ループ再生
 	PlaySoundMem(handle, DX_PLAYTYPE_LOOP, true);
@@ -265,6 +302,16 @@ void AudioManager::DeleteAll(void)
 		}
 	}
 	cries_.clear();
+
+	// 技・あるく 音など
+	for (const auto& pair : fileSes_)
+	{
+		if (pair.second >= 0)
+		{
+			DeleteSoundMem(pair.second);
+		}
+	}
+	fileSes_.clear();
 
 	currentBgm_ = SoundID::NONE;
 	currentLoopSe_ = SoundID::NONE;
@@ -315,6 +362,11 @@ int AudioManager::GetHandle(SoundID id)
 	return handle;
 }
 
+int AudioManager::RealVolume(int soundVolume, int categoryVolume) const
+{
+	return Clamp(255 * Clamp(soundVolume, 100) * categoryVolume / 100 * masterVolume_ / (VOLUME_MAX * VOLUME_MAX), 255);
+}
+
 void AudioManager::ApplyVolume(SoundID id, int handle, int categoryVolume) const
 {
 	if (handle < 0)
@@ -324,11 +376,8 @@ void AudioManager::ApplyVolume(SoundID id, int handle, int categoryVolume) const
 	const SoundData* data = SoundTable::Find(id);
 	const int soundVolume = (data != nullptr) ? Clamp(data->volume, 100) : 100;
 
-	// 実音量（0～255）＝ 255 × 音ごと(%) × BGM/SE × マスター
-	const int volume = 255 * soundVolume * categoryVolume * masterVolume_ / (100 * VOLUME_MAX * VOLUME_MAX);
-
 	// 音量を変更
-	ChangeVolumeSoundMem(volume, handle);
+	ChangeVolumeSoundMem(RealVolume(soundVolume, categoryVolume), handle);
 }
 
 void AudioManager::RefreshPlayingVolume(void)
@@ -338,7 +387,7 @@ void AudioManager::RefreshPlayingVolume(void)
 	{
 		auto it = handles_.find(currentBgm_);
 		if (it != handles_.end())
-			ApplyVolume(currentBgm_, it->second, bgmVolume_);
+			ApplyVolume(currentBgm_, it->second, BgmLevel());
 	}
 
 	// 再生中のループSE
@@ -346,6 +395,6 @@ void AudioManager::RefreshPlayingVolume(void)
 	{
 		auto it = handles_.find(currentLoopSe_);
 		if (it != handles_.end())
-			ApplyVolume(currentLoopSe_, it->second, seVolume_);
+			ApplyVolume(currentLoopSe_, it->second, SeLevel());
 	}
 }

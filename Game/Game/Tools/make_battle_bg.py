@@ -627,6 +627,12 @@ PALACE_BG = {
     'blade':   ((240, 232, 210), (150, 104, 64), (220, 186, 90), (106, 60, 156), 'tatami', 'blade'),
     'waltz':   ((120, 56, 104), (80, 34, 70), (244, 206, 100), (200, 48, 106), 'checker', 'dance'),
     'setoka':  ((246, 236, 220), (200, 70, 64), (244, 206, 100), (200, 58, 52), 'kitchen', 'feast'),
+    # 大宮殿の 四柱・統率者の 間（Tools/make_grand_palace.py の へやと おなじ いろ）
+    'homura':  ((126, 44, 44), (92, 28, 34), (240, 196, 92), (200, 50, 40), 'basalt', 'flame'),
+    'minamo':  ((60, 122, 170), (38, 86, 132), (236, 240, 246), (40, 156, 184), 'aqua', 'fountain'),
+    'hayate':  ((140, 198, 172), (96, 158, 134), (246, 222, 130), (66, 166, 108), 'marble', 'sky'),
+    'yumeno':  ((96, 64, 146), (68, 42, 110), (236, 196, 240), (190, 96, 186), 'night', 'moon'),
+    'master':  ((236, 230, 218), (200, 190, 174), (242, 200, 84), (170, 30, 52), 'onyx', 'crown'),
 }
 
 
@@ -708,6 +714,61 @@ def make_palace(name):
     elif deco == 'wind':
         for k in range(3):
             d.arc([140 + k * 6, 10 + k * 8, 180 - k * 6, 30 + k * 8], 200, 340, fill=(70, 130, 210), width=2)
+    elif deco in ('flame', 'fountain', 'sky', 'moon', 'crown'):
+        # まんなかの 大きな 窓と、左右の かざり
+        view = {'flame': [(70, 20, 30), (240, 110, 50)], 'fountain': [(20, 70, 120), (110, 210, 226)], 'sky': [(96, 176, 232), (226, 244, 250)],
+                'moon': [(26, 20, 60), (170, 90, 170)], 'crown': [(120, 20, 44), (250, 190, 90)]}[deco]
+        d.rectangle([137, 20, 183, 54], fill=gold)
+        ellipse(d, 160, 20, 23, 15, gold)
+        for y in range(8, 53):
+            w = 20 if y > 20 else int(20 * math.sqrt(max(0, 1 - ((20 - y) / 12.0) ** 2)))
+            k = (y - 8) / 45
+            if w:
+                d.line([(160 - w, y), (160 + w, y)], fill=tuple(int(view[0][i] + (view[1][i] - view[0][i]) * k) for i in range(3)))
+        if deco == 'flame':
+            d.polygon([(142, 52), (156, 28), (164, 28), (178, 52)], fill=(52, 22, 30))
+            d.polygon([(156, 28), (164, 28), (162, 36), (158, 34)], fill=(255, 180, 70))
+            d.line([(160, 34), (158, 44), (161, 52)], fill=(255, 130, 50))
+        elif deco == 'fountain':
+            for x, y, c in ((150, 34, (250, 170, 80)), (168, 26, (250, 220, 90)), (166, 43, (250, 130, 130))):
+                ellipse(d, x, y, 4, 2, c)
+                d.polygon([(x + 4, y), (x + 8, y - 3), (x + 8, y + 3)], fill=c)
+            for x, y in ((156, 18), (172, 36), (146, 46)):
+                d.ellipse([x - 1, y - 1, x + 1, y + 1], outline=(220, 246, 255))
+        elif deco == 'sky':
+            for x, y, w in ((150, 26, 8), (168, 36, 9)):
+                ellipse(d, x, y, w, 3, (255, 255, 255))
+                ellipse(d, x + 2, y - 3, w - 4, 3, (255, 255, 255))
+            d.polygon([(141, 52), (156, 42), (179, 52)], fill=(110, 178, 120))
+        elif deco == 'moon':
+            ellipse(d, 160, 26, 9, 9, (255, 240, 200))
+            ellipse(d, 164, 23, 8, 8, (50, 36, 90))
+            for x, y in ((146, 30), (175, 34), (150, 44), (168, 46), (148, 18)):
+                d.point((x, y), fill=(255, 250, 255))
+        else:
+            ellipse(d, 160, 36, 8, 8, (255, 240, 180))
+            d.polygon([(141, 52), (141, 46), (147, 46), (147, 40), (151, 40), (151, 48), (168, 48), (168, 42), (171, 38), (174, 42), (174, 47), (179, 47), (179, 52)], fill=(70, 18, 40))
+        d.line([(160, 6), (160, 52)], fill=gold)
+        d.line([(140, 30), (180, 30)], fill=gold)
+        for x in (100, 220):                                        # かがり火・水ばん・風車・水晶・しょく台
+            d.polygon([(x - 3, 66), (x + 3, 66), (x + 1, 48), (x - 1, 48)], fill=shade3(gold, 0.8))
+            if deco in ('flame', 'crown'):
+                d.polygon([(x - 8, 40), (x + 8, 40), (x + 4, 48), (x - 4, 48)], fill=gold)
+                d.polygon([(x - 6, 40), (x - 5, 32), (x - 2, 34), (x, 22), (x + 3, 33), (x + 6, 30), (x + 6, 40)], fill=(232, 80, 40) if deco == 'flame' else (244, 176, 70))
+                d.polygon([(x - 3, 40), (x, 31), (x + 3, 40)], fill=(255, 226, 130))
+            elif deco == 'fountain':
+                ellipse(d, x, 45, 9, 4, (236, 242, 248))
+                ellipse(d, x, 44, 7, 2, (80, 180, 226))
+                d.line([(x, 28), (x, 44)], fill=(210, 240, 255))
+                d.arc([x - 10, 28, x, 50], 270, 360, fill=(170, 226, 250))
+                d.arc([x, 28, x + 10, 50], 180, 270, fill=(170, 226, 250))
+            elif deco == 'sky':
+                for a in range(4):
+                    u = a * math.pi / 2 + 0.4
+                    d.polygon([(x, 38), (x + math.cos(u) * 11, 38 + math.sin(u) * 11), (x + math.cos(u + 0.6) * 8, 38 + math.sin(u + 0.6) * 8)], fill=(84, 190, 128) if a % 2 else (250, 222, 120))
+            else:
+                d.polygon([(x, 22), (x + 7, 34), (x, 48), (x - 7, 34)], fill=(226, 150, 232))
+                d.polygon([(x, 22), (x, 48), (x - 7, 34)], fill=(250, 206, 250))
     # 腰板
     d.rectangle([0, wall_bottom - 8, W, wall_bottom], fill=wall2)
     d.line([(0, wall_bottom - 8), (W, wall_bottom - 8)], fill=gold)
@@ -722,7 +783,8 @@ def make_palace(name):
                 img.paste((236, 222, 196) if ((x + y) // 8) % 2 == 0 else (224, 204, 172), (x, y, x + 8, y + 8))   # ひかえめな クリーム色
     else:
         base = {'marble': (236, 236, 240), 'sandstone': (214, 180, 126), 'mosaic': (250, 240, 214), 'aqua': (176, 222, 228),
-                'deck': (176, 128, 84), 'tatami': (196, 200, 132)}[floor]
+                'deck': (176, 128, 84), 'tatami': (196, 200, 132),
+                'basalt': (84, 58, 60), 'night': (84, 68, 124), 'onyx': (62, 56, 70)}[floor]
         dither_vgrad(img, wall_bottom, H, [shade3(base, 1.04), base, shade3(base, 0.88)])
         y, step = wall_bottom, 6
         while y < H:
@@ -751,6 +813,11 @@ def make_palace(name):
 
 def shade3(c, k):
     return tuple(max(0, min(255, int(v * k))) for v in c[:3])
+
+if len(sys.argv) > 2:                   # python Tools/make_battle_bg.py Data/Image/Battle homura … その 宮殿の 背景だけ 作る
+    for _name in sys.argv[2:]:
+        make_palace(_name)
+    sys.exit()
 
 make_grass()
 make_indoor()

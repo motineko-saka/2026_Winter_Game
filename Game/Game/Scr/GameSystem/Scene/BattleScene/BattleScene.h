@@ -61,6 +61,8 @@ public:
 
 	// バトルの準備（PushScene の前に呼ぶ）
 	void Setup(const MonsterData* data, MonsterParty* party, int wildMonsterId, int wildLevel);
+	// 野生の あいてを この 個体に する（デバッグの「ためしに たたかう」。Setup の あと、PushScene の前に呼ぶ）
+	void SetWildInstance(const MonsterInstance& mon) { wildPreset_ = mon; hasWildPreset_ = true; }
 
 	Result GetResult(void) const { return result_; }
 
@@ -217,7 +219,11 @@ private:
 		bool lunge = false;		// 前に出る演出をするか（攻撃技のみ）
 		bool hit = false;		// 相手にダメージが入ったか（入ったら食らう演出をする）
 		int timer = 0;			// 今のステージの経過フレーム
+		int moveId = -1;		// 技の 音（エフェクトと いっしょに 鳴らす。鳴らしたら -1）
 	};
+	SoundID hitSe_ = static_cast<SoundID>(-1);	// NONE： あたった ときの 音（食らう 演出と いっしょに 鳴らす。鳴らしたら NONE）
+	int hitSeWait_ = 0;			// 技の 演出が ない とき、技の 音から 少し おくらせる フレーム
+	void PlayHitSe(void);
 
 	// モンスターを出す演出の進行（投げる → バウンド → 開く → 出てくる）
 	enum class SendOutStage
@@ -483,6 +489,8 @@ private:
 	const MonsterData* data_ = nullptr;
 	MonsterParty* party_ = nullptr;
 	int wildId_ = 0;
+	MonsterInstance wildPreset_{};		// SetWildInstance で わたされた あいて
+	bool hasWildPreset_ = false;
 	int wildLevel_ = 1;
 
 	// 戦闘の状態
@@ -610,12 +618,14 @@ private:
 	FxPlay fx_;
 	int lastMoveAnimId_ = 0;								// さっきの 技で 流した エフェクトの ID
 	void StartFx(int side, int animId, bool allowSameAsMove = false);
-	void PushSayFx(const std::string& text, int side, int animId);	// メッセージと いっしょに エフェクトを 流す
+	void PushSayFx(const std::string& text, int side, int animId, SoundID se);	// メッセージと いっしょに エフェクトと 音を 流す
+	void PushSaySe(const std::string& text, SoundID se);			// メッセージと いっしょに 音を 鳴らす
 	void UpdateFx(void);
 	void DrawFx(void) const;
 	void GetFxCenter(int side, int& x, int& y) const;		// エフェクトを 出す モンスターの まんなか
 	static int StatFxId(RankStat stat, bool up);			// 能力が あがった／さがった ときの エフェクト（MoveAnim.csv の ID）
 	static int AilmentFxId(StatusAilment ailment);			// 状態異常に なった ときの エフェクト
+	static SoundID AilmentSe(StatusAilment ailment);		// 状態異常の 音（なった とき・ダメージ・うごけない とき）
 	static int AilmentAuraId(StatusAilment ailment);		// 状態異常の あいだ ついている エフェクト
 
 	// 状態異常の あいだ モンスターに ついている エフェクト（くりかえし）と、体の 色

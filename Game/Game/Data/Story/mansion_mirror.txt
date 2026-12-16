@@ -1,12 +1,16 @@
 // まよいやしきの ふるい かがみ：レイスロード（Lv33）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+@se mirror
 #ナレーション
 ふるい かがみに　くらい かげが うつっている……
+@se mirror
 #ナレーション
 かげが　かがみから ぬけだしてきた！
 @battle 32 33
 @if battle_result == 3 caught
 @if battle_result == 1 beat
 @if battle_result == 0 lost
+@se mirror
 #ナレーション
 かげは まだ かがみの なかで わらっている……
 @jump fin
@@ -17,6 +21,7 @@
 @jump fin
 *beat
 @on mansion_mirror_done
+@se vanish
 #ナレーション
 かげは　くろい けむりに なって きえた……\nかがみは もう なにも うつしていない。
 @jump fin

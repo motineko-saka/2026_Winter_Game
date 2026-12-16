@@ -79,6 +79,7 @@ private:
 	void CheckPalaceGimmicks(void);	// FloorGimmick.csv・FlagTile.csv（パレスの しかけ）	// BattleBackground.csv（背景画像と 戦闘に 入る 演出）
 	void CheckPalaces(void);
 	void CheckGrandPalace(void);
+	void CheckNgNames(void);
 	void CheckQuizzes(void);
 	void CheckEvents(void);
 	void CheckBallEffects(void);

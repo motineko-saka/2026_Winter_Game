@@ -723,6 +723,57 @@ bool StageManager::IsAreaBlocked(float left, float top, float right, float botto
 	return false;
 }
 
+std::vector<int> StageManager::GetStageIds(void) const
+{
+	std::vector<int> ids;
+	for (const auto& s : stageListMap)
+	{
+		ids.push_back(s.first);
+	}
+	std::sort(ids.begin(), ids.end());
+	return ids;
+}
+
+std::string StageManager::GetStageFile(int stageId) const
+{
+	auto it = stageListMap.find(stageId);
+	return (it != stageListMap.end()) ? it->second.groundCsv : std::string();
+}
+
+std::vector<int> StageManager::GetWarpTargets(int stageId) const
+{
+	std::vector<int> out;
+	for (const auto& warp : warpList)
+	{
+		if (warp.stageId == stageId && warp.nextStageId != stageId)
+		{
+			out.push_back(warp.nextStageId);
+		}
+	}
+	return out;
+}
+
+bool StageManager::FindEntrance(int stageId, int& tileX, int& tileY) const
+{
+	for (const auto& warp : warpList)
+	{
+		if (warp.nextStageId == stageId && warp.stageId != stageId)
+		{
+			tileX = warp.destX;
+			tileY = warp.destY;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool StageManager::IsAreaOutside(float left, float top, float right, float bottom) const
+{
+	return left < 0.0f || top < 0.0f
+		|| right >= static_cast<float>(currentMap.width * currentChipSizeX)
+		|| bottom >= static_cast<float>(currentMap.height * currentChipSizeY);
+}
+
 bool StageManager::GetChipNos(float worldX, float worldY, int& outTileX, int& outTileY, int& outGround, int& outObject) const
 {
 	outTileX = -1;

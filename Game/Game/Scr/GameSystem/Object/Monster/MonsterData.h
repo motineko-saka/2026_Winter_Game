@@ -353,6 +353,9 @@ public:
 	// 読み込めたモンスターの図鑑番号を小さい順に返す（図鑑用）
 	std::vector<int> GetMonsterIds(void) const;
 
+	// 読み込めた技のIDを小さい順に返す（デバッグの「モンスター へんしゅう」用）
+	std::vector<int> GetMoveIds(void) const;
+
 	// 技エフェクトのデータを取得する関数
 	const MoveAnimData* GetMoveAnim(int id) const;
 

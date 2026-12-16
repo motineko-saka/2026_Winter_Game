@@ -1,4 +1,6 @@
 // ストーリー3：カミシロタウン。幹部 ガサツが 黒宝の聖堂から 黒宝を うばう（AUTO）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+@se scream
 #ナレーション
 聖堂の ほうから ひめいが きこえる！
 @actor gasatsu gasatsu near 4
@@ -32,6 +34,7 @@
 #ムサホー団 幹部 ガサツ
 くやしかったら トモノタウンの あきやに……\nおっと いけねえ！　なんでもねえ！　ガハハ！
 @leave gasatsu 10
+@se run_away
 #ナレーション
 ガサツは 黒宝を かかえて にげていった……。
 @approach nun

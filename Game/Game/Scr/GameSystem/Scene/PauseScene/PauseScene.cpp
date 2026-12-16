@@ -2109,6 +2109,11 @@ void PauseScene::DrawTrainer(void)
 	const int lh = SY(34);
 	DrawFormatString(tx, y, UiSkin::TEXT, "なまえ　　　　%s", PlayerProfile::GetName().c_str());
 	y += lh;
+	if (!title_.empty())
+	{
+		DrawFormatString(tx, y, UiSkin::GOLD, "しょうごう　　%s", title_.c_str());
+		y += lh;
+	}
 	if (money_ >= 0)
 	{
 		DrawFormatString(tx, y, UiSkin::TEXT, "おかね　　　　%d円", money_);

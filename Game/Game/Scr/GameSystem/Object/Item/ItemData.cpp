@@ -1,4 +1,5 @@
 ﻿#include "ItemData.h"
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
 #include <vector>
@@ -249,6 +250,17 @@ bool ItemData::LoadItems(const std::string& path)
 		return false;	// 数字の列に数字以外が入っている
 	}
 	return true;
+}
+
+std::vector<int> ItemData::GetItemIds(void) const
+{
+	std::vector<int> ids;
+	for (const auto& pair : items_)
+	{
+		ids.push_back(pair.first);
+	}
+	std::sort(ids.begin(), ids.end());
+	return ids;
 }
 
 const ItemMasterData* ItemData::GetItem(int id) const

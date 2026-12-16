@@ -34,6 +34,9 @@ public:
 	// 床の しかけで 流されている とちゅうか
 	bool IsForcedMoving(void) const { return forceDx_ != 0 || forceDy_ != 0; }
 
+	// ダッシュ中か
+	bool IsRunning(void) const { return isRun_; }
+
 	// 段差を とびおりている とちゅうか
 	bool IsJumping(void) const { return jumpFrame_ > 0; }
 

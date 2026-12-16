@@ -1170,4 +1170,8 @@ if __name__ == '__main__':
     make_wild_new.main()
     import make_guide                        # 新しい 要素を おしえてくれる 人（make_breed の あと）
     make_guide.main()
+    import make_grand_palace                 # 大宮殿の 大広間と 四柱・統率者の へや
+    make_grand_palace.main()
+    import make_story_se                     # ストーリーの 効果音（台本が ぜんぶ できてから）
+    make_story_se.main()
     print('done')

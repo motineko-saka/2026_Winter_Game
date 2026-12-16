@@ -156,6 +156,7 @@
     <ClCompile Include="Scr\GameSystem\Object\ObjectBase.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Player\Player.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Shop\ShopData.cpp" />
+    <ClCompile Include="Scr\GameSystem\Object\Stage\FieldSound.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Stage\StageManager.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\BattleScene\BattleScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\BoxScene\BoxScene.cpp" />
@@ -164,6 +165,8 @@
     <ClCompile Include="Scr\GameSystem\Scene\GameScene\GameScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\GemeOverScene\GameOverScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\MapScene\MapScene.cpp" />
+    <ClCompile Include="Scr\GameSystem\Scene\DebugStageScene\DebugStageScene.cpp" />
+    <ClCompile Include="Scr\GameSystem\Scene\DebugMonsterScene\DebugMonsterScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\NovelScene\NovelScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\PauseScene\PauseScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\SaveSlotScene\SaveSlotScene.cpp" />
@@ -178,6 +181,7 @@
     <ClCompile Include="Scr\GameSystem\Object\Monster\MonsterDex.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\DexScene\DexScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Object\Palace\PalaceData.cpp" />
+    <ClCompile Include="Scr\GameSystem\Object\NameFilter\NameFilter.cpp" />
     <ClCompile Include="Scr\GameSystem\Tools\DataChecker.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\NameInputScene\NameInputScene.cpp" />
     <ClCompile Include="Scr\GameSystem\UI\StatRadar.cpp" />
@@ -198,6 +202,7 @@
     <ClInclude Include="Scr\GameSystem\Object\Monster\MonsterDex.h" />
     <ClInclude Include="Scr\GameSystem\Scene\DexScene\DexScene.h" />
     <ClInclude Include="Scr\GameSystem\Object\Palace\PalaceData.h" />
+    <ClInclude Include="Scr\GameSystem\Object\NameFilter\NameFilter.h" />
     <ClInclude Include="Scr\AppSystem\Application\Application.h" />
     <ClInclude Include="Scr\AppSystem\Camera\Camera2D.h" />
     <ClInclude Include="Scr\AppSystem\FpsControl\FpsControl.h" />
@@ -205,6 +210,7 @@
     <ClInclude Include="Scr\Common\Common.h" />
     <ClInclude Include="Scr\Common\Debug.h" />
     <ClInclude Include="Scr\Common\DebugView.h" />
+    <ClInclude Include="Scr\Common\DebugWalk.h" />
     <ClInclude Include="Scr\Common\Quaternion.h" />
     <ClInclude Include="Scr\Common\Vector2.h" />
     <ClInclude Include="Scr\Common\Vector2F.h" />
@@ -229,6 +235,7 @@
     <ClInclude Include="Scr\GameSystem\Object\Player\PlayerParam.h" />
     <ClInclude Include="Scr\GameSystem\Object\Player\PlayerProfile.h" />
     <ClInclude Include="Scr\GameSystem\Object\Shop\ShopData.h" />
+    <ClInclude Include="Scr\GameSystem\Object\Stage\FieldSound.h" />
     <ClInclude Include="Scr\GameSystem\Object\Stage\StageManager.h" />
     <ClInclude Include="Scr\GameSystem\Scene\BattleScene\BattleScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\BoxScene\BoxScene.h" />
@@ -237,6 +244,8 @@
     <ClInclude Include="Scr\GameSystem\Scene\GameScene\GameScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\GemeOverScene\GameOverScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\MapScene\MapScene.h" />
+    <ClInclude Include="Scr\GameSystem\Scene\DebugStageScene\DebugStageScene.h" />
+    <ClInclude Include="Scr\GameSystem\Scene\DebugMonsterScene\DebugMonsterScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\NovelScene\Novel.hpp" />
     <ClInclude Include="Scr\GameSystem\Scene\NovelScene\NovelScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\PauseScene\PauseScene.h" />

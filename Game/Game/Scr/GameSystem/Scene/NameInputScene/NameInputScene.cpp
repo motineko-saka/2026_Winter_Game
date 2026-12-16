@@ -3,6 +3,7 @@
 #include <DxLib.h>
 #include "../SceneManager.h"
 #include "../../UI/UiSkin.h"
+#include "../../Object/NameFilter/NameFilter.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
 #include "../../../AppSystem/Audio/AudioManager.h"
 
@@ -61,6 +62,7 @@ namespace
 	const unsigned int WHITE = 0xFFFFFF;
 	const unsigned int GRAY = 0x888888;
 	const unsigned int ORANGE = 0xFF8800;
+	const unsigned int NG_RED = 0xFF7A6B;
 
 	bool Trg(int key)
 	{
@@ -91,6 +93,7 @@ void NameInputScene::Init(void)
 	cursorY_ = 0;
 	blink_ = 0;
 	finished_ = false;
+	rejected_ = false;
 }
 
 void NameInputScene::Load(void)
@@ -214,6 +217,12 @@ void NameInputScene::InputCell(void)
 		case CMD_ALNUM:		page_ = ALNUM;		sound->PlaySE(SoundID::SE_DECIDE);	break;
 		case CMD_DELETE:	sound->PlaySE(SoundID::SE_CANCEL);	Backspace();	break;
 		case CMD_DECIDE:
+			if (!NameFilter::GetInstance().IsAllowed(NameText()))
+			{
+				rejected_ = true;	// つけられない 名前。画面は とじないで 直してもらう
+				sound->PlaySE(SoundID::SE_CANCEL);
+				return;
+			}
 			sound->PlaySE(SoundID::SE_DECIDE);
 			Finish(true);	// この あと this は 消えている
 			return;
@@ -244,6 +253,7 @@ void NameInputScene::AddChar(const std::string& ch)
 		return;
 	}
 	name_.push_back(ch);
+	rejected_ = false;
 	AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 
 	// いっぱいに なったら「けってい」に カーソルを 移す
@@ -270,12 +280,14 @@ void NameInputScene::ApplyMark(const std::string& mark)
 		if (last == from)
 		{
 			last = to;		// か → が
+			rejected_ = false;
 			AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 			return;
 		}
 		if (last == to)
 		{
 			last = from;	// が → か（もう一度 おすと もどる）
+			rejected_ = false;
 			AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
 			return;
 		}
@@ -285,6 +297,7 @@ void NameInputScene::ApplyMark(const std::string& mark)
 
 void NameInputScene::Backspace(void)
 {
+	rejected_ = false;
 	if (!name_.empty())
 	{
 		name_.pop_back();
@@ -335,7 +348,11 @@ void NameInputScene::Draw(void)
 		const int tw = GetDrawStringWidth(text.c_str(), static_cast<int>(text.size()));
 		DrawString(SX(176) + tw, SY(84), "＿", UiSkin::GOLD);
 	}
-	if (!defaultName_.empty())
+	if (rejected_)
+	{
+		DrawString(SX(176), SY(116), "その なまえは つけられません", NG_RED);
+	}
+	else if (!defaultName_.empty())
 	{
 		const std::string note = "（空のまま けってい すると「" + defaultName_ + "」のまま）";
 		DrawString(SX(176), SY(116), note.c_str(), UiSkin::TEXT_SUB);

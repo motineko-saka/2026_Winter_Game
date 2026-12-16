@@ -1,5 +1,6 @@
 ﻿#include "DataChecker.h"
 #include "../../AppSystem/Audio/SoundTable.h"
+#include "../Object/NameFilter/NameFilter.h"
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
@@ -425,6 +426,7 @@ int DataChecker::Run(const std::string& reportPath)
 	CheckPalaceGimmicks();
 	CheckPalaces();
 	CheckGrandPalace();
+	CheckNgNames();
 	CheckQuizzes();
 	CheckEvents();
 	CheckBallEffects();
@@ -793,6 +795,10 @@ void DataChecker::CheckMoves(void)
 		}
 		moves_.insert(id);
 		const std::string name = Cell(r.cells, 1);
+		if (!FileExists("Data/Sound/SE/Move/" + std::to_string(id) + ".ogg"))
+		{
+			Warn(at, name + "：技の 音 Data/Sound/SE/Move/" + std::to_string(id) + ".ogg が ありません（無音に なります。Tools/make_se.py で 作れます）");
+		}
 		if (ELEMENTS.count(Cell(r.cells, 2)) == 0)
 		{
 			Error(at, name + "：タイプ「" + Cell(r.cells, 2) + "」は ありません（" + Join(ELEMENTS) + "）");
@@ -1491,11 +1497,51 @@ void DataChecker::CheckGrandPalace(void)
 		{
 			Error(At(file, r.line), "トレーナーID " + std::to_string(trainer) + " は Trainer.csv に ありません");
 		}
+		int strong = 0;
+		if (!Cell(r.cells, 4).empty() && (!ParseInt(Cell(r.cells, 4), strong) || trainers_.count(strong) == 0))
+		{
+			Error(At(file, r.line), "ほんきの しょうぶの トレーナーID「" + Cell(r.cells, 4) + "」は Trainer.csv に ありません");
+		}
 		masters += (isMaster != 0) ? 1 : 0;
 	}
 	if (masters != 1)
 	{
 		Error(file, "統率者（4列目が 1）が " + std::to_string(masters) + "人 います（1人に してください）");
+	}
+}
+
+// つけられない 名前の 一覧（なければ 何も 止めないだけ なので、ファイルは なくても よい）
+void DataChecker::CheckNgNames(void)
+{
+	const std::string file = CSV_DIR + "NgName.csv";
+	std::vector<Row> rows;
+	if (!ReadRows(file, rows, false))
+	{
+		return;
+	}
+	for (const Row& r : rows)
+	{
+		const std::string kind = Cell(r.cells, 1);
+		if (kind != "ふくむ" && kind != "おなじ" && kind != "ゆるす")
+		{
+			Error(At(file, r.line), "しらべかた「" + kind + "」は ありません（ふくむ, おなじ, ゆるす）");
+		}
+	}
+
+	// もとの モンスターの 名前まで つけられなく なっていないか
+	NameFilter filter;
+	filter.Load();
+	std::vector<Row> monsters;
+	if (ReadRows(CSV_DIR + "MonsterMaster.csv", monsters, false))
+	{
+		for (const Row& r : monsters)
+		{
+			const std::string ng = filter.FindNgWord(Cell(r.cells, 1));
+			if (!ng.empty())
+			{
+				Error(file, "「" + ng + "」の せいで モンスター「" + Cell(r.cells, 1) + "」の 名前が つけられません（「ゆるす」に 足してください）");
+			}
+		}
 	}
 }
 
@@ -1742,6 +1788,28 @@ void DataChecker::CheckBallEffects(void)
 
 void DataChecker::CheckSounds(void)
 {
+	// あるく 音（FootStep.csv に 書いた 地面の 音が あるか）
+	{
+		const std::string file = "Data/Map/Mapcsv/FootStep.csv";
+		std::vector<Row> rows;
+		ReadRows(file, rows, true);
+		for (const Row& r : rows)
+		{
+			const std::string kind = Cell(r.cells, 0);
+			if (kind != "GROUND" && kind != "OBJECT")
+			{
+				continue;
+			}
+			for (int i = 1; i <= 6; i++)
+			{
+				const std::string path = "Data/Sound/SE/Step/" + Cell(r.cells, 1) + "_" + std::to_string(i) + ".wav";
+				if (!FileExists(path))
+				{
+					Warn(At(file, r.line), "あるく 音「" + path + "」が ありません（無音に なります）");
+				}
+			}
+		}
+	}
 	// 音は SoundTable.cpp に書いてある
 	for (LoadScene scene : ALL_LOAD_SCENES)
 	{
@@ -1954,6 +2022,13 @@ void DataChecker::CheckScript(const std::string& path, const std::string& usedBy
 			if (!argInt(0, v) || items_.count(v) == 0)
 			{
 				Error(at, "アイテム「" + arg(0) + "」は Item.csv に ありません");
+			}
+		}
+		else if (cmd == "se")
+		{
+			if (!FileExists("Data/Sound/SE/Event/" + arg(0) + ".wav"))
+			{
+				Error(at, "効果音「Data/Sound/SE/Event/" + arg(0) + ".wav」が ありません");
 			}
 		}
 		else if (cmd == "chara")

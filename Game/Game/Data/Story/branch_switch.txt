@@ -1,4 +1,5 @@
 // 支部 B1F の そうさばん（シャッターを あける）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
 @if $musaho_shutter_1
 #ナレーション
 シャッターは もう あいている。
@@ -9,6 +10,7 @@
 #{player}
 こういう ボタンは……おすもの ですわよね！\nえいっ！
 @on musaho_shutter_1
+@se shutter
 #ナレーション
 ガシャーン！\nどこかで シャッターが あいた おとが した！
 *fin

@@ -15,6 +15,7 @@
 #include "../../Object/Monster/MonsterDex.h"
 #include "../../Object/Monster/MonsterDaycare.h"
 #include "../MapFade/MapFade.h"
+#include "../../Object/Stage/FieldSound.h"
 #include "../../Object/Palace/PalaceData.h"
 #include "../../Object/Shop/ShopData.h"
 #include "../../Object/NPC/TrainerData.h"
@@ -102,7 +103,7 @@ private:
 	bool SaveGame(void);						// セーブする（成功したらtrue）。保存先は currentSlot_（なければ空きスロット）
 	bool SaveClearData(void);					// クリアしたあとの セーブ（手持ちを 回復して、自分の 部屋から 再開。GameClearScene が よぶ）
 	bool LoadGame(int slot);					// 指定スロットのセーブデータを読み込む（成功したらtrue）
-	void StartBattle(int monsterId, int level);	// バトルシーンを積む
+	void StartBattle(int monsterId, int level, const MonsterInstance* preset = nullptr);	// バトルシーンを積む
 	void StartStory(const std::string& scriptPath, const std::string& scriptText = "");	// scriptText が空でなければ そちらを再生	// ストーリー（ノベルパート）を再生する
 	void OpenShop(int shopId);					// ショップ画面を開く（Event.csv の台本欄「@shop:ID」）
 	void OpenBox(void);							// ボックス画面を開く（Event.csv の台本欄「@box」）
@@ -135,6 +136,7 @@ private:
 	int loadSlot_ = -1;			// 始めるときに読み込むスロット（-1 なら「はじめから」）
 	int currentSlot_ = -1;		// 今のプレイの保存先スロット（-1 なら、最初のセーブで空きスロットを使う）
 	int pendingRematchId_ = -1;		// 再戦で「はい」を選んだトレーナーのID（台本が終わったら勝負を始める。なければ -1）
+	std::shared_ptr<MonsterInstance> debugEnemy_;	// デバッグ：「ためしに たたかう」の あいて（つぎの Update で 始める）
 	int playFrames_ = 0;		// プレイ時間（フレーム数。60で割ると秒）
 
 	Player* player_ = nullptr;
@@ -269,6 +271,7 @@ private:
 	int warpStageId_ = -1;
 	float warpPosX_ = 0.0f;
 	float warpPosY_ = 0.0f;
+	FieldSound fieldSound_;						// あるく 音・マップ移動の 音
 	MapFade::Kind warpKind_ = MapFade::Kind::SHORT;	// フェードの 種類
 	int warpDirX_ = 0;							// 進む 向き（カーテンの 動く 向き）
 	int warpDirY_ = 0;

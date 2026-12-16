@@ -24,6 +24,9 @@
 #include "../../../AppSystem/Camera/Camera2D.h"
 #include "../BattleTransition/BattleTransitionScene.h"
 #include "../../../Common/DebugView.h"
+#include "../../../Common/DebugWalk.h"
+#include "../DebugStageScene/DebugStageScene.h"
+#include "../DebugMonsterScene/DebugMonsterScene.h"
 #include "../../Object/Stage/StageManager.h"
 #include "../../UI/UiSkin.h"
 #include "../NameInputScene/NameInputScene.h"
@@ -501,6 +504,7 @@ void GameScene::Load(void)
 	palaceData_.Load();		// Palace.csv / GrandPalace.csv
 	eventData_.Load();
 	shopData_.Load();
+	fieldSound_.Load("Data/Map/Mapcsv/FootStep.csv");	// あるく 音
 }
 
 void GameScene::LoadEnd(void)
@@ -570,9 +574,13 @@ void GameScene::Update(void)
 		{
 			for (const TrainerSpawn& s : trainerData_.GetSpawns())
 			{
-				if (s.trainerId == rematchId && s.stageId == StageManager::GetInstance()->GetCurrentStageId())
+				// 大宮殿の「ほんきの しょうぶ」は、マップに 立っている 人とは べつの トレーナーID
+				const bool strong = (palaceData_.GetStrongId(s.trainerId) == rematchId);
+				if ((s.trainerId == rematchId || strong) && s.stageId == StageManager::GetInstance()->GetCurrentStageId())
 				{
-					StartTrainerBattle(s);
+					TrainerSpawn foe = s;
+					foe.trainerId = rematchId;
+					StartTrainerBattle(foe);
 					return;
 				}
 			}
@@ -597,6 +605,13 @@ void GameScene::Update(void)
 		{
 			flags_.On(PalaceData::RosarioFlag(p.id));
 		}
+	}
+
+	// デバッグ：F2 で「どこでも はいれる モード」を 入れる／切る（Common/DebugWalk.h）
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_F2))
+	{
+		DebugWalk::Toggle();
+		AudioManager::GetInstance()->PlaySE(DebugWalk::IsOn() ? SoundID::SE_DECIDE : SoundID::SE_CANCEL);
 	}
 #endif
 
@@ -657,6 +672,13 @@ void GameScene::Update(void)
 		pause->SetDex(&dex_);				// メニューの「ずかん」で開けるように
 		pause->SetPlayerInfo(money_, palaceData_.SyncRosarioFlags(flags_), palaceData_.GetRequiredRosarios());
 		pause->SetPlayTime(playFrames_ / 60);	// 「トレーナー」画面の プレイじかん
+		{
+			// 「トレーナー」画面の しょうごう
+			const int masterId = palaceData_.GetGrandMasterId();
+			const int strongId = palaceData_.GetStrongId(masterId);
+			if (strongId > 0 && defeatedTrainers_.count(strongId) > 0)	{ pause->SetTitle("しんの グランドマスター"); }
+			else if (defeatedTrainers_.count(masterId) > 0)				{ pause->SetTitle("グランドマスター"); }
+		}
 		pause->SetObjective(GetObjectiveText());	// メニューに「つぎの もくてき」
 		pause->SetOnRepel([this](int steps)			// まよけの おふだ
 			{
@@ -681,6 +703,40 @@ void GameScene::Update(void)
 	{
 		SceneManager::GetInstance()->PushScene(std::make_shared<MapScene>());
 	}
+
+#ifdef _DEBUG
+	// デバッグ：F5 で「モンスター へんしゅう」
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_F5))
+	{
+		SceneManager::GetInstance()->PushScene(std::make_shared<DebugMonsterScene>(&monsterData_, &itemData_, &monsterParty_,
+			[this](const MonsterInstance& enemy) { debugEnemy_ = std::make_shared<MonsterInstance>(enemy); }));
+		return;
+	}
+	if (debugEnemy_ != nullptr)
+	{
+		const std::shared_ptr<MonsterInstance> enemy = debugEnemy_;
+		debugEnemy_ = nullptr;
+		if (battle_ == nullptr && monsterParty_.HasAlive())
+		{
+			StartBattle(enemy->monsterId, enemy->level, enemy.get());
+			return;
+		}
+	}
+
+	// デバッグ：F4 で「ばしょ いちらん」（ぜんぶの 町・道・建物の 中へ とべる）
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_F4))
+	{
+		SceneManager::GetInstance()->PushScene(std::make_shared<DebugStageScene>(
+			[this](int stageId, int tileX, int tileY)
+			{
+				StageManager* sm = StageManager::GetInstance();
+				const float x = static_cast<float>(tileX * sm->GetChipSizeX() + sm->GetChipSizeX() / 2);
+				const float y = static_cast<float>(tileY * sm->GetChipSizeY() + sm->GetChipSizeY() / 2);
+				StartWarp(stageId, x, y, MapFade::KindOf(sm->GetCurrentStageId(), stageId));
+			}));
+		return;
+	}
+#endif
 
 	// ストーリーを再生（テスト用：Nキー。本番ではマップのイベントやNPCから StartStory を呼ぶ）
 	//if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_N))
@@ -710,6 +766,10 @@ void GameScene::Update(void)
 			return;
 		}
 	}
+
+	// あるく 音（地面の チップで かわる。FootStep.csv）
+	fieldSound_.UpdateStep(static_cast<float>(player_->GetWorldPosX()), static_cast<float>(player_->GetWorldPosY()),
+		player_->IsRunning(), player_->IsForcedMoving(), player_->IsJumping(), StageManager::GetInstance()->IsSurfing());
 
 	// うごく トレーナー（あたりを 見まわす・いったり きたり・うろうろ）
 	UpdateTrainerMoves();
@@ -741,7 +801,7 @@ void GameScene::Update(void)
 			{
 				arrivalName_ = townName;
 				arrivalTimer_ = ARRIVAL_FRAMES;
-				AudioManager::GetInstance()->PlaySE(SoundID::SE_ITEM);
+				FieldSound::Play("town_first");
 			}
 		}
 
@@ -752,6 +812,10 @@ void GameScene::Update(void)
 		if (!name.empty() && name != stageName_ && arrivalTimer_ <= 0)
 		{
 			stageNameTimer_ = STAGE_NAME_FRAMES;	// 到着の 演出を 出すときは 小さい 地名は 出さない
+			if (MapScene::IsTown(lastStageId_) && !stageName_.empty())
+			{
+				FieldSound::Play("town");		// 町に もどってきた
+			}
 		}
 		if (!name.empty())
 		{
@@ -805,10 +869,16 @@ void GameScene::Update(void)
 
 	// エンカウント判定(指定チップを踏んだ時に確率で遭遇)
 	// 戦えるモンスターがいない／バトル結果の処理待ちのときは判定しない
+	//（デバッグの「どこでも はいれる モード」の あいだは、話しかけた ときだけ）
 	if (battle_ == nullptr && monsterParty_.HasAlive())
 	{
 		// 隣のトレーナーに話しかけたら勝負（宮殿の主など、視線0のトレーナーはこれでだけ始まる）
 		if (CheckTrainerTalk())
+		{
+			return;
+		}
+
+		if (DebugWalk::IsOn())
 		{
 			return;
 		}
@@ -866,6 +936,14 @@ void GameScene::Draw(void)
 		DrawBox(cam->WorldToScreenX(static_cast<int>(px - 12.0f)), cam->WorldToScreenY(static_cast<int>(py + 0.0f)),
 			cam->WorldToScreenX(static_cast<int>(px + 12.0f)), cam->WorldToScreenY(static_cast<int>(py + 15.0f)),
 			blocked ? 0xff0000 : 0x00ffff, FALSE);
+	}
+#endif
+
+#ifdef _DEBUG
+	// デバッグ：「どこでも はいれる モード」の しるし（F3 で 消しても これは のこす）
+	if (DebugWalk::IsOn())
+	{
+		DrawString(10, Application::SCREEN_SIZE_Y - 34, "[DEBUG] どこでも はいれる（F2：おわり　F4：ばしょ いちらん）", 0xff7878);
 	}
 #endif
 
@@ -935,10 +1013,14 @@ void GameScene::Release(void)
 	monsterData_.Release();
 }
 
-void GameScene::StartBattle(int monsterId, int level)
+void GameScene::StartBattle(int monsterId, int level, const MonsterInstance* preset)
 {
 	battle_ = std::make_shared<BattleScene>();
 	battle_->Setup(&monsterData_, &monsterParty_, monsterId, level);
+	if (preset != nullptr)
+	{
+		battle_->SetWildInstance(*preset);
+	}
 	battle_->SetItems(&itemData_, &inventory_);		// バッグを使えるようにする
 	battle_->SetBox(&monsterBox_);					// 手持ちが満員のときの捕獲先（ボックス）
 	battle_->SetDex(&dex_);							// 図鑑に記録する
@@ -1016,6 +1098,7 @@ bool GameScene::OnStoryCommand(const std::string& name, const std::vector<std::s
 		if (csx > 0 && csy > 0 && sm->IsWaterTile(tx, ty))
 		{
 			sm->SetSurfing(true);
+			FieldSound::Play("surf_on");
 			player_->SetWorldPos(static_cast<float>(tx * csx + csx / 2), static_cast<float>(ty * csy + csy / 2));
 			Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
 		}
@@ -1556,6 +1639,7 @@ bool GameScene::StoryActorCommand(const std::string& name, const std::vector<std
 	if (name == "emote")
 	{
 		const std::string mark = arg(1).empty() ? "!" : arg(1);
+		FieldSound::PlayEmote(mark);
 		if (arg(0) == "player")
 		{
 			playerEmote_ = mark;
@@ -1756,6 +1840,18 @@ void GameScene::CheckBattleResult(void)
 			{
 				StartStory(palace->winScript);		// 「ロザリオを てにいれた！」などの演出
 			}
+		}
+
+		// 大宮殿の「ほんきの しょうぶ」に はじめて 勝った：ごほうび（Tools/make_grand_palace.py）
+		if (palaceData_.IsStrongTrainer(trainerId))
+		{
+			StartStory("Data/Story/grand_strong_" + std::to_string(trainerId) + ".txt");
+		}
+
+		// 守護者の四柱に 勝ったら、おくの とびらが ひらく（FlagTile.csv。Tools/make_grand_palace.py）
+		if (palaceData_.IsGrandPalaceTrainer(trainerId) && trainerId != palaceData_.GetGrandMasterId())
+		{
+			StartStory("", "@se stone_door\n#ナレーション\nゴゴゴゴ……\\nおくの とびらが ひらいた！\n");
 		}
 
 		// 統率者（グランドマスター）に勝ったら、ゲームクリアへ
@@ -2192,6 +2288,16 @@ bool GameScene::LoadGame(int slot)
 
 	// 進行状態を反映する
 	StageManager::GetInstance()->ChangeStage(stageId);
+	if (stageId == 5)
+	{
+		// 大宮殿の 大広間は みじかく なった：まえの ひろい 大宮殿の おくで セーブしていたら、入り口に もどす
+		StageManager* sm = StageManager::GetInstance();
+		if (sm->IsBlocked(static_cast<float>(posX), static_cast<float>(posY)))
+		{
+			posX = 10 * sm->GetChipSizeX() + sm->GetChipSizeX() / 2;
+			posY = 24 * sm->GetChipSizeY() + sm->GetChipSizeY() / 2;
+		}
+	}
 	player_->SetWorldPos(static_cast<float>(posX), static_cast<float>(posY));
 	money_ = money;
 	defeatedTrainers_ = defeated;
@@ -2387,10 +2493,45 @@ std::string GameScene::BuildRematchScript(int trainerId) const
 	const std::string decline = (trainer != nullptr && !trainer->rematchDeclineMessage.empty())
 		? trainer->rematchDeclineMessage : "そうか。また いつでも かかってきな！";
 
+	// 大宮殿の 四柱・統率者：クリア後は「ほんきの しょうぶ」も えらべる
+	const int strongId = palaceData_.GetStrongId(trainerId);
+	const TrainerMasterData* strong = (strongId > 0) ? trainerData_.GetTrainer(strongId) : nullptr;
+	const int masterId = palaceData_.GetGrandMasterId();
+	const bool showStrong = (strong != nullptr && defeatedTrainers_.count(masterId) > 0);
+
 	std::string s;
 	s += "#" + speaker + "\n";
 	s += ask + "\n";
-	s += "@choice \"はい\" yes \"いいえ\" no\n";
+	if (showStrong)
+	{
+		// 統率者の ほんきは、四柱 ぜんいんの ほんきに 勝ってから
+		bool ready = true;
+		if (trainerId == masterId)
+		{
+			for (int id : palaceData_.GetGrandPalaceTrainerIds())
+			{
+				const int other = palaceData_.GetStrongId(id);
+				ready = ready && (id == masterId || other <= 0 || defeatedTrainers_.count(other) > 0);
+			}
+		}
+		s += "@choice \"ほんきの しょうぶ\" strong \"ふつうの しょうぶ\" yes \"やめる\" no\n";
+		s += "*strong\n";
+		s += "#" + speaker + "\n";
+		if (ready)
+		{
+			s += (strong->rematchMessage.empty() ? "では ほんきで いこう！" : strong->rematchMessage) + "\n";
+			s += "@rematch " + std::to_string(strongId) + "\n";
+		}
+		else
+		{
+			s += (strong->rematchDeclineMessage.empty() ? "まずは 四柱の ほんきを こえて きなさい。" : strong->rematchDeclineMessage) + "\n";
+		}
+		s += "@jump fin\n";
+	}
+	else
+	{
+		s += "@choice \"はい\" yes \"いいえ\" no\n";
+	}
 	s += "*yes\n";
 	s += "@rematch " + std::to_string(trainerId) + "\n";
 	s += "@jump fin\n";
@@ -2625,7 +2766,7 @@ std::string GameScene::BuildHatchScript(int partyIndex)
 	const std::string id = std::to_string(mon->monsterId);
 	std::string s;
 	s += "#ナレーション\nおや……？　タマゴの ようすが……！\n";
-	s += "@cry " + id + "\n";
+	s += "@se hatch\n@cry " + id + "\n";
 	s += "#ナレーション\nタマゴから " + mon->nickname + "が うまれた！\n";
 	if (mon->shiny)
 	{
@@ -2795,6 +2936,10 @@ bool GameScene::CheckEvents(void)
 		if (e.stageId != stageId || !IsEventActive(e))
 		{
 			continue;
+		}
+		if (DebugWalk::IsOn() && e.trigger != EventTrigger::ACTION)
+		{
+			continue;	// デバッグ：ふんだだけ・入っただけで 始まる 話は 始めない
 		}
 
 		bool fire = false;
@@ -3113,6 +3258,9 @@ void GameScene::StartWarp(int stageId, float x, float y, MapFade::Kind kind)
 	player_->GetFacingStep(warpDirX_, warpDirY_);
 	warpPhase_ = WarpPhase::FADE_OUT;
 	warpTimer_ = 0;
+	const float footX = static_cast<float>(player_->GetWorldPosX());
+	const float footY = static_cast<float>(player_->GetWorldPosY());
+	FieldSound::Play(FieldSound::DepartSe(StageManager::GetInstance()->GetCurrentStageId(), stageId, kind, fieldSound_.GroundAt(footX, footY)));
 }
 
 void GameScene::UpdateWarp(void)
@@ -3133,6 +3281,8 @@ void GameScene::UpdateWarp(void)
 			prevFramePosX_ = warpPosX_;
 			prevFramePosY_ = warpPosY_;
 			hasStepBack_ = false;
+			fieldSound_.Reset(static_cast<float>(player_->GetWorldPosX()), static_cast<float>(player_->GetWorldPosY()));
+			FieldSound::Play(FieldSound::ArriveSe(warpStageId_, warpKind_));
 			Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
 			warpPhase_ = WarpPhase::FADE_IN;
 			warpTimer_ = 0;
@@ -3286,6 +3436,10 @@ void GameScene::UpdateSurf(void)
 	if (sm->IsSurfing() != water)
 	{
 		sm->SetSurfing(water);
+		if (!water)
+		{
+			FieldSound::Play("surf_off");		// 陸に あがった
+		}
 	}
 }
 
@@ -3415,6 +3569,7 @@ bool GameScene::CheckLockedDoor(void)
 	{
 		return false;
 	}
+	FieldSound::Play("locked");
 	StartStory("", BuildLockedDoorScript(sm->GetCurrentStageId(), tx, ty));
 	return true;
 }

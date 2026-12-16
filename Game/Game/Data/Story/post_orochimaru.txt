@@ -1,15 +1,19 @@
 // イワネの どうくつ B1F：ぬまの りゅう オロチマル（Lv60。クリア後）
 //   つかまえるまで きえない（たおしても また たたかえる）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+@se swamp
 #ナレーション
 どくの ぬまが ぶくぶくと あわだっている……
 #{player}
 まえに きた ときは、こんな ぬま\nありませんでした わよね……？
+@se swamp
 #ナレーション
 ぬまの そこから いくつもの くびが もちあがった！
 @battle 119 60
 @if battle_result == 3 caught
 @if battle_result == 1 beat
 @if battle_result == 0 lost
+@se swamp
 #ナレーション
 おおきな かげは ぬまの そこで こちらを みている……
 @jump fin
@@ -21,8 +25,10 @@
 くびが たくさん……。\nなでる ては ふたつしか ありませんのに、こまりましたわ。
 @jump fin
 *beat
+@se swamp
 #ナレーション
 オロチマルは ぬまの そこへ しずんでいった……
+@se swamp
 #ナレーション
 ぬまは まだ あわだっている。\nしらべれば また あえそうだ。
 @jump fin

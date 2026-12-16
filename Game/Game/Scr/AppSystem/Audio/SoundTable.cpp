@@ -24,6 +24,11 @@ namespace SoundTable_Title
 	const SoundTableMap Table =
 	{
 		{ SoundID::BGM_TITLE,	{ "Data/Sound/BGM/title.ogg",	100, true } },
+		{ SoundID::SE_TITLE_GLINT,	{ "Data/Sound/SE/title_glint.wav",	70 } },
+		{ SoundID::SE_TITLE_FLASH,	{ "Data/Sound/SE/title_flash.wav",	85 } },
+		{ SoundID::SE_TITLE_LOGO,	{ "Data/Sound/SE/title_logo.wav",	80 } },
+		{ SoundID::SE_TITLE_SLIDE,	{ "Data/Sound/SE/title_slide.wav",	45 } },
+		{ SoundID::SE_TITLE_START,	{ "Data/Sound/SE/title_start.wav",	100 } },
 	};
 }
 
@@ -53,6 +58,17 @@ namespace SoundTable_Battle
 		{ SoundID::SE_HIT_WEAK,			{ "Data/Sound/SE/hit_weak.wav",			100 } },
 		{ SoundID::SE_FAINT,			{ "Data/Sound/SE/faint.wav",			90 } },
 		{ SoundID::SE_CATCH,			{ "Data/Sound/SE/catch.wav",			90 } },
+		{ SoundID::SE_STAT_UP,			{ "Data/Sound/SE/stat_up.wav",		90 } },
+		{ SoundID::SE_STAT_UP2,			{ "Data/Sound/SE/stat_up2.wav",		90 } },
+		{ SoundID::SE_STAT_DOWN,		{ "Data/Sound/SE/stat_down.wav",		90 } },
+		{ SoundID::SE_STAT_DOWN2,		{ "Data/Sound/SE/stat_down2.wav",		90 } },
+		{ SoundID::SE_ST_POISON,		{ "Data/Sound/SE/st_poison.wav",		90 } },
+		{ SoundID::SE_ST_SLEEP,			{ "Data/Sound/SE/st_sleep.wav",		90 } },
+		{ SoundID::SE_ST_BURN,			{ "Data/Sound/SE/st_burn.wav",		90 } },
+		{ SoundID::SE_ST_DREAM,			{ "Data/Sound/SE/st_dream.wav",		90 } },
+		{ SoundID::SE_ST_COLD,			{ "Data/Sound/SE/st_cold.wav",		90 } },
+		{ SoundID::SE_ST_PARALYSIS,		{ "Data/Sound/SE/st_paralysis.wav",		90 } },
+		{ SoundID::SE_ST_CURE,			{ "Data/Sound/SE/st_cure.wav",		90 } },
 	};
 }
 
@@ -126,7 +142,7 @@ namespace SoundTable
 			{ 3, SoundID::BGM_FIELD_3 },
 			{ 4, SoundID::BGM_FIELD_4 },
 			{ 16, SoundID::BGM_CITY }, { 18, SoundID::BGM_CITY }, { 22, SoundID::BGM_CITY }, { 23, SoundID::BGM_CITY },
-			{ 5, SoundID::BGM_GRAND_PALACE },
+			{ 5, SoundID::BGM_GRAND_PALACE }, { 86, SoundID::BGM_GRAND_PALACE }, { 87, SoundID::BGM_GRAND_PALACE }, { 88, SoundID::BGM_GRAND_PALACE }, { 89, SoundID::BGM_GRAND_PALACE }, { 90, SoundID::BGM_GRAND_PALACE },	// 大広間と 四柱・統率者の 間
 			{ 28, SoundID::BGM_CAVE }, { 29, SoundID::BGM_CAVE }, { 79, SoundID::BGM_CAVE }, { 80, SoundID::BGM_CAVE },
 			{ 46, SoundID::BGM_RUINS }, { 47, SoundID::BGM_RUINS }, { 48, SoundID::BGM_RUINS },
 			{ 59, SoundID::BGM_MANSION }, { 69, SoundID::BGM_MANSION },

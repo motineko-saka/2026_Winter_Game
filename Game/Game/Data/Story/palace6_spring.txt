@@ -1,4 +1,6 @@
 // おんせん（回復）
+// @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+@se hot_spring
 #ナレーション
 あたたかい おんせんだ。\nモンスターたちを つからせて あげた。
 @heal

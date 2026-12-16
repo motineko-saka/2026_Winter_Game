@@ -921,6 +921,18 @@ std::vector<int> MonsterData::GetMonsterIds(void) const
 	return ids;
 }
 
+std::vector<int> MonsterData::GetMoveIds(void) const
+{
+	std::vector<int> ids;
+	ids.reserve(moves_.size());
+	for (const auto& pair : moves_)
+	{
+		ids.push_back(pair.first);
+	}
+	std::sort(ids.begin(), ids.end());
+	return ids;
+}
+
 const MonsterMasterData* MonsterData::GetMonster(int id) const
 {
 	auto it = monsters_.find(id);
