@@ -42,7 +42,7 @@
 5,Data/Image/Battle/bg_indoor.png,大宮殿（グランド・パレス）
 6,Data/Image/Battle/bg_indoor.png,06_home_1f
 7,Data/Image/Battle/bg_indoor.png,07_lab
-8,Data/Image/Battle/bg_indoor.png,黒宝の聖堂
+8,Data/Image/Battle/bg_indoor.png,カミシロの チャペル
 9,Data/Image/Battle/bg_indoor.png,09_kamishiro_shop
 10,Data/Image/Battle/bg_indoor.png,10_shimoumi_house_elder
 11,Data/Image/Battle/bg_indoor.png,11_shimoumi_house_sister
@@ -100,15 +100,19 @@
 54,Data/Image/Battle/bg_palace_blade.png,ブレイドの宮殿,PALACE_BLADE
 55,Data/Image/Battle/bg_palace_waltz.png,ワルツの宮殿,PALACE_WALTZ
 56,Data/Image/Battle/bg_palace_setoka.png,セトカの宮殿,PALACE_SETOKA
-# ---- ストーリー・ムサホー団の アジト（Tools/make_story.py） ----
-81,Data/Image/Battle/bg_hideout.png,ムサホー団 トモノ支部,
-82,Data/Image/Battle/bg_hideout.png,ムサホー団 トモノ支部 B1F,
-83,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B1F,
-84,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B2F,
-85,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B3F,
 # ---- 大宮殿の 間（Tools/make_grand_palace.py） ----
 86,Data/Image/Battle/bg_palace_homura.png,ほのおの間,
 87,Data/Image/Battle/bg_palace_minamo.png,みずの間,
 88,Data/Image/Battle/bg_palace_hayate.png,かぜの間,
 89,Data/Image/Battle/bg_palace_yumeno.png,ゆめの間,
 90,Data/Image/Battle/bg_palace_master.png,統率者の間,
+# ---- ストーリー・ムサホー団の アジト（Tools/make_story.py） ----
+81,Data/Image/Battle/bg_hideout.png,ムサホー団 トモノ支部,
+82,Data/Image/Battle/bg_hideout.png,ムサホー団 トモノ支部 B1F,
+83,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B1F,
+84,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B2F,
+85,Data/Image/Battle/bg_hideout.png,ムサホー団 本部 B3F,
+# ---- 黒宝の聖堂（Tools/make_kokuhou.py） ----
+91,Data/Image/Battle/bg_palace_kokuhou.png,黒宝の聖堂,
+# ---- セトカシティの ラーメン屋（Tools/make_ramen.py） ----
+92,Data/Image/Battle/bg_indoor.png,ラーメン屋

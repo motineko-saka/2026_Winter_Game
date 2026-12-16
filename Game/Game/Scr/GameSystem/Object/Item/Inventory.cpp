@@ -1,5 +1,6 @@
 ﻿#include "Inventory.h"
 #include "ItemData.h"
+#include "../../../Common/DebugItem.h"
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
@@ -94,12 +95,32 @@ bool Inventory::Remove(int itemId, int count)
 		return false;
 	}
 
+	if (DebugItem::IsInfinite())
+	{
+		return true;	// デバッグ：つかっても へらない
+	}
+
 	it->second -= count;
 	if (it->second <= 0)
 	{
 		items_.erase(it);	// 0個になったら一覧から消す
 	}
 	return true;
+}
+
+void Inventory::SetCount(int itemId, int count)
+{
+	if (itemId <= 0)
+	{
+		return;
+	}
+	if (count <= 0)
+	{
+		items_.erase(itemId);
+		return;
+	}
+	const int maxCount = COUNT_MAX;
+	items_[itemId] = std::min(maxCount, count);
 }
 
 int Inventory::GetCount(int itemId) const

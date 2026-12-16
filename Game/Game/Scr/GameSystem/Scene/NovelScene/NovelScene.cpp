@@ -33,6 +33,7 @@ void NovelScene::Setup(const std::string& scriptPath, const MonsterData* data, M
 	items_ = items;
 	inventory_ = inventory;
 	flags_ = flags;
+	flagsBefore_ = (flags != nullptr) ? std::make_shared<GameFlags>(*flags) : nullptr;	// 全滅したら ここに もどす
 }
 
 void NovelScene::Init(void)
@@ -75,6 +76,9 @@ void NovelScene::Init(void)
 		{
 			AudioManager::GetInstance()->PlaySeFile("Data/Sound/SE/Event/" + name + ".wav", 90);
 		};
+
+	// 台本の @bgm・@bgmstop
+	novel_.onBgm = [this](const std::string& name) { return PlayStoryBgm(name); };
 
 	novel_.SetCommandHandler([this](const std::string& name, const std::vector<std::string>& args)
 		{
@@ -171,6 +175,21 @@ void NovelScene::Update(void)
 			novel_.SetVar("party_count", party_->GetCount());
 		}
 		battle_.reset();
+
+		// 全滅した：台本は ここで おわり。フィールドに もどって、最後に 回復した 場所へ もどされる
+		if (result == BattleScene::Result::LOSE && onDefeat_ && !continueOnLose_)
+		{
+			if (flags_ != nullptr && flagsBefore_ != nullptr)
+			{
+				*flags_ = *flagsBefore_;	// とちゅうで 立てた フラグを もどす（もういちど いどめるように）
+			}
+			const std::function<void(void)> onDefeat = onDefeat_;
+			SceneManager::GetInstance()->PopScene();
+			onDefeat();
+			return;	// PopScene後は this を触らない
+		}
+		flagsBefore_.reset();	// 1つめの バトルを こえた：その 記録（フラグ）は、つぎの バトルで 負けても のこす
+		PlayStoryBgm(storyBgm_);	// 勝利の 曲から、場面の 曲に もどす
 		novel_.Wait(0);	// 待ち状態を解除して、@battle の次の行から再開する
 	}
 
@@ -192,6 +211,36 @@ void NovelScene::Release(void)
 {
 	novel_.ReleaseAssets();
 	battle_.reset();
+}
+
+bool NovelScene::PlayStoryBgm(const std::string& name)
+{
+	AudioManager* audio = AudioManager::GetInstance();
+	storyBgm_ = name;
+	if (name.empty())
+	{
+		audio->StopBGM(AudioManager::BGM_FADE);
+		return true;
+	}
+	SoundID id = SoundID::NONE;
+	if (name == "back")
+	{
+		if (!fieldBgm_)
+		{
+			return true;
+		}
+		id = fieldBgm_();
+	}
+	else
+	{
+		id = SoundTable::FindBgm(name);
+	}
+	if (id == SoundID::NONE)
+	{
+		return false;
+	}
+	audio->PlayBGM(id, AudioManager::BGM_FADE);
+	return true;
 }
 
 bool NovelScene::OnCommand(const std::string& name, const std::vector<std::string>& args)
@@ -360,7 +409,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 	{
 		party_->HealAll(*data_);
 		AudioManager::GetInstance()->PlaySE(SoundID::SE_HEAL);
-		if (onHeal_)
+		if (onHeal_ && !hadBattle_)	// バトルの あとの 回復は、その場の 手当てなので 復活地点は かえない
 		{
 			onHeal_();
 		}
@@ -374,6 +423,8 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		{
 			return false;
 		}
+		hadBattle_ = true;
+		continueOnLose_ = false;
 		battle_ = std::make_shared<BattleScene>();
 		battle_->Setup(data_, party_, std::atoi(args[0].c_str()), std::atoi(args[1].c_str()));
 		battle_->SetItems(items_, inventory_);
@@ -396,7 +447,7 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		return true;
 	}
 
-	// @trainer トレーナーID  （はかせとの お試しバトルなど。負けても全滅あつかいにはならない）
+	// @trainer トレーナーID  [continue]  （continue を つけると、負けても 台本が つづく：はかせとの お試しバトル）
 	if (name == "trainer")
 	{
 		if (args.empty() || trainers_ == nullptr || !party_->HasAlive())
@@ -408,6 +459,8 @@ bool NovelScene::OnCommand(const std::string& name, const std::vector<std::strin
 		{
 			return false;	// Trainer.csv にないID（警告に記録される）
 		}
+		hadBattle_ = true;
+		continueOnLose_ = (args.size() > 1 && args[1] == "continue");
 		battle_ = std::make_shared<BattleScene>();
 		battle_->SetupTrainer(data_, party_, trainer);
 		battle_->SetItems(items_, inventory_);

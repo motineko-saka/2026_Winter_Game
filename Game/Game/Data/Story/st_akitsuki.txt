@@ -1,10 +1,13 @@
 // 本部の おり：あきの けもの アキツキ（Lv42）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_tender
 @se unlock
 #ナレーション
 ズボラが おいていった かぎで おりを あけた！
 #{player}
 さあ、もう じゆう ですわ。\nよく がまん しましたわね。
+@bgm ev_crisis
 @se appear
 #ナレーション
 あきの けもの アキツキが とびだしてきた！\nその めが つきの ように ひかった！
@@ -16,6 +19,7 @@
 アキツキは おりの まえで こちらを じっと みている……。
 @jump fin
 *caught
+@bgm ev_tender
 @on akitsuki_done
 #ナレーション
 あきの けもの アキツキを つかまえた！
@@ -23,6 +27,7 @@
 ようこそ、わたくしの 宝者さん。\nつきよの おさんぽ、こんど いっしょに しましょうね。
 @jump fin
 *beat
+@bgm ev_tender
 @on akitsuki_done
 @se vanish
 #ナレーション

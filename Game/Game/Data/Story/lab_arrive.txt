@@ -1,4 +1,6 @@
 // はかせの けんきゅうじょに はじめて 入ったとき（AUTO。モンスターを もらう前に 1回だけ）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_hakase
 #{player}
 ごきげんよう！　{player}、ただいま まいりましたわ！
 @chara hakase hakase right

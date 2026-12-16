@@ -97,6 +97,21 @@ namespace SoundTable_Extra
 		{ SoundID::BGM_BATTLE_MASTER, { "Data/Sound/BGM/battle_master.ogg", 100, true } },
 		{ SoundID::BGM_BATTLE_CHAMPION, { "Data/Sound/BGM/battle_champion.ogg", 100, true } },
 		{ SoundID::BGM_BATTLE_LEGEND, { "Data/Sound/BGM/battle_legend.ogg", 100, true } },
+		// ストーリーの 曲（台本の @bgm）
+		{ SoundID::BGM_EV_MUSAHO, { "Data/Sound/BGM/ev_musaho.ogg", 100, true } },
+		{ SoundID::BGM_EV_GASATSU, { "Data/Sound/BGM/ev_gasatsu.ogg", 100, true } },
+		{ SoundID::BGM_EV_ZUBORA, { "Data/Sound/BGM/ev_zubora.ogg", 100, true } },
+		{ SoundID::BGM_EV_VANDAL, { "Data/Sound/BGM/ev_vandal.ogg", 100, true } },
+		{ SoundID::BGM_EV_SEBAS, { "Data/Sound/BGM/ev_sebas.ogg", 100, true } },
+		{ SoundID::BGM_EV_CRISIS, { "Data/Sound/BGM/ev_crisis.ogg", 100, true } },
+		{ SoundID::BGM_EV_MYSTERY, { "Data/Sound/BGM/ev_mystery.ogg", 100, true } },
+		{ SoundID::BGM_EV_TENDER, { "Data/Sound/BGM/ev_tender.ogg", 100, true } },
+		{ SoundID::BGM_EV_DREAM, { "Data/Sound/BGM/ev_dream.ogg", 100, true } },
+		{ SoundID::BGM_EV_COMICAL, { "Data/Sound/BGM/ev_comical.ogg", 100, true } },
+		{ SoundID::BGM_EV_HAKASE, { "Data/Sound/BGM/ev_hakase.ogg", 100, true } },
+		{ SoundID::BGM_EV_RASETSU, { "Data/Sound/BGM/ev_rasetsu.ogg", 100, true } },
+		{ SoundID::BGM_EV_TRIUMPH, { "Data/Sound/BGM/ev_triumph.ogg", 100, true } },
+		{ SoundID::BGM_EV_STREAM, { "Data/Sound/BGM/ev_stream.ogg", 100, true } },
 	};
 }
 
@@ -134,6 +149,27 @@ namespace SoundTable
 		return nullptr;
 	}
 
+	SoundID FindBgm(const std::string& name)
+	{
+		const std::string path = "Data/Sound/BGM/" + name + ".ogg";
+		for (LoadScene scene : ALL_LOAD_SCENES)
+		{
+			const SoundTableMap* table = GetTable(scene);
+			if (table == nullptr)
+			{
+				continue;
+			}
+			for (const auto& pair : *table)
+			{
+				if (pair.second.path == path)
+				{
+					return pair.first;
+				}
+			}
+		}
+		return SoundID::NONE;
+	}
+
 	SoundID GetFieldBgm(int stageId, int townId)
 	{
 		// ステージ専用の曲（増やすときはここに足す。下の「町」「宮殿」より 先に 見る）
@@ -143,6 +179,8 @@ namespace SoundTable
 			{ 4, SoundID::BGM_FIELD_4 },
 			{ 16, SoundID::BGM_CITY }, { 18, SoundID::BGM_CITY }, { 22, SoundID::BGM_CITY }, { 23, SoundID::BGM_CITY },
 			{ 5, SoundID::BGM_GRAND_PALACE }, { 86, SoundID::BGM_GRAND_PALACE }, { 87, SoundID::BGM_GRAND_PALACE }, { 88, SoundID::BGM_GRAND_PALACE }, { 89, SoundID::BGM_GRAND_PALACE }, { 90, SoundID::BGM_GRAND_PALACE },	// 大広間と 四柱・統率者の 間
+			{ 91, SoundID::BGM_FIELD_4 },	// 黒宝の聖堂（宮殿と おなじ おごそかな 曲）
+			{ 92, SoundID::BGM_CITY },	// セトカシティの ラーメン屋
 			{ 28, SoundID::BGM_CAVE }, { 29, SoundID::BGM_CAVE }, { 79, SoundID::BGM_CAVE }, { 80, SoundID::BGM_CAVE },
 			{ 46, SoundID::BGM_RUINS }, { 47, SoundID::BGM_RUINS }, { 48, SoundID::BGM_RUINS },
 			{ 59, SoundID::BGM_MANSION }, { 69, SoundID::BGM_MANSION },

@@ -1,8 +1,10 @@
 // クリア後：また あえる つみを くらう おにがみ ラセツ（Lv60）。つかまえるまで きえない
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_rasetsu
 @se evil
 #ナレーション
-ゆかに おにの しるしが あかく うかんでいる……
+もんしょうの うえに おにの しるしが あかく うかんでいる……
 #{player}
 この けはい……。\nまた おあい できますのね。
 @choice "ちかづく" go "やめておく" fin
@@ -17,6 +19,7 @@
 @if battle_result == 0 lost
 @jump fin
 *caught
+@bgm ev_tender
 #ナレーション
 つみを くらう おにがみ ラセツを つかまえた！
 #{player}

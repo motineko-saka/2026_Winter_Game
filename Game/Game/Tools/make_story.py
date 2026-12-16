@@ -234,8 +234,8 @@ def main():
     add(GRAND, 0, 0, 'AUTO', 'got_starter&!st_b1', S + 'st_b1_grand.txt', 1)
     # 2. 3ばんどうろ：セバス 1
     add(30, 0, 0, 'AUTO', 'rosario>=1&!st_rival1', S + 'st_rival1.txt', 1)
-    # 3. カミシロタウン：黒宝が うばわれる
-    add(3, 0, 0, 'AUTO', 'st_b1&rosario>=1&!st_b3', S + 'st_b3_kamishiro.txt', 1)
+    # 3. カミシロタウン：ひめいが きこえる（黒宝が うばわれる 話は 聖堂の 中＝ステージ 91。Tools/make_kokuhou.py）
+    add(3, 0, 0, 'AUTO', 'st_b1&rosario>=1&!st_b3', S + 'st_b3_call.txt', 1)
     # 4. トモノタウンの あきや（支部）
     add(TOMONO, TOMONO_DOOR[0], TOMONO_DOOR[1] + 1, 'ACTION', '!st_branch_open', S + 'st_branch_gate.txt', 0, img(GRUNT_M))
     (nx, ny), = m81['n']
@@ -251,7 +251,7 @@ def main():
     add(TOMONO, 0, 0, 'AUTO', 'st_b4&!got_surf_scroll', S + 'surf_scroll_late.txt', 1)   # なみのりのまきもの（ふるい セーブ）
     add(38, 0, 0, 'AUTO', 'st_b4&rosario>=4&!st_rival2', S + 'st_rival2.txt', 1)
     # 6. セトカシティ：ズボラ
-    add(23, 0, 0, 'AUTO', 'st_b4&rosario>=5&!st_b7', S + 'st_b7_setoka.txt', 0)
+    add(23, 21, 26, 'TOUCH', 'st_b4&rosario>=5&!st_b7', S + 'st_b7_setoka.txt', 0)
     # 7. グランドシティの ビル（本部）
     for (gx, gy), who in zip(GRAND_DOORS, (GRUNT_M, GRUNT_F)):
         add(GRAND, gx, gy + 1, 'ACTION', '!st_hq_open', S + 'st_hq_gate.txt', 0, img(who))
@@ -272,8 +272,8 @@ def main():
     add(85, vdl[0], vdl[1], 'ACTION', '!st_hq_clear', S + 'st_hq_boss.txt', 0, img('vandal'))
     (kx, ky), = m85['K']
     add(85, kx, ky, 'ACTION', '!st_hq_clear', S + 'hq_kokuhou.txt', 0, EVENT_IMG + 'kokuhou.png')
-    # 8. カミシロの 黒宝の聖堂（ステージ 8）
-    add(8, 0, 0, 'AUTO', 'st_hq_clear&!st_b9', S + 'st_b9_return.txt', 1)
+    # 8. 黒宝の聖堂（ステージ 91。さいだんに おさめる 話は Tools/make_kokuhou.py）
+    add(91, 0, 0, 'AUTO', 'st_hq_clear&!st_b9', S + 'st_b9_return.txt', 1)
     # 9. せきしょの町：大宮殿の 門（ムサホー団を たおすまで しまっている）・セバス 3
     for x in (17, 18, 19):
         add(24, x, 2, 'ACTION', 'grand_palace_open&!st_hq_clear', S + 'grand_gate_lock.txt', 0, img('grand_guard'))
@@ -298,9 +298,9 @@ def main():
         pts = sorted(mk[sid]['T'], key=lambda p: (p[1], p[0]))
         assert len(pts) == len(lst), (sid, pts, lst)
         for (x, y), (tid, d, sight, move) in zip(pts, lst):
-            spawn.append('%d,%d,%d,%d,%s,%d,%s' % (sid, x, y, tid, d, sight, move))
+            spawn.append('%d,%d,%d,%d,%s,%d,%s,!st_hq_clear' % (sid, x, y, tid, d, sight, move))       # 解散したら いなくなる
     for sid, x, y, tid, d, sight, move in OUTER_TRAINERS:
-        spawn.append('%d,%d,%d,%d,%s,%d,%s' % (sid, x, y, tid, d, sight, move))
+        spawn.append('%d,%d,%d,%d,%s,%d,%s,!st_hq_clear' % (sid, x, y, tid, d, sight, move))
     replace_section('Data/CSVData/TrainerSpawn.csv', spawn)
     rows = []
     for tid, name, pic, mult, intro, lose, again, no in TRAINERS:

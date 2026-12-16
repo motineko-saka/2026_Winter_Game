@@ -1,6 +1,8 @@
 // イワネの どうくつ B1F：ぬまの りゅう オロチマル（Lv60。クリア後）
 //   つかまえるまで きえない（たおしても また たたかえる）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
 @se swamp
 #ナレーション
 どくの ぬまが ぶくぶくと あわだっている……
@@ -18,6 +20,7 @@
 おおきな かげは ぬまの そこで こちらを みている……
 @jump fin
 *caught
+@bgm ev_tender
 @on orochimaru_done
 #ナレーション
 ぬまの りゅう オロチマルを つかまえた！

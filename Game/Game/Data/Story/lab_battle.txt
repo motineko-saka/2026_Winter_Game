@@ -1,6 +1,8 @@
 // はかせとの お試しバトル（AUTO。オーブから モンスターを えらんだ直後に 1回だけ）
 // はかせは、えらんだ モンスターが 有利に なる あいてを 出す（$starter: 1=シルフ 2=ルファウ 3=ウィリュウ）
 //   シルフ（かぜ）→ ウィリュウ（みず）／ ルファウ（ほのお）→ シルフ（かぜ）／ ウィリュウ（みず）→ ルファウ（ほのお）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_hakase
 @chara hakase hakase right
 #はかせ
 いい えらびだ！　さっそくだが、わたしの モンスターと\nためしに しょうぶを してみよう。
@@ -14,15 +16,15 @@
 @jump vs_fire
 
 *vs_water
-@trainer 90
+@trainer 90 continue
 @jump after
 
 *vs_wind
-@trainer 91
+@trainer 91 continue
 @jump after
 
 *vs_fire
-@trainer 92
+@trainer 92 continue
 
 *after
 // battle_result: 1=勝ち 0=負け（お試しなので 負けても そのまま すすむ）

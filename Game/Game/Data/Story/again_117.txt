@@ -1,5 +1,7 @@
 // クリア後：また あえる ふゆの けもの フユゴモリ（Lv60）。つかまえるまで きえない
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
 @se cold_wind
 #ナレーション
 おおきな こおりが、また できている……
@@ -17,6 +19,7 @@
 @if battle_result == 0 lost
 @jump fin
 *caught
+@bgm ev_tender
 #ナレーション
 ふゆの けもの フユゴモリを つかまえた！
 #{player}

@@ -101,6 +101,87 @@ SONGS = {
         ('Am', 'C6:2 E6:2 A5:2 C6:2'), ('F', 'F6:3 E6:1 C6:2 A5:2'), ('Bsus4', 'E6:4 B5:4'), ('B', 'D#6:4 F#6:2 -:2'),
         ('Em', 'E5:1 G5:1 B5:1 E6:1 D6:2 B5:2'), ('Bb', 'D6:2 Bb5:2 F5:4'), ('C', 'C6:2 E6:2 G6:3 E6:1'), ('Am', 'E6:2 C6:2 A5:4'),
         ('F', 'A5:1 C6:1 F6:2 E6:2 C6:2'), ('Em', 'B5:2 G5:2 E5:4'), ('F', 'F5:2 A5:2 C6:2 F6:2'), ('B', 'D#6:3 E6:1 F#6:2 B5:2')]),
+    # ======== ストーリーの 曲（台本の @bgm。どの 場面で 鳴るかは Tools/make_story_bgm.py） ========
+    # ムサホー団の したっぱ：わるだくみの まぬけな 行進
+    'ev_musaho': dict(bpm=132, beat=8, lead='reed', lead2='pizz', comp='oompah', comp_voice='pizz', pad=0.22, drums='comic', gain=0.92, song=[
+        ('Gm', 'G5:1 -:1 G5:1 A5:1 Bb5:2 A5:1 G5:1'), ('D7', 'F#5:2 D5:1 F#5:1 A5:4'), ('Gm', 'Bb5:1 -:1 Bb5:1 C6:1 D6:2 C6:1 Bb5:1'), ('D', 'A5:2 F#5:1 A5:1 D6:3 -:1'),
+        ('Eb', 'Eb6:2 D6:1 C6:1 Bb5:2 G5:2'), ('Cm', 'C6:2 Bb5:1 A5:1 G5:2 Eb5:2'), ('D7', 'F#5:1 G5:1 A5:1 C6:1 Bb5:2 A5:2'), ('Gm', 'G5:2 D5:2 G5:2 -:2'),
+        ('Cm', 'G5:1 C6:1 Eb6:2 D6:1 C6:1 G5:2'), ('Gm', 'Bb5:1 D6:1 G6:2 F6:1 D6:1 Bb5:2'), ('Eb', 'G5:1 Bb5:1 Eb6:2 D6:2 Bb5:2'), ('D', 'A5:3 F#5:1 D5:4'),
+        ('Cm', 'Eb6:1 -:1 Eb6:1 D6:1 C6:2 G5:2'), ('Gm', 'D6:1 -:1 D6:1 C6:1 Bb5:2 G5:2'), ('A7', 'C#6:2 E6:1 C#6:1 A5:2 G5:2'), ('D7', 'F#5:2 A5:2 C6:2 D6:1 -:1')]),
+    # ガサツ：のっしのっしと 歩く ふとい ラッパ
+    'ev_gasatsu': dict(bpm=104, beat=8, lead='brass', lead2='reed', comp='oompah', comp_voice='brass', pad=0.25, drums='stomp', gain=0.95, song=[
+        ('Cm', 'C5:2 C5:1 Eb5:1 G5:2 Eb5:2'), ('Cm', 'C5:2 C5:1 Eb5:1 F#5:4'), ('Fm', 'F5:2 F5:1 Ab5:1 C6:2 Ab5:2'), ('G', 'G5:2 F5:1 D5:1 B4:4'),
+        ('Cm', 'C5:2 C5:1 Eb5:1 G5:2 C6:2'), ('Ab', 'C6:2 Ab5:1 C6:1 Eb6:4'), ('G', 'D6:2 B5:1 G5:1 F5:2 D5:2'), ('Cm', 'C5:2 G4:2 C5:2 -:2'),
+        ('Fm', 'Ab5:3 G5:1 F5:2 C5:2'), ('Cm', 'G5:3 F5:1 Eb5:2 C5:2'), ('Db', 'F5:3 Eb5:1 Db5:2 F5:2'), ('G', 'G5:2 G5:2 B5:4')]),
+    # ズボラ：あくびの でる ゆっくり ワルツ（3びょうし）
+    'ev_zubora': dict(bpm=84, beat=6, lead='ocarina', lead2='music_box', comp='waltz', comp_voice='pluck', pad=0.50, drums='', gain=0.88, echo=0.22, song=[
+        ('F', 'C6:3 A5:3'), ('Dm', 'A5:2 F5:4'), ('Bb', 'Bb5:3 D6:3'), ('C', 'C6:4 -:2'),
+        ('F', 'A5:3 F5:3'), ('Dm', 'D5:2 F5:4'), ('Gm', 'G5:2 Bb5:2 A5:2'), ('C', 'G5:4 -:2'),
+        ('Am', 'C6:3 E6:3'), ('Dm', 'D6:2 A5:4'), ('Gm', 'Bb5:2 A5:2 G5:2'), ('C7', 'E5:4 -:2'),
+        ('F', 'F5:2 A5:2 C6:2'), ('Bb', 'D6:4 Bb5:2'), ('Gm|C', 'Bb5:3 G5:3'), ('F', 'F5:4 -:2')]),
+    # ヴァンダル：おごそかで さびしい オルガン
+    'ev_vandal': dict(bpm=76, beat=8, lead='organ', lead2='strings', comp='hold', comp_voice='organ', pad=0.75, drums='doom', gain=0.95, echo=0.32, song=[
+        ('Bm', 'F#5:4 B5:3 C#6:1'), ('G', 'D6:4 B5:4'), ('Em', 'E6:3 D6:1 B5:2 G5:2'), ('F#', 'A#5:6 -:2'),
+        ('Bm', 'D6:3 C#6:1 B5:2 F#5:2'), ('G', 'G5:2 B5:2 D6:4'), ('A', 'C#6:3 D6:1 E6:2 C#6:2'), ('D', 'D6:4 A5:4'),
+        ('Em', 'G5:2 B5:2 E6:3 F#6:1'), ('Bm', 'F#6:3 E6:1 D6:4'), ('C', 'E6:3 D6:1 C6:2 G5:2'), ('F#', 'C#6:4 A#5:4'),
+        ('G', 'B5:3 D6:1 G6:4'), ('D', 'F#6:3 E6:1 D6:2 A5:2'), ('Em', 'G5:2 B5:2 E6:2 D6:2'), ('F#7', 'C#6:3 A#5:1 F#5:4')]),
+    # セバス：きちょうめんで はりきった チェンバロ
+    'ev_sebas': dict(bpm=132, beat=8, lead='harpsi', lead2='flute', comp='alberti', comp_voice='pizz', pad=0.30, drums='light', gain=0.95, song=[
+        ('G', 'D5:1 G5:1 B5:2 A5:1 G5:1 B5:2'), ('D', 'A5:1 F#5:1 D5:2 A5:2 C6:2'), ('Em', 'B5:2 G5:1 B5:1 E6:2 D6:2'), ('C', 'C6:1 B5:1 A5:1 G5:1 E5:4'),
+        ('Am', 'A5:1 C6:1 E6:2 D6:1 C6:1 A5:2'), ('D', 'F#5:1 A5:1 D6:2 C6:2 A5:2'), ('G', 'B5:2 D6:2 G6:3 F#6:1'), ('D', 'D6:4 A5:2 -:2'),
+        ('Em', 'E6:3 D6:1 B5:2 G5:2'), ('Bm', 'D6:3 C#6:1 B5:2 F#5:2'), ('C', 'E6:2 D6:1 C6:1 G5:2 C6:2'), ('G', 'B5:2 A5:1 G5:1 D5:4'),
+        ('Am', 'C6:1 E6:1 A6:2 G6:1 E6:1 C6:2'), ('D7', 'D6:1 F#6:1 A6:2 F#6:2 C6:2'), ('G', 'B5:1 D6:1 G6:2 D6:2 B5:2'), ('D', 'A5:4 D5:2 -:2')]),
+    # たいへん！：ひめい・地ひびき
+    'ev_crisis': dict(bpm=152, beat=8, lead='strings', lead2='brass', comp='pulse', comp_voice='bass', pad=0.40, drums='crisis', gain=0.95, song=[
+        ('Dm', 'A5:1 -:1 A5:1 Bb5:1 A5:4'), ('Dm', 'D6:1 -:1 D6:1 C#6:1 D6:4'), ('Bb', 'F6:2 E6:1 D6:1 Bb5:4'), ('A', 'C#6:2 E6:2 A5:4'),
+        ('Dm', 'A5:1 D6:1 F6:2 E6:1 D6:1 A5:2'), ('Gm', 'Bb5:1 D6:1 G6:2 F6:1 D6:1 Bb5:2'), ('Eb', 'G6:3 F6:1 Eb6:2 Bb5:2'), ('A', 'A5:2 C#6:2 E6:4'),
+        ('Gm', 'G5:1 -:1 G5:1 A5:1 Bb5:2 D6:2'), ('Dm', 'A5:1 -:1 A5:1 D6:1 F6:4'), ('Edim', 'E6:2 G6:2 Bb5:2 E6:2'), ('A', 'C#6:3 D6:1 E6:2 -:2')]),
+    # ふしぎな けはい：伝説の モンスターの まえぶれ・なぞ
+    'ev_mystery': dict(bpm=80, beat=8, lead='bell', lead2='choir', comp='drip', comp_voice='music_box', pad=0.90, drums='', gain=0.88, echo=0.42, song=[
+        ('Am', 'E5:2 B5:2 A5:4'), ('F', 'C6:3 B5:1 A5:4'), ('Dm', 'F5:2 A5:2 E6:4'), ('E', 'D6:2 B5:2 G#5:4'),
+        ('Am', 'A5:2 E6:2 D6:3 C6:1'), ('G', 'B5:4 D6:4'), ('F', 'C6:2 A5:2 F5:4'), ('Esus4|E', 'A5:4 G#5:4'),
+        ('C', 'G5:2 C6:2 E6:4'), ('G', 'D6:3 B5:1 G5:4'), ('Bb', 'F6:3 D6:1 Bb5:4'), ('E', 'B5:4 E5:2 -:2')]),
+    # やさしい きもち：なかよし・おれい・わかれ
+    'ev_tender': dict(bpm=82, beat=8, lead='flute', lead2='strings', comp='arp', comp_voice='music_box', pad=0.65, drums='', gain=0.88, echo=0.26, song=[
+        ('F', 'A5:2 C6:2 F6:3 E6:1'), ('C', 'D6:1 C6:1 G5:2 C6:4'), ('Dm', 'A5:2 D6:2 F6:2 E6:1 D6:1'), ('Am', 'C6:4 A5:4'),
+        ('Bb', 'Bb5:2 D6:2 C6:2 Bb5:2'), ('F', 'A5:3 G5:1 F5:4'), ('Gm', 'G5:2 Bb5:2 D6:3 C6:1'), ('C', 'C6:6 -:2'),
+        ('F', 'A5:2 C6:2 F6:3 G6:1'), ('C', 'E6:3 D6:1 C6:4'), ('Dm', 'D6:2 F6:2 A6:3 G6:1'), ('Am', 'E6:4 C6:4'),
+        ('Bb', 'D6:3 F6:1 D6:2 Bb5:2'), ('F|Dm', 'C6:2 A5:2 F5:2 A5:2'), ('Gm|C', 'Bb5:2 A5:2 G5:2 E5:2'), ('F', 'F5:6 -:2')]),
+    # ゆめ：ねむりと めざめの オルゴール（3びょうし）
+    'ev_dream': dict(bpm=96, beat=6, lead='music_box', lead2='ocarina', comp='arp', comp_voice='bell', pad=0.60, drums='', gain=0.85, echo=0.36, song=[
+        ('C', 'E5:2 G5:2 C6:2'), ('Am', 'B5:2 A5:4'), ('F', 'A5:2 C6:2 E6:2'), ('G', 'D6:4 -:2'),
+        ('Em', 'B5:2 G5:2 E6:2'), ('Am', 'C6:4 A5:2'), ('Dm', 'F5:2 A5:2 C6:2'), ('G', 'B5:4 -:2'),
+        ('F', 'C6:2 A5:2 F6:2'), ('Em', 'E6:3 D6:1 B5:2'), ('Dm', 'D6:2 C6:2 A5:2'), ('G7', 'G5:2 B5:2 D6:2'),
+        ('C', 'E6:4 D6:2'), ('F', 'C6:2 A5:2 F5:2'), ('G', 'G5:2 A5:2 B5:2'), ('C', 'C6:4 -:2')]),
+    # どたばた・ほのぼの
+    'ev_comical': dict(bpm=122, beat=8, lead='pluck', lead2='reed', comp='oompah', comp_voice='pizz', pad=0.20, drums='comic', gain=0.92, song=[
+        ('C', 'C5:1 E5:1 G5:1 E5:1 A5:2 G5:2'), ('G', 'F5:1 D5:1 B4:1 D5:1 G5:2 -:2'), ('C', 'E5:1 G5:1 C6:1 G5:1 D6:2 C6:2'), ('G', 'B5:1 A5:1 G5:1 F5:1 D5:2 -:2'),
+        ('F', 'A5:1 C6:1 F6:2 E6:1 D6:1 C6:2'), ('C', 'G5:1 C6:1 E6:2 D6:1 C6:1 G5:2'), ('D7', 'F#5:1 A5:1 C6:1 A5:1 D6:2 F#5:2'), ('G', 'G5:2 B5:1 D6:1 G6:2 -:2'),
+        ('Am', 'C6:1 -:1 C6:1 B5:1 A5:2 E5:2'), ('Em', 'B5:1 -:1 B5:1 A5:1 G5:2 E5:2'), ('F', 'A5:1 G5:1 F5:1 A5:1 C6:2 A5:2'), ('C', 'G5:2 E5:2 C5:2 -:2'),
+        ('Dm', 'D5:1 F5:1 A5:1 D6:1 C6:2 A5:2'), ('G', 'B5:1 D6:1 F6:1 D6:1 B5:2 G5:2'), ('C', 'C6:1 G5:1 E5:1 G5:1 C6:2 E6:2'), ('G|C', 'D6:1 B5:1 G5:1 B5:1 C6:2 -:2')]),
+    # はかせ：たびだちの わくわく
+    'ev_hakase': dict(bpm=112, beat=8, lead='flute', lead2='pluck', comp='pop', comp_voice='pluck', pad=0.42, drums='light', gain=0.95, song=[
+        ('D', 'F#5:2 A5:1 D6:1 C#6:2 A5:2'), ('G', 'B5:2 A5:1 G5:1 D5:4'), ('Em', 'G5:2 B5:1 E6:1 D6:2 B5:2'), ('A', 'C#6:3 B5:1 A5:2 -:2'),
+        ('D', 'D6:2 F#6:1 E6:1 D6:2 A5:2'), ('Bm', 'B5:2 D6:1 C#6:1 B5:2 F#5:2'), ('G', 'G5:1 A5:1 B5:2 D6:2 E6:2'), ('A', 'E6:4 C#6:2 A5:2'),
+        ('G', 'D6:3 B5:1 G5:2 B5:2'), ('F#m', 'C#6:3 A5:1 F#5:2 A5:2'), ('Em', 'B5:2 G5:1 B5:1 E6:4'), ('A', 'E6:1 D6:1 C#6:2 B5:1 A5:1 G5:2'),
+        ('D', 'F#6:3 E6:1 D6:2 A5:2'), ('G', 'B5:2 D6:2 G5:4'), ('Em|A', 'G5:2 B5:2 C#6:2 E6:2'), ('D', 'D6:4 A5:2 -:2')]),
+    # おにがみ ラセツ：くらい うたごえと 大だいこ
+    'ev_rasetsu': dict(bpm=70, beat=8, lead='choir', lead2='organ', comp='hold', comp_voice='bass', pad=0.85, drums='doom', gain=1.0, echo=0.36, song=[
+        ('Cm', 'C5:4 Db5:2 C5:2'), ('Cm', 'G5:4 F#5:4'), ('Ab', 'Ab5:4 G5:2 Eb5:2'), ('G', 'D5:4 B4:4'),
+        ('Cm', 'Eb5:3 D5:1 C5:2 G5:2'), ('Db', 'Ab5:4 F5:4'), ('Fm', 'C6:3 Ab5:1 F5:2 Ab5:2'), ('G', 'G5:4 F5:2 D5:2'),
+        ('Cm', 'C6:4 Db6:2 C6:2'), ('F#dim', 'C6:3 A5:1 F#5:4'), ('Db', 'F5:2 Ab5:2 Db6:4'), ('G', 'B5:4 G5:4')]),
+    # やった！：ロザリオ・だいじな ものを てにいれた・かいけつ
+    'ev_triumph': dict(bpm=120, beat=8, lead='brass', lead2='strings', comp='march', comp_voice='strings', pad=0.55, drums='march', gain=0.95, song=[
+        ('C', 'G5:2 G5:1 A5:1 G5:2 C6:2'), ('F', 'A5:2 C6:2 F6:3 E6:1'), ('G', 'D6:2 B5:1 D6:1 G6:4'), ('C', 'E6:3 D6:1 C6:2 G5:2'),
+        ('Am', 'C6:2 B5:1 C6:1 E6:2 A5:2'), ('F', 'F5:1 A5:1 C6:2 A5:2 F6:2'), ('Dm|G', 'D6:2 F6:2 E6:1 D6:1 B5:2'), ('C', 'C6:6 -:2'),
+        ('F', 'A5:3 C6:1 F6:2 C6:2'), ('Em', 'B5:3 G5:1 E6:4'), ('Dm', 'D6:2 C6:1 D6:1 F6:2 A5:2'), ('G', 'B5:2 D6:2 G6:4'),
+        ('Ab', 'C6:2 Eb6:2 Ab6:3 G6:1'), ('Bb', 'D6:2 F6:2 Bb6:2 A6:1 G6:1'), ('C', 'G6:4 E6:2 C6:2'), ('G', 'D6:4 G5:2 -:2')]),
+    # 主人公の 配信：あかるく かわいい ポップス
+    'ev_stream': dict(bpm=138, beat=8, lead='ocarina', lead2='bell', comp='pop', comp_voice='pluck', pad=0.40, drums='pop', gain=0.92, song=[
+        ('A', 'E5:1 A5:1 C#6:2 B5:1 A5:1 C#6:2'), ('E', 'B5:1 G#5:1 E5:2 B5:2 D6:1 C#6:1'), ('F#m', 'C#6:2 A5:1 C#6:1 F#6:2 E6:2'), ('D', 'D6:1 C#6:1 B5:1 A5:1 F#5:2 A5:2'),
+        ('A', 'E5:1 A5:1 C#6:2 E6:2 C#6:2'), ('E', 'D6:2 B5:1 G#5:1 B5:4'), ('D|E', 'F#5:1 A5:1 D6:2 B5:1 D6:1 E6:2'), ('A', 'C#6:4 A5:2 -:2'),
+        ('D', 'F#6:3 E6:1 D6:2 A5:2'), ('E', 'G#6:3 F#6:1 E6:2 B5:2'), ('C#m', 'E6:2 C#6:1 E6:1 G#6:2 E6:2'), ('F#m', 'F#6:2 C#6:2 A5:4'),
+        ('Bm', 'B5:1 D6:1 F#6:2 E6:1 D6:1 B5:2'), ('E', 'G#5:1 B5:1 E6:2 D6:1 B5:1 G#5:2'), ('A', 'A5:1 C#6:1 E6:2 A6:2 E6:2'), ('E', 'B5:4 E5:2 -:2')]),
 }
 
 
@@ -231,6 +312,8 @@ DRUMS = {
     'sneak': ['k', '.', 'r', 'h', 'k', '.', 'r', 'h'], 'march': ['t', '.', 's', '.', 't', 'r', 's', 's'],
     'rock': ['kh', 'h', 'sh', 'h', 'kh', 'kh', 'sh', 'h'], 'rock2': ['kh', 'kh', 'sh', 'kh', 'kh', 'kh', 'sh', 'sh'],
     'taiko': ['t', '.', 'hm', 't', '.', 'm', 't', 'm'],
+    'comic': ['k', '.', 'r', '.', 'k', 'r', 'r', '.'], 'stomp': ['t', '.', 's', '.', 't', 't', 's', '.'], 'doom': ['t', '.', '.', '.', 't', '.', '.', 't'],
+    'crisis': ['t', 'h', 'h', 't', 'sh', 'h', 't', 'h'], 'pop': ['kh', 'h', 'sh', 'h', 'k', 'kh', 'sh', 'h'],
 }
 DNAME = {'k': ('kick', 0.95), 's': ('snare', 0.55), 'h': ('hat', 0.35), 't': ('taiko', 0.95), 'm': ('tom', 0.45), 'r': ('rim', 0.28)}
 
@@ -338,6 +421,29 @@ def render(name):
                         play('bass', base + (0 if i % 4 == 0 else 7), at, step * 1.6, 0.28)
                         for m in up:
                             play(cv, m, at, step * 0.8, 0.05, 0.2)
+                elif c == 'oompah':                     # ブン・チャッ・ブン・チャッ
+                    if i % 4 == 0:
+                        play('bass', base + (0 if i % 8 == 0 else 7), at, step * 1.5, 0.30)
+                    elif i % 4 == 2:
+                        for m in tones:
+                            play(cv, m + (0 if cv == 'brass' else 12), at, step * 0.8, 0.055 if cv == 'brass' else 0.09, 0.3)
+                elif c == 'hold':                       # ながく のばす ひくい 音
+                    if i % 4 == 0:
+                        play('bass', base, at, step * 3.8, 0.26)
+                        for m in tones[:3]:
+                            play(cv, m, at, step * 3.8, 0.05, -0.3)
+                elif c == 'pulse':                      # せきたてる きざみ
+                    play(cv, base + (12 if i % 4 == 2 else 0), at, step * 0.7, 0.26)
+                    for h in range(2):
+                        play('strings', up[(i * 2 + h) % len(up)], at + h * step * 0.5, step * 0.4, 0.07, 0.4)
+                elif c == 'pop':
+                    if i % 8 in (0, 3, 4, 7):
+                        play('bass', base + (7 if i % 8 == 7 else 0), at, step * 0.9, 0.26)
+                    if i % 2 == 0:
+                        play(cv, up[[0, 1, 2, 1][i // 2 % 4] % len(up)], at, step * 1.5, 0.10, 0.35)
+                    if i % 8 in (2, 6):
+                        for m in up:
+                            play('pizz', m, at, step * 0.7, 0.05, -0.35)
                 elif c == 'battle':
                     play(cv, base + (12 if i % 4 == 3 else 0), at, step * 0.75, 0.27)
                     if i % 8 in (0, 3, 6):

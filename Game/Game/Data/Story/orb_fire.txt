@@ -1,5 +1,6 @@
 // はかせの つくえの オーブ（ほのおタイプの ルファウ）。えらぶと、つぎに はかせとの お試しバトル（lab_battle.txt）が はじまる
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
 @if $got_starter
 #ナレーション
 はかせの だいじな モンスターが はいった オーブだ。
@@ -19,6 +20,7 @@
 @set $starter = 2
 @on got_starter
 @on picked_fire
+@bgm ev_triumph
 @se partner
 #ナレーション
 {player}は ルファウを パートナーに した！

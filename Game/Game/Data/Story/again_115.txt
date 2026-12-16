@@ -1,8 +1,10 @@
-// クリア後：また あえる なつの けもの ナツビ（Lv60）。つかまえるまで きえない
+// クリア後：また あえる たいようの けもの ナツビ（Lv60）。つかまえるまで きえない
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
-@se fire
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
+@se light
 #ナレーション
-さいだんの ほのおが、また あかあかと もえている……
+さいだんの うえで、また まばゆい ひかりが うずを まいている……
 #{player}
 この けはい……。\nまた おあい できますのね。
 @choice "ちかづく" go "やめておく" fin
@@ -10,22 +12,23 @@
 @cry 115
 @se appear
 #ナレーション
-なつの けもの ナツビが すがたを あらわした！
+たいようの けもの ナツビが すがたを あらわした！
 @battle 115 60
 @if battle_result == 3 caught
 @if battle_result == 1 beat
 @if battle_result == 0 lost
 @jump fin
 *caught
+@bgm ev_tender
 #ナレーション
-なつの けもの ナツビを つかまえた！
+たいようの けもの ナツビを つかまえた！
 #{player}
 こんどこそ、いっしょに まいりましょう！
 @jump fin
 *beat
 @se vanish
 #ナレーション
-なつの けもの ナツビは しずかに さっていった……。\nまた しらべれば あえそうだ。
+たいようの けもの ナツビは しずかに さっていった……。\nまた しらべれば あえそうだ。
 @jump fin
 *lost
 #ナレーション

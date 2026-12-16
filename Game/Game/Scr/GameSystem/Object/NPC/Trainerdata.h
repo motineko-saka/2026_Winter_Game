@@ -62,6 +62,7 @@ struct TrainerSpawn
 	TrainerDir dir;		// 向き（この方向にまっすぐ見える）
 	int sight;			// 何マス先まで見えるか
 	int move = 0;		// うごきかた（7列目・省略可）：0 うごかない / 1 LOOK あたりを見まわす / 2 WALK:n いったり きたり / 3 WANDER:r うろうろ
+	std::string condition;	// 出る 条件（8列目・省略可。Event.csv の 条件と 同じ 書き方。例：!st_hq_clear）
 	int moveRange = 0;	// WALK は 進む マス数、WANDER は もとの マスから はなれて よい マス数
 };
 

@@ -21,6 +21,7 @@
 #include "../../Object/NPC/TrainerData.h"
 #include "../../Flag/GameFlags.h"
 #include "../../Event/EventData.h"
+#include "../../Object/DebugStory/DebugStoryData.h"
 
 class Player;
 class BattleScene;
@@ -82,6 +83,7 @@ private:
 	void StartTrainerEvent(const TrainerSpawn& spawn, int tileX, int tileY, int gap);	// 見つかった演出（！→歩いてくる）を始める
 	void UpdateTrainerEvent(void);							// 見つかった演出の更新
 	void FinishTrainerEvent(void);							// 演出が終わったので、トレーナー戦を始める
+	bool IsSpawnHere(const TrainerSpawn& spawn, int stageId) const;	// いま その マップに 立っているか
 	void GetTrainerTile(const TrainerSpawn& spawn, int& tileX, int& tileY) const;	// トレーナーが今立っているマス
 	void StartTrainerBattle(const TrainerSpawn& spawn);		// トレーナー戦を始める
 	std::string BuildRematchScript(int trainerId) const;
@@ -137,6 +139,21 @@ private:
 	int currentSlot_ = -1;		// 今のプレイの保存先スロット（-1 なら、最初のセーブで空きスロットを使う）
 	int pendingRematchId_ = -1;		// 再戦で「はい」を選んだトレーナーのID（台本が終わったら勝負を始める。なければ -1）
 	std::shared_ptr<MonsterInstance> debugEnemy_;	// デバッグ：「ためしに たたかう」の あいて（つぎの Update で 始める）
+
+	// デバッグ：F7「ものがたり」（DebugStory.csv）
+	struct DebugStoryBackup		// かえる まえの すすみ具合
+	{
+		GameFlags flags;
+		std::set<int> defeated;
+		MonsterParty party;
+		Inventory inventory;
+	};
+	void OpenDebugStory(void);
+	void KeepDebugStoryBackup(void);
+	void ApplyDebugStory(int index, bool warp, bool matchLevel);
+	void RefreshAfterDebugStory(void);	// フラグを かえた あと、人・とびら・イベントを 出しなおす
+	DebugStoryData debugStory_;
+	std::shared_ptr<DebugStoryBackup> debugStoryBackup_;
 	int playFrames_ = 0;		// プレイ時間（フレーム数。60で割ると秒）
 
 	Player* player_ = nullptr;
@@ -253,6 +270,12 @@ private:
 
 	// 「はじめから」：最初の Update で 主人公の 名前を きく
 	bool askPlayerName_ = false;
+
+	// 台本の バトルで 全滅したとき
+	int storyEventId_ = -1;				// いま 始める 台本の イベント番号（イベントで なければ -1）
+	std::set<int> retryWait_;			// 負けた 町の AUTO イベント。町を いちど 出るまで 始めない（出るたびに つかまって きたえに 行けなく ならないように）
+	int retryWaitPlace_ = -1;			// その 町
+	void OnStoryDefeat(int eventId);	// 台本の バトルで 全滅した：イベントを やりなおせるように して 全滅演出を 始める
 
 	// 全滅演出
 	DefeatPhase defeatPhase_ = DefeatPhase::NONE;

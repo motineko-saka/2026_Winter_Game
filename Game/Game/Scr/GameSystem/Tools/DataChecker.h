@@ -80,6 +80,7 @@ private:
 	void CheckPalaces(void);
 	void CheckGrandPalace(void);
 	void CheckNgNames(void);
+	void CheckDebugStory(void);
 	void CheckQuizzes(void);
 	void CheckEvents(void);
 	void CheckBallEffects(void);

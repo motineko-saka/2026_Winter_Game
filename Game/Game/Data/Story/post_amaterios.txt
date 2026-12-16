@@ -1,6 +1,8 @@
 // チャンピオンロード 2F：たいようの りゅうじん アマテリオス（Lv70。クリア後）
 //   つかまえるまで きえない（たおしても また たたかえる）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
 @se light
 #ナレーション
 おおきな いわの とびらが たっている。\nすきまから まぶしい ひかりが もれている……
@@ -21,6 +23,7 @@
 いわの とびらは しずかに とじた。\nひかりは まだ もれている……
 @jump fin
 *caught
+@bgm ev_tender
 @on amaterios_done
 #ナレーション
 たいようの りゅうじん アマテリオスを つかまえた！

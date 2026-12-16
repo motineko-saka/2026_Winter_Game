@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "../SceneBase.h"
+#include "../../../AppSystem/Audio/SoundTable.h"
 #include "Novel.hpp"	// ※このファイルと同じフォルダに置く
 
 class MonsterData;
@@ -29,10 +30,15 @@ class TrainerData;
 //   @give 図鑑番号 レベル   手持ちにモンスターを加える（満員なら警告だけ出して何もしない）
 //   @heal                   手持ちを全回復
 //   @battle 図鑑番号 レベル 野生バトル。終わると変数 battle_result が入る（1=勝ち 0=負け 2=逃げた 3=捕まえた）
+//   @bgm 名前               曲を かえる（Data/Sound/BGM/名前.ogg。ev_sebas など）。@bgm back で 場所の 曲、@bgmstop で 無音
+//                           台本が おわると 場所の 曲に もどる。場面の わりあては Tools/make_story_bgm.py
 //   @item 道具番号 個数     バッグに道具を入れる（個数は省略すると1。個数が負なら減らす）
 //   @nickname               直前の @give で もらった モンスターに ニックネームを つける（入力画面を ひらく）
 //   @trainer トレーナーID   Trainer.csv のトレーナーと勝負する（はかせとの お試しバトルなど）
-//                           終わると battle_result が入る（1=勝ち 0=負け）。負けても全滅あつかいにはならない
+//                           終わると battle_result が入る（1=勝ち 0=負け）
+//   ※@battle・@trainer で 全滅したら、台本は そこで おわり、最後に 回復した 場所へ もどる（フィールドの バトルと おなじ）。
+//     台本が 立てた フラグも バトルの 前に もどるので、もういちど いどめる。
+//     「@trainer 番号 continue」と 書くと、負けても 台本が つづく（はかせとの お試しバトルだけ）
 //   上のどれでもないコマンドは、SetExtraCommand で渡した関数に回す（フィールド側の @stepback など）
 //
 // フラグ（ゲーム全体で共有・セーブ対象）：Setup に GameFlags を渡すと、台本の「$名前」がそれになる
@@ -67,6 +73,12 @@ public:
 
 	// 台本の @heal で回復したときに呼ぶ関数（フィールド側で「最後に回復した場所」を覚えるため。省略可）
 	void SetOnHeal(std::function<void(void)> onHeal) { onHeal_ = std::move(onHeal); }
+
+	// 台本の バトルで 全滅したときに 呼ぶ関数（フィールド側で 全滅演出を 始める。省略すると 負けても 台本が つづく）
+	void SetOnDefeat(std::function<void(void)> onDefeat) { onDefeat_ = std::move(onDefeat); }
+
+	// いまの 場所の 曲（台本の「@bgm back」と、バトルの あとに もどす 曲。省略可）
+	void SetFieldBgm(std::function<SoundID(void)> f) { fieldBgm_ = std::move(f); }
 
 	// 図鑑（台本の @battle で見たモンスターを記録する。省略可）
 	void SetDex(MonsterDex* dex) { dex_ = dex; }
@@ -123,4 +135,15 @@ private:
 
 	// @battle で積んだバトル。終わるまで、ノベルの進行を止める
 	std::shared_ptr<BattleScene> battle_;
+
+	// 台本の 曲：@bgm 名前 ／ @bgm back（場所の 曲）／ @bgmstop（無音）
+	bool PlayStoryBgm(const std::string& name);		// 空文字は 無音。曲が 無ければ false
+	std::function<SoundID(void)> fieldBgm_;			// いまの 場所の 曲（なくてもよい）
+	std::string storyBgm_ = "back";					// いまの 場面の 曲（バトルから もどったら これを 鳴らしなおす）
+
+	// 台本の バトルで 全滅したとき
+	std::function<void(void)> onDefeat_;			// フィールド側の 全滅演出を 始める（なくてもよい）
+	std::shared_ptr<GameFlags> flagsBefore_;		// 台本の はじめの フラグ（1回め の バトルで 全滅したら これに もどす。勝ったら もう もどさない）
+	bool continueOnLose_ = false;					// いまの バトルは 負けても 台本を つづける
+	bool hadBattle_ = false;						// バトルの あとの @heal は「最後に 回復した 場所」に しない
 };

@@ -1,7 +1,9 @@
 // 本部 B3F：総帥 ヴァンダル → めざめた おにがみ ラセツ（Lv45）
 //   ヴァンダルに かったら st_hq_vandal。ラセツに まけても ヴァンダル戦は やりなおさない
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
 @if $st_hq_vandal rasetsu_again
+@bgm ev_vandal
 #ムサホー団 総帥 ヴァンダル
 ……よく きたな。グランドシティの 宮殿で\nさいしょの ロザリオを えた、ちいさな しゅくじょ。
 #{player}
@@ -34,6 +36,7 @@
 @on st_hq_vandal
 #ムサホー団 総帥 ヴァンダル
 ……ばかな。この わたしが……。
+@bgm ev_crisis
 #ムサホー団 総帥 ヴァンダル
 いや……まだだ！　ハルカゼと アキツキは うばわれたが、\nたくわえた 四季の ちから……いまこそ！
 @se dark_fire
@@ -42,6 +45,7 @@
 @se quake
 #ナレーション
 ゴゴゴゴゴ……！
+@bgm ev_rasetsu
 @se roar
 #？？？
 …………グルルルル……。
@@ -58,6 +62,7 @@
 ヴァンダルさん、さがって！\n……ラセツ、わたくしが おあいて いたしますわ！
 @jump rasetsu
 *rasetsu_again
+@bgm ev_rasetsu
 @se roar
 #ナレーション
 おにがみ ラセツが うなりごえを あげている！
@@ -82,6 +87,7 @@
 （まだ まけて いませんわ……！\nもういちど はなしかけて いどみましょう。）
 @jump fin
 *caught
+@bgm ev_tender
 @on rasetsu_done
 #ナレーション
 おにがみ ラセツを つかまえた！
@@ -91,6 +97,7 @@
 もう さびしく ありませんわ。\nあなたも きょうから わたくしの 宝者 ですもの。
 @jump settle
 *beat
+@bgm ev_tender
 @on rasetsu_done
 @se vanish
 #ナレーション
@@ -99,17 +106,21 @@
 @se light
 #ナレーション
 くろい ほのおが しずまり、\n黒宝が しずかに ひかった……。
+@bgm ev_triumph
 @se treasure
 #ナレーション
 {player}は 黒宝を とりもどした！
+@bgm ev_vandal
 #ムサホー団 総帥 ヴァンダル
 ……ラセツは わたしを くらおうと した。\nわたしこそが……つみ だったのか……。
+@bgm ev_tender
 #{player}
 いいえ。まちがえたなら やりなおせば いいの ですわ。\nマナーは なんどでも まなびなおせる ものですから。
 #{player}
 こんどは わたくしが おしえて さしあげます。\nナイフは みぎて、フォークは ひだりて、ですわよ♪
 #ムサホー団 総帥 ヴァンダル
 ……ふっ……ふはは……。まいった。\nきみこそ ほんものの しゅくじょ かも しれないな。
+@bgm ev_comical
 @actor gasatsu gasatsu near 4
 @actor zubora zubora near 5
 @approach gasatsu,zubora
@@ -130,6 +141,7 @@
 #{player}
 うふふ、じょうだん ですわ。……はんぶん。
 @leave gasatsu,zubora 8
+@bgm ev_triumph
 @se victory
 #ナレーション
 ムサホー団は かいさん した！

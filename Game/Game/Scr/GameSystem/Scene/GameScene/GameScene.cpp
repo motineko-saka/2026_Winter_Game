@@ -27,6 +27,9 @@
 #include "../../../Common/DebugWalk.h"
 #include "../DebugStageScene/DebugStageScene.h"
 #include "../DebugMonsterScene/DebugMonsterScene.h"
+#include "../DebugItemScene/DebugItemScene.h"
+#include "../DebugStoryScene/DebugStoryScene.h"
+#include "../../../Common/DebugItem.h"
 #include "../../Object/Stage/StageManager.h"
 #include "../../UI/UiSkin.h"
 #include "../NameInputScene/NameInputScene.h"
@@ -428,6 +431,7 @@ void GameScene::Init(void)
 	shopData_.Init();
 	flags_.Clear();
 	autoFired_.clear();
+	retryWait_.clear();
 	eventFacing_.clear();
 	trainerFacing_.clear();
 	lastEventTileX_ = -1;
@@ -539,7 +543,8 @@ void GameScene::LoadEnd(void)
 void GameScene::Update(void)
 {
 	// 台本で 出した 人は、台本が おわったら きえる
-	if (!storyActors_.empty() || playerEmoteTimer_ > 0)
+	//（全滅の 暗転中は、まっくらに なるまで のこす。RecoverFromDefeat で けす）
+	if (defeatPhase_ != DefeatPhase::FADE_OUT && (!storyActors_.empty() || playerEmoteTimer_ > 0))
 	{
 		storyActors_.clear();
 		playerEmoteTimer_ = 0;
@@ -618,7 +623,7 @@ void GameScene::Update(void)
 	// フィールドのBGM（ステージ専用の曲があればそれ、なければ BGM_FIELD。SoundTable::GetFieldBgm）
 	{
 		const int stageId = StageManager::GetInstance()->GetCurrentStageId();
-		AudioManager::GetInstance()->PlayBGM(SoundTable::GetFieldBgm(stageId, MapScene::PlaceOf(stageId)));
+		AudioManager::GetInstance()->PlayBGM(SoundTable::GetFieldBgm(stageId, MapScene::PlaceOf(stageId)), AudioManager::BGM_FADE);
 	}
 
 	if (stageNameTimer_ > 0)
@@ -712,6 +717,18 @@ void GameScene::Update(void)
 			[this](const MonsterInstance& enemy) { debugEnemy_ = std::make_shared<MonsterInstance>(enemy); }));
 		return;
 	}
+	// デバッグ：F6 で「どうぐ へんしゅう」
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_F6))
+	{
+		SceneManager::GetInstance()->PushScene(std::make_shared<DebugItemScene>(&itemData_, &inventory_, &money_));
+		return;
+	}
+	// デバッグ：F7 で「ものがたり」（すすみ具合を かえる）
+	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_F7))
+	{
+		OpenDebugStory();
+		return;
+	}
 	if (debugEnemy_ != nullptr)
 	{
 		const std::shared_ptr<MonsterInstance> enemy = debugEnemy_;
@@ -786,6 +803,10 @@ void GameScene::Update(void)
 
 		// 行ったことの ある 場所を おぼえる（マップ画面で 明るく なり、そらをとぶで 行ける。建物の 中は その 町）
 		const int place = MapScene::PlaceOf(lastStageId_);
+		if (!retryWait_.empty() && place != retryWaitPlace_)
+		{
+			retryWait_.clear();		// 負けた 町を 出た：つぎに 来たら もういちど いどめる
+		}
 		bool firstVisit = false;
 		if (place >= 0)
 		{
@@ -945,6 +966,10 @@ void GameScene::Draw(void)
 	{
 		DrawString(10, Application::SCREEN_SIZE_Y - 34, "[DEBUG] どこでも はいれる（F2：おわり　F4：ばしょ いちらん）", 0xff7878);
 	}
+	if (DebugItem::IsInfinite())
+	{
+		DrawString(10, Application::SCREEN_SIZE_Y - 64, "[DEBUG] どうぐが へらない（F6）", 0xff7878);
+	}
 #endif
 
 	// 地名
@@ -1043,6 +1068,13 @@ void GameScene::StartStory(const std::string& scriptPath, const std::string& scr
 		novel->SetScriptText(scriptText);
 	}
 	novel->SetOnHeal([this]() { RememberHealPoint(); });	// 台本の @heal で回復したら、ここを復活地点にする
+	const int eventId = storyEventId_;
+	novel->SetOnDefeat([this, eventId]() { OnStoryDefeat(eventId); });	// 台本の バトルで 全滅したら、最後に回復した場所へ
+	novel->SetFieldBgm([]()										// 台本の「@bgm back」：いまの 場所の 曲
+		{
+			const int stageId = StageManager::GetInstance()->GetCurrentStageId();
+			return SoundTable::GetFieldBgm(stageId, MapScene::PlaceOf(stageId));
+		});
 	novel->SetDex(&dex_);
 	novel->SetBox(&monsterBox_);							// 手持ちが いっぱいでも つかまえた モンスターは ボックスへ
 	novel->SetOnPrize([this](int prize) { money_ += prize; });	// 台本の トレーナー戦でも 賞金を もらう
@@ -1931,6 +1963,29 @@ std::string GameScene::GetObjectiveText(void)
 	return "";
 }
 
+void GameScene::OnStoryDefeat(int eventId)
+{
+	for (const EventSpawn& e : eventData_.GetEvents())
+	{
+		if (e.id != eventId)
+		{
+			continue;
+		}
+		if (e.once)
+		{
+			flags_.Off(EventData::DoneFlagName(e.id));	// 「1回だけ」の 話も もういちど いどめる
+		}
+		// 町に 入った だけで 始まる 話は、町を いちど 出るまで 待つ
+		if (e.trigger == EventTrigger::AUTO && MapScene::PlaceOf(e.stageId) == e.stageId)
+		{
+			retryWait_.insert(e.id);
+			retryWaitPlace_ = e.stageId;
+		}
+		break;
+	}
+	StartDefeat();
+}
+
 void GameScene::StartDefeat(void)
 {
 	defeatPhase_ = DefeatPhase::FADE_OUT;
@@ -2037,6 +2092,9 @@ void GameScene::RecoverFromDefeat(void)
 	}
 	lastStageId_ = -1;		// 通行不可マスやイベントの判定をやり直す
 	autoFired_.clear();
+	storyActors_.clear();	// 台本で 出ていた 人を かたづける
+	playerEmoteTimer_ = 0;
+	StageManager::GetInstance()->SetSurfing(false);
 
 	// 暗転中はUpdateが止まっているので、カメラもここで合わせておく
 	Camera2D::GetInstance()->ScreenMove(player_->GetWorldPosX(), player_->GetWorldPosY());
@@ -2064,6 +2122,154 @@ void GameScene::RememberHealPoint(void)
 	healStageId_ = StageManager::GetInstance()->GetCurrentStageId();
 	healPosX_ = static_cast<float>(player_->GetWorldPosX());
 	healPosY_ = static_cast<float>(player_->GetWorldPosY());
+}
+
+// =============================================================
+// デバッグ：F7「ものがたり」（Debug ビルドの ときだけ ひらける。表は Data/CSVData/DebugStory.csv）
+// =============================================================
+
+void GameScene::OpenDebugStory(void)
+{
+	if (!debugStory_.Load())
+	{
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);	// 表が ない
+		return;
+	}
+	DebugStoryScene::Hooks hooks;
+	hooks.getCurrent = [this]() { return debugStory_.FindCurrent(flags_, defeatedTrainers_); };
+	hooks.isPartOn = [this](int index) { return debugStory_.IsPartOn(index, flags_, defeatedTrainers_); };
+	hooks.apply = [this](int index, bool warp, bool matchLevel) { ApplyDebugStory(index, warp, matchLevel); };
+	hooks.setPart = [this](int index, bool on)
+		{
+			KeepDebugStoryBackup();
+			debugStory_.SetPart(index, on, eventData_, flags_, defeatedTrainers_);
+			RefreshAfterDebugStory();
+		};
+	hooks.undo = [this]()
+		{
+			if (debugStoryBackup_ == nullptr)
+			{
+				return false;
+			}
+			const DebugStoryBackup before = *debugStoryBackup_;
+			KeepDebugStoryBackup();		// もう いちど もどすと、もどす まえに なる
+			flags_ = before.flags;
+			defeatedTrainers_ = before.defeated;
+			monsterParty_ = before.party;
+			inventory_ = before.inventory;
+			RefreshAfterDebugStory();
+			return true;
+		};
+	hooks.getPlaceName = [](int stageId)
+		{
+			StageManager* sm = StageManager::GetInstance();
+			const std::string name = sm->GetStageName(stageId);
+			return !name.empty() ? name : sm->GetStageName(MapScene::PlaceOf(stageId)) + "の たてもの";
+		};
+	SceneManager::GetInstance()->PushScene(std::make_shared<DebugStoryScene>(&debugStory_, hooks));
+}
+
+void GameScene::KeepDebugStoryBackup(void)
+{
+	debugStoryBackup_ = std::make_shared<DebugStoryBackup>();
+	debugStoryBackup_->flags = flags_;
+	debugStoryBackup_->defeated = defeatedTrainers_;
+	debugStoryBackup_->party = monsterParty_;
+	debugStoryBackup_->inventory = inventory_;
+}
+
+void GameScene::RefreshAfterDebugStory(void)
+{
+	SyncTrainerFlags();
+	palaceData_.SyncRosarioFlags(flags_);
+	trainerTileOverride_.clear();
+	trainerMoves_.clear();
+	eventFacing_.clear();
+	trainerFacing_.clear();
+	RebuildTrainerBlocks();
+}
+
+void GameScene::ApplyDebugStory(int index, bool warp, bool matchLevel)
+{
+	const std::vector<DebugStoryData::Row>& rows = debugStory_.Scenes();
+	if (index < 0 || index >= static_cast<int>(rows.size()))
+	{
+		return;
+	}
+	KeepDebugStoryBackup();
+	debugStory_.Apply(index, eventData_, flags_, defeatedTrainers_);
+	const DebugStoryData::Row& row = rows[index];
+
+	// そこまでに もらう 道具と、行った ことの ある 町（そらをとぶ・マップ画面）
+	for (int i = 0; i <= index; i++)
+	{
+		for (int id : rows[i].items)
+		{
+			if (itemData_.GetItem(id) != nullptr && !inventory_.Has(id))
+			{
+				inventory_.Add(id, 1);
+			}
+		}
+		const int place = MapScene::PlaceOf(rows[i].stageId);
+		if (i < index && place >= 0)
+		{
+			flags_.On("visited_" + std::to_string(place));
+		}
+	}
+
+	// 手持ち：モンスターを もらった あとなのに いなければ 1ぴき くわえる
+	if (flags_.IsOn("got_starter") && monsterParty_.GetCount() == 0)
+	{
+		const int starter = flags_.Get("starter");
+		const int id = (starter == 2) ? 4 : (starter == 3) ? 7 : 1;		// orb_fire / orb_water / orb_wind の 台本と おなじ
+		MonsterInstance mon{};
+		if (MonsterParty::Create(monsterData_, id, (std::max)(5, matchLevel ? row.level : 5), mon))
+		{
+			monsterParty_.Add(mon);
+		}
+	}
+	// めやすより 低い 子だけ 上げる（技は その レベルで おぼえる ものに なる）
+	for (int i = 0; matchLevel && i < monsterParty_.GetCount(); i++)
+	{
+		MonsterInstance* mon = monsterParty_.Get(i);
+		const MonsterMasterData* master = (mon != nullptr) ? monsterData_.GetMonster(mon->monsterId) : nullptr;
+		if (master == nullptr || mon->IsEgg() || mon->level >= row.level)
+		{
+			continue;
+		}
+		MonsterInstance fresh{};
+		if (MonsterParty::Create(monsterData_, mon->monsterId, row.level, fresh))
+		{
+			mon->level = row.level;
+			mon->exp = MonsterGrowth::GetExpForLevel(master->growthRate, row.level);
+			mon->moves = fresh.moves;
+		}
+	}
+	HealParty();
+	RefreshAfterDebugStory();
+
+	if (!warp)
+	{
+		return;
+	}
+#ifdef _DEBUG
+	if (DebugWalk::IsOn())
+	{
+		DebugWalk::Toggle();	// 「どこでも はいれる モード」の ままだと、着いても 話が 始まらない
+	}
+#endif
+	StageManager* sm = StageManager::GetInstance();
+	int tx = row.tileX;
+	int ty = row.tileY;
+	if ((tx < 0 || ty < 0) && !sm->FindEntrance(row.stageId, tx, ty))
+	{
+		return;
+	}
+	autoFired_.clear();			// おなじ マップへ とぶ ときも、入った ときの 話を 始められるように
+	lastStageId_ = -1;
+	const float x = static_cast<float>(tx * sm->GetChipSizeX() + sm->GetChipSizeX() / 2);
+	const float y = static_cast<float>(ty * sm->GetChipSizeY() + sm->GetChipSizeY() / 2);
+	StartWarp(row.stageId, x, y, MapFade::KindOf(sm->GetCurrentStageId(), row.stageId));
 }
 
 void GameScene::SyncTrainerFlags(void)
@@ -2365,7 +2571,7 @@ bool GameScene::CheckTrainerSight(void)
 	for (const TrainerSpawn& s : trainerData_.GetSpawns())
 	{
 		// 別のステージ、またはもう倒したトレーナーは見ない
-		if (s.stageId != stageId || defeatedTrainers_.count(s.trainerId) > 0)
+		if (!IsSpawnHere(s, stageId) || defeatedTrainers_.count(s.trainerId) > 0)
 		{
 			continue;
 		}
@@ -2441,7 +2647,7 @@ bool GameScene::CheckTrainerTalk(void)
 
 	for (const TrainerSpawn& s : trainerData_.GetSpawns())
 	{
-		if (s.stageId != stageId)
+		if (!IsSpawnHere(s, stageId))
 		{
 			continue;
 		}
@@ -2542,6 +2748,12 @@ std::string GameScene::BuildRematchScript(int trainerId) const
 	return s;
 }
 
+// その マップに いま 立っている トレーナーか（TrainerSpawn.csv の 8列目の 条件も みる）
+bool GameScene::IsSpawnHere(const TrainerSpawn& spawn, int stageId) const
+{
+	return spawn.stageId == stageId && flags_.Check(spawn.condition);
+}
+
 void GameScene::RebuildTrainerBlocks(void)
 {
 	const int stageId = StageManager::GetInstance()->GetCurrentStageId();
@@ -2549,7 +2761,7 @@ void GameScene::RebuildTrainerBlocks(void)
 	std::vector<std::pair<int, int>> tiles;
 	for (const TrainerSpawn& s : trainerData_.GetSpawns())
 	{
-		if (s.stageId == stageId)
+		if (IsSpawnHere(s, stageId))
 		{
 			int tx = s.tileX;
 			int ty = s.tileY;
@@ -2583,7 +2795,7 @@ void GameScene::DrawTrainers(void)
 
 	for (const TrainerSpawn& s : trainerData_.GetSpawns())
 	{
-		if (s.stageId != stageId)
+		if (!IsSpawnHere(s, stageId))
 		{
 			continue;
 		}
@@ -2858,6 +3070,7 @@ void GameScene::RunEvent(const EventSpawn& e)
 	{
 		autoFired_.insert(e.id);
 	}
+	storyEventId_ = e.id;	// 台本の バトルで 全滅したとき、この イベントを やりなおせるように
 	// 台本欄が「@shop:ID」ならショップ、「@box」ならボックス、「@quiz:ID」なら宮殿の マナー問題。それ以外は台本（ノベル）を再生する
 	if (e.script.compare(0, 6, "@shop:") == 0)
 	{
@@ -2895,6 +3108,7 @@ void GameScene::RunEvent(const EventSpawn& e)
 	{
 		StartStory(e.script);
 	}
+	storyEventId_ = -1;
 }
 
 bool GameScene::CheckEvents(void)
@@ -2953,7 +3167,7 @@ bool GameScene::CheckEvents(void)
 			fire = tileChanged && px == e.tileX && py == e.tileY;
 			break;
 		case EventTrigger::AUTO:
-			fire = (autoFired_.count(e.id) == 0);
+			fire = (autoFired_.count(e.id) == 0) && (retryWait_.count(e.id) == 0);
 			break;
 		}
 
@@ -3064,7 +3278,7 @@ void GameScene::UpdateTrainerMoves(void)
 
 	for (const TrainerSpawn& s : trainerData_.GetSpawns())
 	{
-		if (s.stageId != stageId || s.move == 0)
+		if (!IsSpawnHere(s, stageId) || s.move == 0)
 		{
 			continue;
 		}

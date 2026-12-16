@@ -206,6 +206,11 @@ bool TrainerData::LoadSpawns(const std::string& path)
 				else if (kind == "WALK")	{ s.move = 2; s.moveRange = (range > 0) ? range : 2; }
 				else if (kind == "WANDER")	{ s.move = 3; s.moveRange = (range > 0) ? range : 2; }
 			}
+			// 8列目（省略可）：出る 条件
+			if (r.size() > 7)
+			{
+				s.condition = r[7];
+			}
 			if (ParseDir(r[4], s.dir))
 			{
 				spawns_.push_back(s);

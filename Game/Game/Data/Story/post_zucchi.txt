@@ -1,6 +1,8 @@
 // 14ばんどうろ：きかいの かみ ズッチ（Lv65。クリア後）
 //   つかまえるまで きえない（たおしても また たたかえる）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
 #ナレーション
 こわれた きかいと ふるい かなづちが おいてある。
 #{player}
@@ -21,6 +23,7 @@
 カン……　カン……　と ちいさな おとが きこえる……
 @jump fin
 *caught
+@bgm ev_tender
 @on zucchi_done
 #ナレーション
 きかいの かみ ズッチを つかまえた！

@@ -1,18 +1,21 @@
-// ストーリー3：カミシロタウン。幹部 ガサツが 黒宝の聖堂から 黒宝を うばう（AUTO）
+// ストーリー3：黒宝の聖堂（ステージ 91）。幹部 ガサツが 黒宝を うばう（AUTO）
+//   シスターは へやに いる 人（Tools/make_kokuhou.py）。st_b3 が 立つと さいだんの 黒宝の 絵が きえる
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
-@se scream
-#ナレーション
-聖堂の ほうから ひめいが きこえる！
-@actor gasatsu gasatsu near 4
-@actor nun nun near 7
-@emote player !
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_crisis
+@actor gasatsu gasatsu 8 7 up
 #シスター
-だれか……！　黒宝を かえして ください！
-@approach gasatsu
+いけません……！　その いしに さわっては……！
 #おおきな おとこ
 ガハハハ！　この くろい いしっころが「黒宝」か！\nおもったより ちっせえなあ！
+@on st_b3
+#ナレーション
+おおきな おとこは さいだんの 黒宝を\nむんずと つかみとった！
+@emote player !
+@bgm ev_gasatsu
 #{player}
 そこの あなた！　なにを していますの！
+@approach gasatsu
 #ムサホー団 幹部 ガサツ
 あぁ？　おれさまは ムサホー団 幹部の ガサツさまだ！\nめしは てづかみで くう おとこ よ！
 #{player}
@@ -33,11 +36,13 @@
 *flee
 #ムサホー団 幹部 ガサツ
 くやしかったら トモノタウンの あきやに……\nおっと いけねえ！　なんでもねえ！　ガハハ！
-@leave gasatsu 10
+@walkto gasatsu 7 15
+@remove gasatsu
 @se run_away
 #ナレーション
 ガサツは 黒宝を かかえて にげていった……。
-@approach nun
+@face player up
+@bgm ev_mystery
 #シスター
 ああ……黒宝が……。あれは 900ねん まえ、\nおにがみ ラセツを しずめた ほうせき なのです。
 #シスター
@@ -46,9 +51,8 @@
 もし わるい ひとが つかえば……\nラセツが めを さまして しまうかも しれません。
 #{player}
 900ねん まえ……わたくしと おなじくらいの としですわね。\nなんだか ひとごとと おもえませんわ。
-@face player nun
+@bgm back
 #{player}
 シスター、ごあんしんを。\nかならず とりもどして まいりますわ！
 #{player}
 （トモノタウンの あきや……。\nガサツさん、ぜんぶ しゃべって ましたわね……。）
-@on st_b3

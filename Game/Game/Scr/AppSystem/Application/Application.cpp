@@ -106,6 +106,7 @@ void Application::Run(void)
 
 		InputManager::GetInstance()->Update();	// 入力制御更新
 		SceneManager::GetInstance()->Update();	// シーン管理更新
+		AudioManager::GetInstance()->Update();	// BGMの フェード
 		DebugView::Update();					// デバッグ表示の 出し入れ（Debug ビルドの F3）
 		SceneManager::GetInstance()->Draw();	// シーン管理描画
 

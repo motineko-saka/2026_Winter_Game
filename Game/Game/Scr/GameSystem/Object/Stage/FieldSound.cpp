@@ -20,7 +20,7 @@ namespace
 	const float TELEPORT = 64.0f;			// 1フレームに これより うごいたら ワープと みなす
 
 	bool IsPalace(int s)	{ return s == 4 || s == 5 || (s >= 50 && s <= 56) || s == 59 || (s >= 86 && s <= 90); }	// 59 は まよいやしき（大きな とびら）
-	bool IsChapel(int s)	{ return s == 8 || (s >= 60 && s <= 68); }
+	bool IsChapel(int s)	{ return s == 8 || s == 91 || (s >= 60 && s <= 68); }
 	bool IsShop(int s)		{ return s == 9 || (s >= 70 && s <= 78); }
 	bool IsHideout(int s)	{ return s >= 81 && s <= 85; }
 }

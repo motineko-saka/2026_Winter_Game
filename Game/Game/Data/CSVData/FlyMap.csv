@@ -95,3 +95,7 @@ INNER,87,5
 INNER,88,5
 INNER,89,5
 INNER,90,5
+# ---- 黒宝の聖堂（Tools/make_kokuhou.py） ----
+INNER,91,3
+# ---- セトカシティの ラーメン屋（Tools/make_ramen.py） ----
+INNER,92,23

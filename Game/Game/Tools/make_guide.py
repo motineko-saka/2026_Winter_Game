@@ -91,6 +91,20 @@ def write_text(path, text):
         f.write(text.replace('\n', '\r\n').encode('cp932'))
 
 
+# じょしゅ（女の人）が はなす ときの 口調（お店では べつの 人が おなじ 話を するので、ここで だけ かえる）
+LAB_VOICE = [('もたせられるんだ。', 'もたせられるの。'), ('食べるぞ。', '食べるわ。'), ('もたせて やりな。', 'もたせて あげてね。'),
+             ('つよいが、おなじ わざしか 出せなく なる。', 'つよいけれど、おなじ わざしか 出せなく なるわ。'), ('どうぐも ある。', 'どうぐも あるの。'),
+             ('わざが あるんだ。', 'わざが あるの。'), ('とがったほうせき だな。', 'とがったほうせき ね。'), ('うけるぞ。', 'うけるわ。'), ('よく きくんだ。', 'よく きくのよ。'),
+             ('ふきとばせる。', 'ふきとばせるわ。'), ('へいきだ。', 'へいきよ。'), ('こなく なるよ。', 'こなく なるわ。'), ('野生だけ なんだ。', '野生だけ なの。'), ('おくと いいよ。', 'おくと いいわ。')]
+
+
+def lab_pages(who, key):
+    t = pages(who, key)
+    for a, b in LAB_VOICE:
+        t = t.replace(a, b)
+    return t
+
+
 def lab_script():
     who = 'ものしりな じょしゅ'
     t = '// けんきゅうじょ：なんでも おしえてくれる じょしゅ（Tools/make_guide.py）\n'
@@ -102,7 +116,7 @@ def lab_script():
         t += ' "%s" %s\n' % (('ほかの こと', 'menu%d' % (i + 1)) if i + 1 < len(MENU) else ('もう だいじょうぶ', 'bye'))
     for i, page in enumerate(MENU):
         for _, key in page:
-            t += '*%s\n%s@jump more\n' % (key, pages(who, key))
+            t += '*%s\n%s@jump more\n' % (key, lab_pages(who, key))
     t += '*more\n#%s\nほかにも ききますか？\n@choice "きく" menu0 "もう だいじょうぶ" bye\n' % who
     t += '*bye\n#%s\nまた いつでも どうぞ！\n*fin\n' % who
     return t

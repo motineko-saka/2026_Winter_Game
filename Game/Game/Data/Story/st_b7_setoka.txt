@@ -1,14 +1,17 @@
-// ストーリー6：セトカシティ。幹部 ズボラと 二郎系ラーメンの おみせ（AUTO。支部の あと・ロザリオ 5こ いじょう）
+// ストーリー6：セトカシティ。幹部 ズボラと 二郎系ラーメンの おみせの まえ（TOUCH。Tools/make_ramen.py。支部の あと・ロザリオ 5こ いじょう）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_comical
 #ナレーション
 ラーメンやの まえに ながい れつが できている……。
-@actor owner cook near 2
-@actor q1 gentleman near 3
-@actor q2 lady near 4
+@actor owner cook 18 26 down
+@actor q1 gentleman 19 26 left
+@actor q2 lady 20 26 left
 #{player}
 こ、この においは……！　ニンニクと せあぶら……。\nまさか ここは 二郎系……！？
 #{player}
 （お嬢様たる もの、きちんと れつに ならびますわ。\nたとえ おなかが ペコペコ でも……！）
+@bgm ev_zubora
 @actor zubora zubora near 7
 @approach zubora
 #ねむそうな おんな
@@ -47,10 +50,12 @@
 @leave zubora 8
 #ナレーション
 ズボラは ふらふらと どこかへ いってしまった……。
+@bgm ev_triumph
 @se treasure
 #ナレーション
 ムサホー団 本部の カードキーを てにいれた！
 @approach owner
+@bgm ev_comical
 #ラーメンやの てんしゅ
 おじょうさん、ありがとう！\nおれいに 1ぱい どうだい？
 #{player}
@@ -64,6 +69,7 @@
 #ナレーション
 おなかいっぱいの {player}を みて\nモンスターたちも げんきに なった！
 @heal
+@bgm back
 #{player}
 グランドシティの ビルの ちか……。\nいよいよ ムサホー団の 本部 ですわね。
 @on st_b7

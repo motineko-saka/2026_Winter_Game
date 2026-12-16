@@ -1,6 +1,8 @@
 // 12ばんどうろ：かみなりの とらの かみ ミカヅチオー（Lv60。クリア後）
 //   つかまえるまで きえない（たおしても また たたかえる）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
 @se spark
 #ナレーション
 じめんに ふるい つるぎが ささっている。\nバチバチと ひばなが ちっている……
@@ -19,6 +21,7 @@
 つるぎは まだ バチバチと ひかっている……
 @jump fin
 *caught
+@bgm ev_tender
 @on mikazuchio_done
 #ナレーション
 かみなりの とらの かみ ミカヅチオーを つかまえた！

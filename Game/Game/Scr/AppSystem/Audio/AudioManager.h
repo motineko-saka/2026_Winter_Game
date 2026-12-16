@@ -49,8 +49,12 @@ public:
 	// 指定したシーンのサウンドテーブルを削除する
 	void DeleteSceneSound(LoadScene scene);
 
-	void PlayBGM(SoundID id);		// BGMを再生（同じBGMが鳴っていれば何もしない）
-	void StopBGM(void);				// BGMを止める
+	// BGMを再生（同じBGMが鳴っていれば何もしない）
+	//   fadeFrames … 今の 曲を この フレーム数で 小さくしてから 鳴らす（0 なら すぐ 切りかえる）
+	void PlayBGM(SoundID id, int fadeFrames = 0);
+	void StopBGM(int fadeFrames = 0);	// BGMを止める（fadeFrames … だんだん 小さくしてから 止める）
+	void Update(void);				// BGMの フェードを すすめる（毎フレーム 1回。Application から 呼ぶ）
+	static const int BGM_FADE = 30;	// 場面が かわる ときの フェードの 長さ（60で 1びょう）
 	void PlaySE(SoundID id);		// SEを再生（同じSEは頭から鳴らし直す）
 	void PlayCry(const std::string& path, bool faint = false);	// モンスターの 鳴き声（path は MonsterMaster.csv の 鳴き声パス。faint なら ひくい 声）
 	static const int CRY_VOLUME = 90;	// 鳴き声の 音量（%）
@@ -90,6 +94,12 @@ private:
 	int BgmLevel(void) const { return bgmVolume_ * BGM_MIX / 100; }
 	int SeLevel(void) const { return seVolume_ * SE_MIX / 100; }
 
+	// currentBgm_ を 鳴らしはじめる
+	void StartCurrentBgm(void);
+
+	// 小さくしている とちゅうの 曲を すぐ 止める
+	void CutFade(void);
+
 	// 実音量（0～255）＝ 255 × 音ごと(%) × BGM/SE × マスター
 	int RealVolume(int soundVolume, int categoryVolume) const;
 
@@ -102,6 +112,11 @@ private:
 
 	// 現在再生されているBGM
 	SoundID currentBgm_;
+
+	// だんだん 小さくしている 曲（無ければ NONE）。おわったら currentBgm_ を 鳴らす
+	SoundID fadeBgm_ = SoundID::NONE;
+	int fadeFrame_ = 0;
+	int fadeTotal_ = 0;
 
 	// 現在のループSE
 	SoundID currentLoopSe_;

@@ -1,5 +1,7 @@
 // こおりの どうくつの おく：ふゆの けもの フユゴモリ（Lv50）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
 @se cold_wind
 #ナレーション
 ぶあつい こおりの なかで　なにかが ねむっている……
@@ -14,6 +16,7 @@
 ふゆの けものは　また こおりの なかで めを とじた……
 @jump fin
 *caught
+@bgm ev_tender
 @on fuyugomori_done
 #ナレーション
 ふゆの けもの フユゴモリを つかまえた！

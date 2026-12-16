@@ -29,6 +29,21 @@ enum class SoundID
 	BGM_BATTLE_MASTER,	// 宮殿の 主・幹部・ライバルとの 戦闘
 	BGM_BATTLE_CHAMPION,	// 四柱・統率者との 戦闘
 	BGM_BATTLE_LEGEND,	// 伝説の モンスターとの 戦闘
+	// ---- ストーリーの 曲（台本の「@bgm 名前」。場面の わりあては Tools/make_story_bgm.py） ----
+	BGM_EV_MUSAHO,	// ムサホー団の したっぱ
+	BGM_EV_GASATSU,	// 幹部 ガサツ
+	BGM_EV_ZUBORA,	// 幹部 ズボラ
+	BGM_EV_VANDAL,	// 総帥 ヴァンダル
+	BGM_EV_SEBAS,	// ライバル セバス
+	BGM_EV_CRISIS,	// たいへん！（ひめい・地ひびき）
+	BGM_EV_MYSTERY,	// ふしぎな けはい・伝説の まえぶれ
+	BGM_EV_TENDER,	// やさしい きもち
+	BGM_EV_DREAM,	// ゆめ
+	BGM_EV_COMICAL,	// ほのぼの・どたばた
+	BGM_EV_HAKASE,	// はかせ・旅立ち
+	BGM_EV_RASETSU,	// おにがみ ラセツ
+	BGM_EV_TRIUMPH,	// やった！（ロザリオなど）
+	BGM_EV_STREAM,	// 主人公の 配信
 
 	// ---------- 効果音 ----------
 	SE_CURSOR,			// カーソル移動
@@ -112,6 +127,9 @@ namespace SoundTable
 
 	// ID のサウンド属性を、すべてのテーブルから探す（無ければ nullptr）
 	const SoundData* Find(SoundID id);
+
+	// BGM を 名前（ファイル名から .ogg を とった もの。ev_sebas など）で さがす（無ければ SoundID::NONE）。台本の @bgm で 使う
+	SoundID FindBgm(const std::string& name);
 
 	// ステージID に合うフィールドBGM（専用の曲がなければ BGM_FIELD）
 	//   townId … 建物の 中なら その 町の ステージID（MapScene::PlaceOf。わからなければ -1）。家に 入っても 町の 曲が つづく

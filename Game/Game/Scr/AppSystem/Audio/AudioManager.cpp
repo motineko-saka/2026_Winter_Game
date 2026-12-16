@@ -93,17 +93,22 @@ void AudioManager::DeleteSceneSound(LoadScene scene)
 
 		// 鳴らしていた音なら、鳴っていない状態にする
 		if (currentBgm_ == id) currentBgm_ = SoundID::NONE;
+		if (fadeBgm_ == id) fadeBgm_ = SoundID::NONE;
 		if (currentLoopSe_ == id) currentLoopSe_ = SoundID::NONE;
 	}
 }
 
-void AudioManager::PlayBGM(SoundID id)
+void AudioManager::PlayBGM(SoundID id, int fadeFrames)
 {
 	const SoundData* data = SoundTable::Find(id);
 
 	// 現在のBGMが同じならスキップ
 	if (currentBgm_ == id)
 	{
+		// 前の 曲が 小さくなるのを まっている（もう すぐ 鳴る）
+		if (fadeBgm_ != SoundID::NONE && fadeFrames > 0)
+			return;
+
 		const int handle = GetHandle(id);
 
 		// 素材が無い・鳴っている・ループしないBGMが鳴り終わった（鳴らし直さない）
@@ -111,11 +116,38 @@ void AudioManager::PlayBGM(SoundID id)
 			return;
 	}
 
+	if (fadeFrames > 0)
+	{
+		// 小さくしている とちゅうの 曲に もどる：音量を もどして そのまま つづける
+		if (fadeBgm_ == id)
+		{
+			fadeBgm_ = SoundID::NONE;
+			currentBgm_ = id;
+			ApplyVolume(id, GetHandle(id), BgmLevel());
+			return;
+		}
+
+		// 今の 曲を だんだん 小さくする（おわったら Update が つぎの 曲を 鳴らす）
+		StopBGM(fadeFrames);
+		if (fadeBgm_ != SoundID::NONE)
+		{
+			currentBgm_ = id;
+			return;
+		}
+	}
+
 	// 別のBGMが再生中なら停止
 	StopBGM();
 
 	// BGMを更新（素材が無くても「このBGMの番」として覚えておく：毎フレーム読み込みを試さない）
 	currentBgm_ = id;
+	StartCurrentBgm();
+}
+
+void AudioManager::StartCurrentBgm(void)
+{
+	const SoundID id = currentBgm_;
+	const SoundData* data = SoundTable::Find(id);
 
 	// サウンドハンドルを取得（素材が無ければ無音のまま）
 	const int handle = GetHandle(id);
@@ -129,8 +161,58 @@ void AudioManager::PlayBGM(SoundID id)
 	PlaySoundMem(handle, loop ? DX_PLAYTYPE_LOOP : DX_PLAYTYPE_BACK, true);
 }
 
-void AudioManager::StopBGM(void)
+void AudioManager::Update(void)
 {
+	if (fadeBgm_ == SoundID::NONE)
+		return;
+
+	fadeFrame_++;
+	if (fadeFrame_ < fadeTotal_)
+	{
+		auto it = handles_.find(fadeBgm_);
+		if (it != handles_.end())
+			ApplyVolume(fadeBgm_, it->second, BgmLevel() * (fadeTotal_ - fadeFrame_) / fadeTotal_);
+		return;
+	}
+
+	// 小さくなりきった：止めて、まっていた 曲を 鳴らす
+	CutFade();
+	if (currentBgm_ != SoundID::NONE)
+		StartCurrentBgm();
+}
+
+void AudioManager::CutFade(void)
+{
+	if (fadeBgm_ == SoundID::NONE)
+		return;
+	auto it = handles_.find(fadeBgm_);
+	if (it != handles_.end() && it->second >= 0)
+		StopSoundMem(it->second);
+	fadeBgm_ = SoundID::NONE;
+}
+
+void AudioManager::StopBGM(int fadeFrames)
+{
+	if (fadeFrames > 0)
+	{
+		// もう 小さくしている とちゅう：つぎに 鳴らす 曲だけ とりけす
+		if (fadeBgm_ != SoundID::NONE)
+		{
+			currentBgm_ = SoundID::NONE;
+			return;
+		}
+		auto now = handles_.find(currentBgm_);
+		if (currentBgm_ != SoundID::NONE && now != handles_.end() && now->second >= 0 && CheckSoundMem(now->second) == 1)
+		{
+			fadeBgm_ = currentBgm_;
+			fadeFrame_ = 0;
+			fadeTotal_ = fadeFrames;
+			currentBgm_ = SoundID::NONE;
+			return;
+		}
+	}
+	CutFade();
+
 	// 何も再生されていないなら何もしない
 	if (currentBgm_ == SoundID::NONE)
 		return;
@@ -314,6 +396,7 @@ void AudioManager::DeleteAll(void)
 	fileSes_.clear();
 
 	currentBgm_ = SoundID::NONE;
+	fadeBgm_ = SoundID::NONE;
 	currentLoopSe_ = SoundID::NONE;
 }
 

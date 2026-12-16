@@ -1,5 +1,7 @@
 // グランドシティの ビルの まえの みはり（ムサホー団 本部の 入り口）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_musaho
 @if !$st_b7
 #ビルの まえの おとこ
 ここは ただの かいしゃ です。\nかんけいしゃ いがい たちいり きんし です。

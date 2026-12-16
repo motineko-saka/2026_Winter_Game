@@ -111,6 +111,9 @@
     <ClCompile Include="Scr\GameSystem\Object\NameFilter\NameFilter.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Scr\GameSystem\Object\DebugStory\DebugStoryData.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Scr\GameSystem\Scene\MapScene\MapScene.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -118,6 +121,12 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Scr\GameSystem\Scene\DebugMonsterScene\DebugMonsterScene.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Scr\GameSystem\Scene\DebugItemScene\DebugItemScene.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Scr\GameSystem\Scene\DebugStoryScene\DebugStoryScene.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Scr\GameSystem\Object\Stage\FieldSound.cpp">
@@ -236,6 +245,9 @@
     <ClInclude Include="Scr\Common\DebugWalk.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Scr\Common\DebugItem.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Scr\Common\Debug.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -305,6 +317,9 @@
     <ClInclude Include="Scr\GameSystem\Object\NameFilter\NameFilter.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Object\DebugStory\DebugStoryData.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Scr\GameSystem\Scene\MapScene\MapScene.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -312,6 +327,12 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Scr\GameSystem\Scene\DebugMonsterScene\DebugMonsterScene.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Scene\DebugItemScene\DebugItemScene.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Scr\GameSystem\Scene\DebugStoryScene\DebugStoryScene.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Scr\GameSystem\Object\Stage\FieldSound.h">

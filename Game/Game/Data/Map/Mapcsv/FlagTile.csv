@@ -85,13 +85,6 @@
 52,14,10,p3_water_b,-1,1496
 52,8,17,p3_water_b,-1,1496
 52,14,17,p3_water_b,-1,1496
-# ---- ストーリー・ムサホー団の アジト（Tools/make_story.py） ----
-82,12,5,musaho_shutter_1,1540,-2
-82,12,6,musaho_shutter_1,1540,-2
-84,11,4,hq_shutter_b,1540,-2
-84,11,5,hq_shutter_b,1540,-2
-84,9,7,hq_shutter_a,1540,-2
-84,10,7,hq_shutter_a,1540,-2
 # ---- 大宮殿の 間（Tools/make_grand_palace.py） ----
 86,8,1,trainer_101_won,1572,-1
 86,8,2,trainer_101_won,1573,-1
@@ -101,3 +94,10 @@
 88,8,2,trainer_103_won,1673,-1
 89,8,1,trainer_104_won,1722,-1
 89,8,2,trainer_104_won,1723,-1
+# ---- ストーリー・ムサホー団の アジト（Tools/make_story.py） ----
+82,12,5,musaho_shutter_1,1540,-2
+82,12,6,musaho_shutter_1,1540,-2
+84,11,4,hq_shutter_b,1540,-2
+84,11,5,hq_shutter_b,1540,-2
+84,9,7,hq_shutter_a,1540,-2
+84,10,7,hq_shutter_a,1540,-2

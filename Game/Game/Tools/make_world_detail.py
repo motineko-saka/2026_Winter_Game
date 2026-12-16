@@ -26,6 +26,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import town_voice  # noqa: E402
 
 MAPDIR = 'Data/Map/Mapcsv/'
 STORY = 'Data/Story/'
@@ -1057,9 +1058,9 @@ def route_extras(world, rb, ev):
         talk = ROUTE_TALK[(sid * 3 + i * 7) % len(ROUTE_TALK)]
         img = people[(sid + i * 5) % len(people)]
         path = STORY + 'wd_route_%d_%d.txt' % (sid, i)
-        text = '// %s の 人（Tools/make_world_detail.py）\n#%s\n%s\n' % (name, PEOPLE_TITLE[img], '\\n'.join(talk))
+        text = '// %s の 人（Tools/make_world_detail.py）\n#%s\n%s\n' % (name, PEOPLE_TITLE[img], '\\n'.join(town_voice.say(PEOPLE_TITLE[img], talk)))
         if rb.rng.random() < 0.6:
-            text += '#{player}\n%s\n' % MARIA_REPLY[(sid + i) % len(MARIA_REPLY)]
+            text += '#{player}\n%s\n' % town_voice.reply(talk, MARIA_REPLY[(sid + i) % len(MARIA_REPLY)])
         write_text(path, text)
         ev.append((sid, x, y, 'ACTION', '', path, 0, NPC + img + '.png@3x4'))
         rb.solid.add((x, y))
@@ -1484,10 +1485,10 @@ def special_script(sp, mons, items):
               % (f, f, title, who, town, town, who, thing, title, who, thing, item, f, items[item], title, town))
     elif kind == 'fan':
         _, _, img, title = sp
-        t += ('@if $%s done\n#%s\nあ、あの……！　もしかして……まりあさま ですか！？\n#{player}\nごきげんよう！　わたくしの たからもの……'
+        t += ('@if $%s done\n#%s\nあ、あの……！　もしかして……{player}さま ですか！？\n#{player}\nごきげんよう！　わたくしの たからもの……'
               'いえ、宝者さま ですの？\n#%s\nきゃー！　はいしん いつも みてます！\\nこれ、さしいれ です！　マカロン おすき でしたよね！\n'
               '@item 31 3\n@on %s\n#ナレーション\nマカロンを 3こ てにいれた！\n#{player}\nマカロン！　わかって いらっしゃいますわね～！\\nだいじに いただきますわ！\n'
-              '@jump fin\n*done\n#%s\nまりあさまが この まちに……！\\nゆめ みたい……！\n#{player}\n（……ほんとうに ゆめ なのですけれどね。）\n*fin\n'
+              '@jump fin\n*done\n#%s\n{player}さまが この まちに……！\\nゆめ みたい……！\n#{player}\n（……ほんとうに ゆめ なのですけれどね。）\n*fin\n'
               % (f, title, title, f, title))
     elif kind == 'ramen':
         _, _, img, title = sp
@@ -1504,12 +1505,13 @@ def special_script(sp, mons, items):
               % (title, title, title))
     elif kind == 'shrine':
         _, _, img, title = sp
-        t += ('#%s\nようこそ カミシロの じんじゃへ。\\nくろほうと ラセツの つたえを しって いますか？\n#%s\n'
+        t += ('#%s\nようこそ カミシロの じんじゃへ。\\n黒宝と ラセツの つたえを しって いますか？\n#%s\n'
               'むかし ラセツは ひとびとの「つみ」を くらい、\\nその ちからで あばれ まわったと いいます。\n#%s\n'
-              'それを しずめた のが くろほう。\\nいまは せいどうで シスターが まもって います。\n'
-              '@if !$st_b9 fin\n@if $%s fin\n#%s\nくろほうを とりもどして くれたのですね。\\nかみさまからの おれいです。\n@item 24 1\n@on %s\n'
-              '#ナレーション\nいのりのペンダントを てにいれた！\n#{player}\nありがたく ちょうだい いたしますわ。\n*fin\n'
-              % (title, title, title, f, title, f))
+              'それを しずめた のが 黒宝 なのです。\n@if $st_b9 safe\n@if $st_b3 stolen\n*safe\n#%s\nいまは 聖堂で シスターが まもって います。\n'
+              '@if !$st_b9 fin\n@if $%s fin\n#%s\n黒宝を とりもどして くれたのですね。\\nかみさまからの おれいです。\n@item 24 1\n@on %s\n'
+              '#ナレーション\nいのりのペンダントを てにいれた！\n#{player}\nありがたく ちょうだい いたしますわ。\n@jump fin\n'
+              '*stolen\n#%s\nその 黒宝が うばわれて しまうなんて……。\\nラセツが めざめなければ よいのですが。\n*fin\n'
+              % (title, title, title, title, f, title, f, title))
     elif kind == 'lighthouse':
         _, _, img, title = sp
         t += ('#%s\nこの とうだいは 100ねん いじょう うみを てらして きた。\\nあらしの よるも かかさずにな。\n#{player}\n'
@@ -1522,10 +1524,11 @@ def special_script(sp, mons, items):
 def generic_script(sid, rng, title, idx):
     pool = TOWN_TALK.get(sid, []) + TIPS
     a = pool[(idx * 7 + sid) % len(pool)]
-    t = '// 町の 人（Tools/make_world_detail.py）\n#%s\n%s\n' % (title, '\\n'.join(a))
+    head, tail = town_voice.body(title, a)
+    t = '// 町の 人（Tools/make_world_detail.py）\n' + head
     if rng.random() < 0.45:
-        t += '#{player}\n%s\n' % MARIA_TOWN_REPLY[(idx + sid) % len(MARIA_TOWN_REPLY)]
-    return t
+        t += '#{player}\n%s\n' % town_voice.reply(a, MARIA_TOWN_REPLY[(idx + sid) % len(MARIA_TOWN_REPLY)])
+    return t + tail
 
 
 def name_tables():

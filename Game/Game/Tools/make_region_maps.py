@@ -1172,6 +1172,14 @@ if __name__ == '__main__':
     make_guide.main()
     import make_grand_palace                 # 大宮殿の 大広間と 四柱・統率者の へや
     make_grand_palace.main()
+    import make_kokuhou                      # カミシロタウンの 黒宝の聖堂（外の 建物と 専用の へや）
+    make_kokuhou.main()
+    import make_ramen                        # セトカシティの ラーメン屋・本部の ソファ
+    make_ramen.main()
+    import make_talk                         # はかせの せりふ・町の 人の 口調
+    make_talk.main()
     import make_story_se                     # ストーリーの 効果音（台本が ぜんぶ できてから）
     make_story_se.main()
+    import make_story_bgm                    # 場面の 曲（効果音の あと）
+    make_story_bgm.main()
     print('done')

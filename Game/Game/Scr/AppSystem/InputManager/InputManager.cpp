@@ -101,6 +101,8 @@ void InputManager::Init(void)
 	Add(KEY_INPUT_F2);		// デバッグ：どこでも はいれる モード
 	Add(KEY_INPUT_F4);		// デバッグ：ばしょ いちらん
 	Add(KEY_INPUT_F5);		// デバッグ：モンスター へんしゅう
+	Add(KEY_INPUT_F6);		// デバッグ：どうぐ へんしゅう
+	Add(KEY_INPUT_F7);		// デバッグ：ものがたり
 
 	InputManager::MouseInfo info;
 

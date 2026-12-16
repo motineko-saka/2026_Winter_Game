@@ -1,5 +1,7 @@
 // トモノタウンの あきやの まえの みはり（ムサホー団 支部の 入り口。勝つと いなくなる）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_musaho
 @if !$st_b3
 #あやしい おとこ
 ……ここは ただの あきや だぜ。\nようが ないなら さっさと いきな。

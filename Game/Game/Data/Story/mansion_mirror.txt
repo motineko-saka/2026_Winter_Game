@@ -1,8 +1,11 @@
 // まよいやしきの ふるい かがみ：レイスロード（Lv33）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_mystery
 @se mirror
 #ナレーション
 ふるい かがみに　くらい かげが うつっている……
+@bgm ev_crisis
 @se mirror
 #ナレーション
 かげが　かがみから ぬけだしてきた！

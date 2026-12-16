@@ -1,4 +1,6 @@
 // 大宮殿：守護者の四柱 ユメノ の「ほんき」に はじめて かった（Tools/make_grand_palace.py）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_triumph
 #守護者の四柱 ユメノ
 この めがねは ゆめと うつつの すきまを みぬくの。\nあなたに あげるわ。
 @item 83 1

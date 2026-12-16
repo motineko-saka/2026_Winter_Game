@@ -427,6 +427,7 @@ int DataChecker::Run(const std::string& reportPath)
 	CheckPalaces();
 	CheckGrandPalace();
 	CheckNgNames();
+	CheckDebugStory();
 	CheckQuizzes();
 	CheckEvents();
 	CheckBallEffects();
@@ -1545,6 +1546,40 @@ void DataChecker::CheckNgNames(void)
 	}
 }
 
+// デバッグの「ものがたり」の 表（なくても ゲームは うごく）
+void DataChecker::CheckDebugStory(void)
+{
+	const std::string file = CSV_DIR + "DebugStory.csv";
+	std::vector<Row> rows;
+	if (!ReadRows(file, rows, false))
+	{
+		return;
+	}
+	for (const Row& r : rows)
+	{
+		const std::string kind = Cell(r.cells, 0);
+		if (kind != "場面" && kind != "こべつ")
+		{
+			Error(At(file, r.line), "しゅるい「" + kind + "」は ありません（場面, こべつ）");
+		}
+		int stage = 0;
+		if (kind == "場面" && (!ParseInt(Cell(r.cells, 2), stage) || stages_.count(stage) == 0))
+		{
+			Error(At(file, r.line), "ステージID「" + Cell(r.cells, 2) + "」は StageList.csv に ありません");
+		}
+		std::stringstream trainers(Cell(r.cells, 7));
+		std::string token;
+		while (std::getline(trainers, token, '&'))
+		{
+			int id = 0;
+			if (!ParseInt(token, id) || trainers_.count(id) == 0)
+			{
+				Error(At(file, r.line), "トレーナーID「" + token + "」は Trainer.csv に ありません");
+			}
+		}
+	}
+}
+
 void DataChecker::CheckQuizzes(void)
 {
 	const std::string file = CSV_DIR + "PalaceQuiz.csv";
@@ -2029,6 +2064,13 @@ void DataChecker::CheckScript(const std::string& path, const std::string& usedBy
 			if (!FileExists("Data/Sound/SE/Event/" + arg(0) + ".wav"))
 			{
 				Error(at, "効果音「Data/Sound/SE/Event/" + arg(0) + ".wav」が ありません");
+			}
+		}
+		else if (cmd == "bgm")
+		{
+			if (arg(0) != "back" && (SoundTable::FindBgm(arg(0)) == SoundID::NONE || !FileExists("Data/Sound/BGM/" + arg(0) + ".ogg")))
+			{
+				Error(at, "曲「" + arg(0) + "」が ありません（Data/Sound/BGM と SoundTable.cpp）");
 			}
 		}
 		else if (cmd == "chara")

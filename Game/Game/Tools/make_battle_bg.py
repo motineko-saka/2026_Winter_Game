@@ -1,6 +1,7 @@
 # バトル背景（草むら／屋内／砂漠／海）を ドット絵ふうに作る
 # 320x180 で描いて 4倍（1280x720）に拡大する
 import math
+import os
 import random
 import sys
 from PIL import Image, ImageDraw
@@ -633,6 +634,8 @@ PALACE_BG = {
     'hayate':  ((140, 198, 172), (96, 158, 134), (246, 222, 130), (66, 166, 108), 'marble', 'sky'),
     'yumeno':  ((96, 64, 146), (68, 42, 110), (236, 196, 240), (190, 96, 186), 'night', 'moon'),
     'master':  ((236, 230, 218), (200, 190, 174), (242, 200, 84), (170, 30, 52), 'onyx', 'crown'),
+    # カミシロタウンの 黒宝の聖堂（Tools/make_kokuhou.py）
+    'kokuhou': ((84, 72, 106), (58, 48, 76), (236, 196, 96), (112, 44, 140), 'onyx', 'rose'),
 }
 
 
@@ -714,6 +717,17 @@ def make_palace(name):
     elif deco == 'wind':
         for k in range(3):
             d.arc([140 + k * 6, 10 + k * 8, 180 - k * 6, 30 + k * 8], 200, 340, fill=(70, 130, 210), width=2)
+    elif deco == 'rose':                                            # 四季の ばら窓と しょく台
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import chips_kokuhou
+        chips_kokuhou.rose(img, 160, 30, 28)
+        for x in (100, 220):
+            d.line([(x, 36), (x, 66)], fill=gold, width=2)
+            d.arc([x - 9, 24, x + 9, 42], 0, 180, fill=gold, width=2)
+            for k in (-8, 0, 8):
+                y = 32 if k else 28
+                d.rectangle([x + k - 1, y - 6, x + k + 1, y], fill=(240, 232, 246))
+                d.polygon([(x + k - 2, y - 7), (x + k, y - 14), (x + k + 2, y - 7)], fill=(200, 140, 255))
     elif deco in ('flame', 'fountain', 'sky', 'moon', 'crown'):
         # まんなかの 大きな 窓と、左右の かざり
         view = {'flame': [(70, 20, 30), (240, 110, 50)], 'fountain': [(20, 70, 120), (110, 210, 226)], 'sky': [(96, 176, 232), (226, 244, 250)],

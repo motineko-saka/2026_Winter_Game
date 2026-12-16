@@ -105,6 +105,9 @@ namespace Novel {
 		// Optional: rewrites the script text before parsing (e.g. replaces {player} with the player's name).
 		std::function<std::string(const std::string&)> preprocess;
 
+		// Optional: plays @bgm (name) / @bgmstop (empty string) instead of the built-in player. Return false if the song is missing.
+		std::function<bool(const std::string&)> onBgm;
+
 		bool IsFinished() const { return state_ == State::Finished; }
 		bool IsRunning()  const { return !IsFinished(); }
 
@@ -427,7 +430,7 @@ namespace Novel {
 			else if (c == "chara") CmdChara(arg(0), arg(1), a.size() > 2 ? a[2] : "center");
 			else if (c == "hide") { if (arg(0) == "all" || arg(0).empty()) charas_.clear(); else RemoveChara(arg(0)); }
 			else if (c == "bgm") CmdBgm(arg(0));
-			else if (c == "bgmstop") { StopBgm(); bgmName_.clear(); }
+			else if (c == "bgmstop") { StopBgm(); bgmName_.clear(); if (onBgm) onBgm(""); }
 			else if (c == "se") CmdSe(arg(0));
 			else if (c == "wait") { waitMs_ = std::atoi(arg(0).c_str()); state_ = State::Wait; }
 			else if (c == "clear") { page_.clear(); chars_.clear(); }
@@ -554,6 +557,7 @@ namespace Novel {
 		}
 		void CmdBgm(const std::string& name) {
 			StopBgm(); bgmName_ = name;
+			if (onBgm) { if (!onBgm(name)) Warn("bgm not found: " + name); return; }
 			int h = GetSound(cfg.bgmDir, name);
 			if (h >= 0) { ChangeVolumeSoundMem(255 * cfg.bgmVolume / 100, h); PlaySoundMem(h, DX_PLAYTYPE_LOOP); bgmHandle_ = h; }
 		}

@@ -28,6 +28,9 @@ public:
 	// 減らす。足りなければ何もせずfalse
 	bool Remove(int itemId, int count = 1);
 
+	// 所持数を ちょうど この数に する（0 なら なくす。上限を超える分は切り捨て。デバッグの「どうぐ へんしゅう」用）
+	void SetCount(int itemId, int count);
+
 	int GetCount(int itemId) const;						// 所持数（持っていなければ0）
 	bool Has(int itemId, int count = 1) const;			// count個以上持っているか
 

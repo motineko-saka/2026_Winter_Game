@@ -1,10 +1,13 @@
 // 支部の おり：はるの けもの ハルカゼ（Lv32）
 // @se は Tools/make_story_se.py が 入れた（音の わりあては その 中の RULE）
+// @bgm は Tools/make_story_bgm.py が 入れた（場面の わりあては その 中の SCENE）
+@bgm ev_tender
 @se unlock
 #ナレーション
 ガサツが なげすてた かぎで おりを あけた！
 #{player}
 こわかった ですわね……。\nだいじょうぶ、もう なにも しませんわ。
+@bgm ev_crisis
 @se appear
 #ナレーション
 はるの けもの ハルカゼが とびだしてきた！\nまだ ひどく こうふん している！
@@ -16,6 +19,7 @@
 ハルカゼは おりの すみで こちらを じっと みている……。
 @jump fin
 *caught
+@bgm ev_tender
 @on harukaze_done
 #ナレーション
 はるの けもの ハルカゼを つかまえた！
@@ -23,6 +27,7 @@
 きょうから あなたも わたくしの 宝者……。\nずっと ずーっと いっしょ ですわよ。にがしませんから♪
 @jump fin
 *beat
+@bgm ev_tender
 @on harukaze_done
 @se spring_wind
 #ナレーション
