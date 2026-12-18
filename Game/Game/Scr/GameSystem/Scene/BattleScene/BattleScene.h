@@ -3,6 +3,8 @@
 #include <array>
 #include <deque>
 #include <functional>
+#include <map>
+#include <memory>
 #include <random>
 #include <string>
 #include <unordered_map>
@@ -22,6 +24,7 @@ class ItemData;
 struct ItemMasterData;
 class Inventory;
 struct TrainerMasterData;
+class BattleNetLink;
 
 // 野生モンスターとの1対1バトルシーン
 //
@@ -61,6 +64,18 @@ public:
 
 	// バトルの準備（PushScene の前に呼ぶ）
 	void Setup(const MonsterData* data, MonsterParty* party, int wildMonsterId, int wildLevel);
+
+	// 通信対戦の準備（Setup の代わりに使う。PushScene の前に呼ぶ）
+	//   myParty … こちらの 3匹（レベル50に そろえた コピー。たいせんの あとは すてる）
+	//   oppTeam … あいての 3匹（出す じゅん）
+	//   link    … あいてとの 通信（NetBattle）。mySide／seed は サーバーが きめた 値（2人で そろえる）
+	//   ・2人が おなじ たいせんを 同時に 計算する（おくるのは まいターンの コマンドだけ）
+	//   ・経験値・道具・つかまえる・にげる は なし（にげる の かわりに こうさん）
+	void SetupOnline(const MonsterData* data, MonsterParty* myParty, const std::vector<MonsterInstance>& oppTeam,
+		const std::string& oppName, BattleNetLink* link, int mySide, int seed);
+	bool IsOnline(void) const { return online_; }
+	bool IsDraw(void) const { return netDraw_; }					// 通信対戦：ひきわけ（result は ESCAPED）
+	bool IsDisconnected(void) const { return netDisconnected_; }	// 通信対戦：とちゅうで きれた・ずれた（result は ESCAPED）
 	// 野生の あいてを この 個体に する（デバッグの「ためしに たたかう」。Setup の あと、PushScene の前に呼ぶ）
 	void SetWildInstance(const MonsterInstance& mon) { wildPreset_ = mon; hasWildPreset_ = true; }
 
@@ -120,6 +135,8 @@ private:
 		NICKNAME_ASK,	// つかまえた モンスターに ニックネームを つけるか（はい／いいえ）
 		NICKNAME_WAIT,	// ニックネームの 入力画面が とじるのを まつ
 		SHIFT_ASK,		// トレーナーが つぎを 出す まえに「いれかえますか？」（オプションが いれかえ のとき）
+		NET_WAIT,		// 通信対戦：あいての コマンド・交代を まっている
+		NET_SURRENDER,	// 通信対戦：「こうさんしますか？」
 		END,			// 終了（Enterでシーンを閉じる）
 	};
 
@@ -510,6 +527,8 @@ private:
 	MonsterBox* box_ = nullptr;			// 捕まえたモンスターの送り先（手持ちが満員のとき。外部から渡される）
 	std::vector<int> bagList_;			// バッグに表示するアイテムID（戦闘中に使えるものだけ）
 	bool bagForCatch_ = false;			// true＝「捕獲」から開いた（ボールだけ） / false＝「アイテム」から開いた（ボール以外）
+	std::vector<int> bagPockets_;		// 「アイテム」の バッグに 出す ポケット（BagPocket。つかえる どうぐが ある ものだけ）
+	int bagPocketIndex_ = 0;			// いま 見ている ポケット（bagPockets_ の 番号）
 	int usingItemId_ = 0;				// 使おうとしているアイテム（対象選択中）
 	int itemTarget_ = 0;				// アイテムを使う手持ちの番号
 
@@ -581,6 +600,51 @@ private:
 	std::unordered_map<std::string, int> images_;	// パス→画像ハンドルのキャッシュ
 
 	std::mt19937 rng_;
+
+	// ---------- 通信対戦 ----------
+	//   2人の ゲームが まったく おなじ 計算を する（ロックステップ）。
+	//   らんすうは「どちらの がわの 行動か」で 3つに わけて、計算の じゅんばんが ちがっても おなじ 目が 出るように する
+	enum class NetWait
+	{
+		NONE,
+		COMMAND,	// あいての コマンド（このターンの 行動）
+		REPLACE,	// あいての ひんし交代
+	};
+	bool online_ = false;
+	BattleNetLink* link_ = nullptr;
+	int mySide_ = 0;								// サーバーが きめた がわ（0 か 1）
+	int netSeed_ = 0;
+	std::array<std::mt19937, 3> netRng_;			// [0][1]＝がわごと（サーバーの 番号）、[2]＝どちらでも ない（すばやさの 同点）
+	int actor_ = -1;								// いま 行動している がわ（PLAYER／ENEMY。-1＝どちらでも ない）
+	std::shared_ptr<TrainerMasterData> netTrainer_;	// あいてを トレーナー あつかいに する（なまえだけ）
+	std::vector<MonsterInstance> netOppTeam_;
+	NetWait netWait_ = NetWait::NONE;
+	ActionType myCmdType_ = ActionType::MOVE;
+	int myCmdArg_ = 0;
+	EnemyAct remoteAct_{};							// このターンの あいての 行動（ChooseEnemyAction が かえす）
+	std::map<int, EnemyAct> remoteCmds_;			// ターン → あいての コマンド（さきに とどいた ぶん）
+	std::map<int, int> remoteRepl_;					// ターン → あいての 交代先
+	std::map<int, std::string> myHash_;				// ターン → じぶんの 計算けっか（ずれ チェック）
+	std::map<int, std::string> remoteHash_;
+	int myReplIdx_ = -1;							// じぶんの 交代先（きまったら あいてにも おくる）
+	int replDoneTurn_ = -1;							// 交代を おえた ターン
+	int hashSentTurn_ = -1;
+	bool netDraw_ = false;
+	bool netDisconnected_ = false;
+	int surrenderCursor_ = 1;						// こうさん 0=はい 1=いいえ
+
+	int Canon(int side) const { return (side == PLAYER) ? mySide_ : 1 - mySide_; }	// サーバーの がわ番号に なおす
+	void PlayerAct(ActionType type, int arg);		// こちらの 行動を きめた（通信対戦なら あいてを まつ）
+	void PumpNet(void);								// とどいた メッセージを よむ
+	void UpdateNetWait(void);
+	void UpdateNetSurrender(void);
+	void DrawNetSurrender(void) const;
+	void FinishOnline(void);						// ターンの おわり：ずれ チェック・かちまけ・ひんし交代
+	void EnemyReplace(int index);					// あいてが ひんしの かわりを 出す
+	void NetEndBattle(Result result, const std::string& text);	// とちゅうで おわる（こうさん・きれた・ずれ）
+	void CheckHash(int turn);
+	std::string NetStateHash(void) const;
+	bool ValidRemoteAct(const EnemyAct& act) const;
 
 	// モンスターを出す演出
 	BallEffectData ballData_;

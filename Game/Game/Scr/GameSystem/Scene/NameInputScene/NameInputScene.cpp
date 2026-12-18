@@ -68,6 +68,12 @@ namespace
 	{
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
+
+	// 押しっぱなしで くりかえす（リストの カーソル移動用）
+	bool Rep(int key)
+	{
+		return InputManager::GetInstance()->IsTrgRepeat(key);
+	}
 }
 
 NameInputScene::NameInputScene(void)
@@ -164,22 +170,22 @@ void NameInputScene::Update(void)
 	AudioManager* sound = AudioManager::GetInstance();
 
 	// カーソル（文字の段は 1ますずつ、いちばん下の段は 2ますずつ＝ボタン1こ ぶん）
-	if (Trg(KEY_INPUT_UP))
+	if (Rep(KEY_INPUT_UP))
 	{
 		cursorY_ = (cursorY_ + ROWS) % (ROWS + 1);
 		sound->PlaySE(SoundID::SE_CURSOR);
 	}
-	else if (Trg(KEY_INPUT_DOWN))
+	else if (Rep(KEY_INPUT_DOWN))
 	{
 		cursorY_ = (cursorY_ + 1) % (ROWS + 1);
 		sound->PlaySE(SoundID::SE_CURSOR);
 	}
-	else if (Trg(KEY_INPUT_LEFT))
+	else if (Rep(KEY_INPUT_LEFT))
 	{
 		cursorX_ = (cursorY_ == COMMAND_ROW) ? (cursorX_ / 2 * 2 + COLS - 2) % COLS : (cursorX_ + COLS - 1) % COLS;
 		sound->PlaySE(SoundID::SE_CURSOR);
 	}
-	else if (Trg(KEY_INPUT_RIGHT))
+	else if (Rep(KEY_INPUT_RIGHT))
 	{
 		cursorX_ = (cursorY_ == COMMAND_ROW) ? (cursorX_ / 2 * 2 + 2) % COLS : (cursorX_ + 1) % COLS;
 		sound->PlaySE(SoundID::SE_CURSOR);

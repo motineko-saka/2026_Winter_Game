@@ -29,6 +29,12 @@ namespace
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
 
+	// 押しっぱなしで くりかえす（リストの カーソル移動用）
+	bool Rep(int key)
+	{
+		return InputManager::GetInstance()->IsTrgRepeat(key);
+	}
+
 	std::vector<std::string> SplitBy(const std::string& s, char sep)
 	{
 		std::vector<std::string> out;
@@ -381,10 +387,10 @@ void MapScene::Update(void)
 	}
 
 	// カーソル
-	if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_A)) MoveCursor(-1, 0);
-	else if (Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_D)) MoveCursor(1, 0);
-	else if (Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_W)) MoveCursor(0, -1);
-	else if (Trg(KEY_INPUT_DOWN) || Trg(KEY_INPUT_S)) MoveCursor(0, 1);
+	if (Rep(KEY_INPUT_LEFT) || Rep(KEY_INPUT_A)) MoveCursor(-1, 0);
+	else if (Rep(KEY_INPUT_RIGHT) || Rep(KEY_INPUT_D)) MoveCursor(1, 0);
+	else if (Rep(KEY_INPUT_UP) || Rep(KEY_INPUT_W)) MoveCursor(0, -1);
+	else if (Rep(KEY_INPUT_DOWN) || Rep(KEY_INPUT_S)) MoveCursor(0, 1);
 
 	// とぶ
 	if (Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_SPACE))

@@ -1,0 +1,10 @@
+# Render（https://render.com）の 設定。リポジトリに いれておくと「Blueprint」で そのまま たてられる
+services:
+  - type: web
+    name: game-net-relay
+    runtime: node
+    plan: free
+    rootDir: Server
+    buildCommand: "true"
+    startCommand: node server.js
+    healthCheckPath: /healthz

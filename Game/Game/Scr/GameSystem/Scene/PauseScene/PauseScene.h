@@ -50,6 +50,16 @@ public:
 		const ItemData* items, Inventory* inventory,
 		std::function<bool(void)> saveFunc);
 
+	// メニューを とばして いきなり 開く 画面（フィールドの ショートカット用。PushScene の前に呼ぶ）
+	//   その画面で もどると、メニューを 出さずに フィールドへ もどる
+	enum class StartPage
+	{
+		MENU,	// ふつうに メニューから
+		PARTY,	// モンスター（てもち）
+		BAG,	// バッグ
+	};
+	void SetStartPage(StartPage page) { startPage_ = page; }
+
 	// メニューの「ボックス」で開くボックス（PushScene の前に呼ぶ）
 	//   渡さない（nullptr）と、「ボックス」を選んでも開けない
 	void SetBox(MonsterBox* box) { box_ = box; }
@@ -91,8 +101,14 @@ private:
 		PARTY_FORGET,	// てもち：忘れさせる技を選ぶ
 		PARTY_FORGET_CONFIRM,	// てもち：本当に忘れさせるか確認
 		LEARN_REPLACE,	// 技がいっぱいのとき、忘れる技を選んで新しい技を覚える
-		BAG,			// もちもの一覧
-		BAG_TARGET,		// もちもの：使う相手を選ぶ
+		BAG,			// バッグ（ポケットごとの 一覧）
+		BAG_ACTION,		// バッグ：つかう／もたせる／いどう／すてる／やめる
+		BAG_TARGET,		// バッグ：使う相手を選ぶ
+		BAG_GIVE,		// バッグ：もたせる 相手を選ぶ
+		BAG_TOSS_COUNT,	// バッグ：すてる 数を選ぶ
+		BAG_TOSS_CONFIRM,	// バッグ：本当に すてるか確認
+		BAG_SORT,		// バッグ：ならびかえ（ポケットまるごと）
+		BAG_MOVE,		// バッグ：いどう先を選ぶ
 		TRAINER,		// トレーナー（ずかん・プレイじかん・ロザリオ）
 		OPTION,			// オプション
 		CONFIRM_TITLE,	// タイトルへ戻るか確認
@@ -118,7 +134,19 @@ private:
 	void RefreshRememberList(void);		// 思い出せる技の一覧を作り直す
 	void StartLearnReplace(Mode returnMode);	// learnQueue_ の技を、忘れる技を選んで覚えさせる
 	void UpdateBag(void);
+	void OpenBag(void);												// バッグを 前に 見ていた ポケットから ひらく
+	void OpenParty(void);											// てもちを ひらく（いなければ メッセージ）
+	void UpdateBagAction(void);
 	void UpdateBagTarget(void);
+	void UpdateBagGive(void);
+	void UpdateBagTossCount(void);
+	void UpdateBagTossConfirm(void);
+	void UpdateBagSort(void);
+	void UpdateBagMove(void);
+	void UseBagItem(const ItemMasterData& item);		// バッグで「つかう」を えらんだ
+	void ChangeBagPocket(int dir);						// ポケットを となりに かえる（dir＝-1／+1）
+	void ClearPocketNew(void);							// いまの ポケットの「NEW」を けす（見おわった）
+	int SelectedBagItem(void) const;					// カーソルの アイテムID（なければ 0）
 	void UpdateTrainer(void);
 	void UpdateOption(void);
 	void UpdateConfirmTitle(void);
@@ -131,7 +159,7 @@ private:
 #ifdef _DEBUG
 	void DebugRareCandy(void);			// デバッグ：Pキーで 選んでいるモンスターのレベルを1つ上げる
 #endif
-	void RefreshBagList(void);									// もちものの一覧を作り直す
+	void RefreshBagList(void);									// いまの ポケットの 一覧を作り直す（カーソルも 範囲に おさめる）
 	void EvolveByItem(const ItemMasterData& item, MonsterInstance& mon, int toId);	// 石で 進化させる
 	void UseItemOnTarget(void);									// 選んだアイテムを手持ちに使う
 
@@ -151,6 +179,10 @@ private:
 	void DrawPartyForgetConfirm(void);
 	void DrawLearnReplace(void);
 	void DrawBag(void);
+	void DrawBagAction(void);
+	void DrawBagTossCount(void);
+	void DrawBagTossConfirm(void);
+	void DrawBagSort(void);
 	void DrawTrainer(void);
 	void DrawOption(void);
 	void DrawRosarios(int x, int y, int spacing);		// ロザリオを 持っている数だけ 色をつけて並べる
@@ -229,7 +261,16 @@ private:
 	Mode learnReturnMode_ = Mode::PARTY_ACTION;	// 覚え終わったら戻る画面
 	std::deque<std::vector<std::string>> msgPages_;	// まだ出していないメッセージのページ
 
-	std::vector<int> bagList_;			// もちものに表示するアイテムID
+	StartPage startPage_ = StartPage::MENU;	// ショートカットで 開いた 画面
+	bool directOpen_ = false;			// ショートカットで 開いた（もどったら メニューを 出さずに とじる）
+
+	std::vector<int> bagList_;			// いまの ポケットに 表示するアイテムID
+	int bagPocket_ = 0;					// いまの ポケット（BagPocket）
+	std::vector<int> bagActions_;		// バッグの メニューに 出す 項目
+	int bagActionCursor_ = 0;
+	int bagSortCursor_ = 0;
+	int bagMoveFrom_ = 0;				// いどうする アイテムID
+	int tossCount_ = 1;					// すてる 数
 	std::vector<std::string> msg_;		// 表示中のメッセージ
 
 	std::unordered_map<std::string, int> images_;	// パス→画像ハンドルのキャッシュ

@@ -3,6 +3,7 @@
 #include "../../../AppSystem/Config/GameConfig.h"
 
 #include <algorithm>
+#include <cstring>
 #include <memory>
 #include <DxLib.h>
 
@@ -19,6 +20,7 @@
 #include "../SceneManager.h"
 #include "../MapScene/MapScene.h"
 #include "../BoxScene/BoxScene.h"
+#include "../NetScene/NetScene.h"
 #include "../DexScene/DexScene.h"
 #include "../TitleScene/TitleScene.h"
 #include "../NameInputScene/NameInputScene.h"
@@ -36,6 +38,7 @@ namespace
 		MENU_HEAL,		// まとめて かいふく（もっている くすりを 自動で つかう）
 		MENU_DEX,
 		MENU_BOX,
+		MENU_NET,		// つうしん（通信交換・通信対戦）
 		MENU_MAP,
 		MENU_TRAINER,
 		MENU_SAVE,
@@ -46,7 +49,7 @@ namespace
 
 	const char* const MENU_LABELS[MENU_COUNT] =
 	{
-		"モンスター", "もちもの", "まとめて かいふく", "ずかん", "ボックス", "マップ", "トレーナー", "セーブ", "オプション", "タイトルへ もどる",
+		"モンスター", "もちもの", "まとめて かいふく", "ずかん", "ボックス", "つうしん", "マップ", "トレーナー", "セーブ", "オプション", "タイトルへ もどる",
 	};
 
 	// てもちを選んだあとの項目
@@ -80,7 +83,42 @@ namespace
 	const int HOLD_COUNT = 3;
 	const char* const HOLD_LABELS[HOLD_COUNT] = { "もたせる", "とる", "もどる" };
 
-	const int BAG_VISIBLE = 8;		// もちもの一覧に一度に出す行数
+	const int BAG_VISIBLE = 8;		// もたせる どうぐの 一覧に一度に出す行数
+
+	// ---------- バッグ（いまの ポケモンと おなじ しくみ） ----------
+	const int BAG_ROWS = 7;			// バッグの 一覧に 一度に 出す 行数
+	const int POCKET_COUNT = static_cast<int>(BagPocket::COUNT);
+
+	// 前に ひらいていた ポケットと カーソル（つぎに ひらいた ときも おなじ 場所から）
+	int g_lastPocket = 0;
+	int g_pocketCursor[static_cast<int>(BagPocket::COUNT)] = {};
+
+	// アイテムを えらんだ ときの メニュー
+	enum BagAction
+	{
+		BAG_ACT_USE,	// つかう
+		BAG_ACT_GIVE,	// もたせる
+		BAG_ACT_MOVE,	// いどう（ならび順を かえる）
+		BAG_ACT_TOSS,	// すてる
+		BAG_ACT_CANCEL,	// やめる
+	};
+	const char* BagActionLabel(int action)
+	{
+		switch (action)
+		{
+		case BAG_ACT_USE:	return "つかう";
+		case BAG_ACT_GIVE:	return "もたせる";
+		case BAG_ACT_MOVE:	return "いどう";
+		case BAG_ACT_TOSS:	return "すてる";
+		default:			return "やめる";
+		}
+	}
+
+	// ならびかえ（R キー）
+	const int SORT_COUNT = 4;
+	const char* const SORT_LABELS[SORT_COUNT] = { "ばんごう じゅん", "なまえ じゅん", "おおい じゅん", "やめる" };
+
+	const int TOSS_STEP = 10;		// すてる 数を ←→ で かえる ときの はば
 
 	// プレイヤーの なまえは PlayerProfile（はじめから／トレーナーカードで かえられる）
 
@@ -109,6 +147,12 @@ namespace
 	bool Trg(int key)
 	{
 		return InputManager::GetInstance()->IsTrgDown(key);
+	}
+
+	// 押しっぱなしで くりかえす（リストの カーソル移動用）
+	bool Rep(int key)
+	{
+		return InputManager::GetInstance()->IsTrgRepeat(key);
 	}
 
 	// 押されたら効果音も鳴らす（SoundTable の SE_DECIDE / SE_CANCEL / SE_CURSOR）
@@ -233,6 +277,41 @@ void PauseScene::Init(void)
 	learnQueue_.clear();
 	learnCursor_ = 0;
 	learnReturnMode_ = Mode::PARTY_ACTION;
+
+	// フィールドの ショートカットで 開いたときは、メニューを とばして その画面へ
+	directOpen_ = (startPage_ != StartPage::MENU);
+	if (startPage_ == StartPage::PARTY)
+	{
+		menuCursor_ = MENU_PARTY;
+		OpenParty();
+	}
+	else if (startPage_ == StartPage::BAG)
+	{
+		menuCursor_ = MENU_BAG;
+		OpenBag();
+	}
+}
+
+void PauseScene::OpenBag(void)
+{
+	// 前に 見ていた ポケットと 場所から ひらく
+	bagPocket_ = std::max(0, std::min(g_lastPocket, POCKET_COUNT - 1));
+	bagCursor_ = g_pocketCursor[bagPocket_];
+	RefreshBagList();
+	mode_ = Mode::BAG;
+}
+
+void PauseScene::OpenParty(void)
+{
+	if (party_ == nullptr || party_->GetCount() == 0)
+	{
+		ShowMessage({ "てもちの モンスターが いません" }, Mode::MENU);
+	}
+	else
+	{
+		partyCursor_ = 0;
+		mode_ = Mode::PARTY;
+	}
 }
 
 void PauseScene::Load(void)
@@ -245,6 +324,13 @@ void PauseScene::LoadEnd(void)
 
 void PauseScene::Update(void)
 {
+	// ショートカットで 開いた 画面から もどったら、メニューを 出さずに フィールドへ
+	if (directOpen_ && mode_ == Mode::MENU)
+	{
+		SceneManager::GetInstance()->PopScene();
+		return;
+	}
+
 #ifdef _DEBUG
 	// デバッグ：てもち画面で P を押すと、選んでいるモンスターに ふしぎなアメ（レベル+1）
 	if ((mode_ == Mode::PARTY || mode_ == Mode::PARTY_ACTION || mode_ == Mode::PARTY_DETAIL)
@@ -269,7 +355,13 @@ void PauseScene::Update(void)
 	case Mode::PARTY_FORGET_CONFIRM:	UpdatePartyForgetConfirm();	break;
 	case Mode::LEARN_REPLACE:	UpdateLearnReplace();	break;
 	case Mode::BAG:				UpdateBag();			break;
+	case Mode::BAG_ACTION:		UpdateBagAction();		break;
 	case Mode::BAG_TARGET:		UpdateBagTarget();		break;
+	case Mode::BAG_GIVE:		UpdateBagGive();		break;
+	case Mode::BAG_TOSS_COUNT:	UpdateBagTossCount();	break;
+	case Mode::BAG_TOSS_CONFIRM:	UpdateBagTossConfirm();	break;
+	case Mode::BAG_SORT:		UpdateBagSort();		break;
+	case Mode::BAG_MOVE:		UpdateBagMove();		break;
 	case Mode::TRAINER:			UpdateTrainer();		break;
 	case Mode::OPTION:			UpdateOption();			break;
 	case Mode::CONFIRM_TITLE:	UpdateConfirmTitle();	break;
@@ -280,6 +372,11 @@ void PauseScene::Update(void)
 
 void PauseScene::Draw(void)
 {
+	if (directOpen_ && mode_ == Mode::MENU)
+	{
+		return;		// もうすぐ とじる（メニューを 一瞬 見せない）
+	}
+
 	// 後ろのゲーム画面を暗くする
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, 127);
 	DrawBox(0, 0, Application::SCREEN_SIZE_X, Application::SCREEN_SIZE_Y, BLACK, true);
@@ -332,21 +429,11 @@ void PauseScene::UpdateMenu(void)
 	switch (menuCursor_)
 	{
 	case MENU_PARTY:
-		if (party_ == nullptr || party_->GetCount() == 0)
-		{
-			ShowMessage({ "てもちの モンスターが いません" }, Mode::MENU);
-		}
-		else
-		{
-			partyCursor_ = 0;
-			mode_ = Mode::PARTY;
-		}
+		OpenParty();
 		break;
 
 	case MENU_BAG:
-		RefreshBagList();
-		bagCursor_ = 0;
-		mode_ = Mode::BAG;
+		OpenBag();
 		break;
 
 	case MENU_HEAL:
@@ -410,6 +497,20 @@ void PauseScene::UpdateMenu(void)
 		}
 		break;
 
+	case MENU_NET:
+		// つうしん画面を重ねて開く（こうかんの あとの セーブも わたす）
+		if (data_ == nullptr || party_ == nullptr || box_ == nullptr)
+		{
+			ShowMessage({ "つうしんは いま つかえません" }, Mode::MENU);
+		}
+		else
+		{
+			auto netScene = std::make_shared<NetScene>();
+			netScene->Setup(data_, party_, box_, saveFunc_, items_);
+			SceneManager::GetInstance()->PushScene(netScene);
+		}
+		break;
+
 	case MENU_MAP:
 		SceneManager::GetInstance()->PushScene(std::make_shared<MapScene>(2));	// とんだら マップと メニューを 閉じる
 		break;
@@ -442,6 +543,12 @@ void PauseScene::UpdateMenu(void)
 
 void PauseScene::UpdateParty(void)
 {
+	// フィールドから N で ひらいたときは、もう一度 N で とじる
+	if (directOpen_ && WithSe(Trg(KEY_INPUT_N), SoundID::SE_CANCEL))
+	{
+		SceneManager::GetInstance()->PopScene();
+		return;
+	}
 	if (IsCancel())
 	{
 		mode_ = Mode::MENU;
@@ -708,28 +815,143 @@ void PauseScene::UpdatePartySwap(void)
 
 void PauseScene::UpdateBag(void)
 {
+	// フィールドから B で ひらいたときは、もう一度 B で とじる（マップの M と おなじ）
+	if (directOpen_ && WithSe(Trg(KEY_INPUT_B), SoundID::SE_CANCEL))
+	{
+		ClearPocketNew();
+		SceneManager::GetInstance()->PopScene();
+		return;
+	}
 	if (IsCancel())
 	{
+		ClearPocketNew();
 		mode_ = Mode::MENU;
 		return;
 	}
 
+	// ←→（Q／E）で ポケットを きりかえる
+	if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_Q))
+	{
+		ChangeBagPocket(-1);
+		return;
+	}
+	if (Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_E))
+	{
+		ChangeBagPocket(1);
+		return;
+	}
+
 	MoveCursor(bagCursor_, static_cast<int>(bagList_.size()));
+	g_lastPocket = bagPocket_;
+	g_pocketCursor[bagPocket_] = bagCursor_;
+
+	// R：ポケットの なかを ならびかえる
+	if (bagList_.size() >= 2 && WithSe(Trg(KEY_INPUT_R), SoundID::SE_DECIDE))
+	{
+		bagSortCursor_ = 0;
+		mode_ = Mode::BAG_SORT;
+		return;
+	}
 
 	if (!IsDecide() || bagList_.empty())
 	{
 		return;
 	}
 
-	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(bagList_[bagCursor_]) : nullptr;
+	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(SelectedBagItem()) : nullptr;
 	if (item == nullptr)
 	{
 		return;
 	}
 
+	// えらんだ アイテムで できる ことだけ メニューに 出す
+	const BagPocket pocket = Inventory::GetPocket(*item);
+	bagActions_.clear();
+	if (IsFieldUsable(*item))
+	{
+		bagActions_.push_back(BAG_ACT_USE);
+	}
+	if (pocket != BagPocket::KEY && pocket != BagPocket::SCROLL)
+	{
+		bagActions_.push_back(BAG_ACT_GIVE);
+	}
+	if (bagList_.size() >= 2)
+	{
+		bagActions_.push_back(BAG_ACT_MOVE);
+	}
+	if (pocket != BagPocket::KEY)
+	{
+		bagActions_.push_back(BAG_ACT_TOSS);
+	}
+	bagActions_.push_back(BAG_ACT_CANCEL);
+	bagActionCursor_ = 0;
+	mode_ = Mode::BAG_ACTION;
+}
+
+void PauseScene::UpdateBagAction(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+	MoveCursor(bagActionCursor_, static_cast<int>(bagActions_.size()));
+	if (!IsDecide() || bagActions_.empty())
+	{
+		return;
+	}
+
+	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(SelectedBagItem()) : nullptr;
+	if (item == nullptr)
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+
+	switch (bagActions_[bagActionCursor_])
+	{
+	case BAG_ACT_USE:
+		mode_ = Mode::BAG;
+		UseBagItem(*item);
+		break;
+
+	case BAG_ACT_GIVE:
+		if (party_ == nullptr || party_->GetCount() == 0)
+		{
+			ShowMessage({ "もたせる あいてが いません" }, Mode::BAG);
+		}
+		else
+		{
+			usingItemId_ = item->id;
+			targetCursor_ = 0;
+			mode_ = Mode::BAG_GIVE;
+		}
+		break;
+
+	case BAG_ACT_MOVE:
+		bagMoveFrom_ = item->id;
+		mode_ = Mode::BAG_MOVE;
+		break;
+
+	case BAG_ACT_TOSS:
+		usingItemId_ = item->id;
+		tossCount_ = 1;
+		mode_ = Mode::BAG_TOSS_COUNT;
+		break;
+
+	default:	// やめる
+		mode_ = Mode::BAG;
+		break;
+	}
+}
+
+// バッグで「つかう」を えらんだ
+void PauseScene::UseBagItem(const ItemMasterData& itemRef)
+{
+	const ItemMasterData* item = &itemRef;
 	if (item->category == ItemCategory::HOLD)
 	{
-		ShowMessage({ "モンスターに もたせる どうぐです", "「モンスター」→「もちもの」で もたせてね" }, Mode::BAG);
+		ShowMessage({ "モンスターに もたせる どうぐです", "バッグの「もたせる」で もたせてね" }, Mode::BAG);
 	}
 	else if (!IsFieldUsable(*item))
 	{
@@ -762,6 +984,250 @@ void PauseScene::UpdateBag(void)
 	}
 }
 
+// もたせる 相手を えらぶ
+void PauseScene::UpdateBagGive(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+	MoveCursor(targetCursor_, party_->GetCount());
+	if (!IsDecide())
+	{
+		return;
+	}
+
+	MonsterInstance* mon = party_->Get(targetCursor_);
+	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(usingItemId_) : nullptr;
+	if (mon == nullptr || item == nullptr || inventory_ == nullptr)
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+	if (mon->IsEgg())
+	{
+		ShowMessage({ "タマゴには もたせられない！" }, Mode::BAG_GIVE);
+		return;
+	}
+	if (mon->heldItemId == item->id)
+	{
+		ShowMessage({ mon->nickname + "は すでに " + item->name + "を もっています" }, Mode::BAG_GIVE);
+		return;
+	}
+	const ItemMasterData* old = (mon->heldItemId > 0) ? items_->GetItem(mon->heldItemId) : nullptr;
+	if (old != nullptr && inventory_->GetCount(old->id) >= Inventory::COUNT_MAX)
+	{
+		ShowMessage({ "バッグの " + old->name + "が いっぱいで", "いれかえられない！" }, Mode::BAG_GIVE);
+		return;
+	}
+	if (!inventory_->Remove(item->id, 1))
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+
+	std::vector<std::string> lines;
+	// すでに持っていたら、それはバッグに もどす（入れかえ）
+	if (old != nullptr)
+	{
+		inventory_->Add(old->id, 1);
+		lines.push_back(mon->nickname + "から " + old->name + "を あずかって");
+	}
+	mon->heldItemId = item->id;
+	lines.push_back(mon->nickname + "に " + item->name + "を もたせた！");
+	RefreshBagList();
+	ShowMessage(lines, Mode::BAG);
+}
+
+// すてる 数を えらぶ（↑↓：1こずつ　←→：10こずつ）
+void PauseScene::UpdateBagTossCount(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+	const int have = (inventory_ != nullptr) ? inventory_->GetCount(usingItemId_) : 0;
+	if (have <= 0)
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+
+	const int before = tossCount_;
+	if (Rep(KEY_INPUT_UP))
+	{
+		tossCount_ = (tossCount_ >= have) ? 1 : tossCount_ + 1;
+	}
+	else if (Rep(KEY_INPUT_DOWN))
+	{
+		tossCount_ = (tossCount_ <= 1) ? have : tossCount_ - 1;
+	}
+	else if (Rep(KEY_INPUT_RIGHT))
+	{
+		tossCount_ = std::min(have, tossCount_ + TOSS_STEP);
+	}
+	else if (Rep(KEY_INPUT_LEFT))
+	{
+		tossCount_ = std::max(1, tossCount_ - TOSS_STEP);
+	}
+	tossCount_ = std::max(1, std::min(tossCount_, have));
+	if (tossCount_ != before)
+	{
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
+	}
+
+	if (IsDecide())
+	{
+		confirmCursor_ = 1;		// うっかり すてないように「いいえ」から
+		mode_ = Mode::BAG_TOSS_CONFIRM;
+	}
+}
+
+void PauseScene::UpdateBagTossConfirm(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::BAG_TOSS_COUNT;
+		return;
+	}
+	if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN))
+	{
+		confirmCursor_ = 1 - confirmCursor_;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
+	}
+	if (!IsDecide())
+	{
+		return;
+	}
+	if (confirmCursor_ != 0)
+	{
+		mode_ = Mode::BAG_TOSS_COUNT;
+		return;
+	}
+
+	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(usingItemId_) : nullptr;
+	if (item == nullptr || inventory_ == nullptr || !inventory_->Remove(usingItemId_, tossCount_))
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+	const std::string name = item->name;
+	RefreshBagList();
+	ShowMessage({ name + "を " + std::to_string(tossCount_) + "こ すてた" }, Mode::BAG);
+}
+
+// ポケットの なかを まとめて ならびかえる
+void PauseScene::UpdateBagSort(void)
+{
+	if (IsCancel())
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+	MoveCursor(bagSortCursor_, SORT_COUNT);
+	if (!IsDecide())
+	{
+		return;
+	}
+
+	if (bagSortCursor_ < SORT_COUNT - 1 && inventory_ != nullptr && items_ != nullptr)
+	{
+		static const Inventory::SortType TYPES[SORT_COUNT - 1] =
+		{
+			Inventory::SortType::NUMBER, Inventory::SortType::NAME, Inventory::SortType::COUNT_DESC,
+		};
+		inventory_->SortPocket(*items_, static_cast<BagPocket>(bagPocket_), TYPES[bagSortCursor_]);
+		bagCursor_ = 0;
+		RefreshBagList();
+	}
+	mode_ = Mode::BAG;
+}
+
+// いどう：えらんだ アイテムを カーソルの 場所へ うごかす
+void PauseScene::UpdateBagMove(void)
+{
+	auto indexOf = [this](int id)
+		{
+			auto it = std::find(bagList_.begin(), bagList_.end(), id);
+			return (it != bagList_.end()) ? static_cast<int>(it - bagList_.begin()) : -1;
+		};
+
+	const int from = indexOf(bagMoveFrom_);
+	if (from < 0)
+	{
+		mode_ = Mode::BAG;
+		return;
+	}
+	if (IsCancel())
+	{
+		bagCursor_ = from;
+		mode_ = Mode::BAG;
+		return;
+	}
+
+	const int total = static_cast<int>(bagList_.size());
+	MoveCursor(bagCursor_, total);
+	if (!IsDecide())
+	{
+		return;
+	}
+
+	const int to = bagCursor_;
+	if (to != from && inventory_ != nullptr)
+	{
+		// 下へ うごかす ときは カーソルの アイテムの うしろ、上へ うごかす ときは まえに 入れる
+		int beforeId = 0;
+		if (to > from)
+		{
+			beforeId = (to + 1 < total) ? bagList_[to + 1] : 0;
+		}
+		else
+		{
+			beforeId = bagList_[to];
+		}
+		inventory_->MoveInPocket(bagMoveFrom_, beforeId);
+		RefreshBagList();
+		const int moved = indexOf(bagMoveFrom_);
+		bagCursor_ = (moved >= 0) ? moved : 0;
+	}
+	g_pocketCursor[bagPocket_] = bagCursor_;
+	mode_ = Mode::BAG;
+}
+
+void PauseScene::ChangeBagPocket(int dir)
+{
+	ClearPocketNew();
+	g_pocketCursor[bagPocket_] = bagCursor_;
+	bagPocket_ = (bagPocket_ + dir + POCKET_COUNT) % POCKET_COUNT;
+	bagCursor_ = g_pocketCursor[bagPocket_];
+	RefreshBagList();
+	g_lastPocket = bagPocket_;
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
+}
+
+void PauseScene::ClearPocketNew(void)
+{
+	if (inventory_ == nullptr)
+	{
+		return;
+	}
+	for (int id : bagList_)
+	{
+		inventory_->ClearNew(id);
+	}
+}
+
+int PauseScene::SelectedBagItem(void) const
+{
+	if (bagCursor_ < 0 || bagCursor_ >= static_cast<int>(bagList_.size()))
+	{
+		return 0;
+	}
+	return bagList_[bagCursor_];
+}
+
 void PauseScene::UpdateBagTarget(void)
 {
 	if (IsCancel())
@@ -784,11 +1250,11 @@ void PauseScene::UpdateOption(void)
 	MoveCursor(optionCursor_, OPTION_COUNT);
 
 	int dir = 0;
-	if (Trg(KEY_INPUT_LEFT))
+	if (Rep(KEY_INPUT_LEFT))
 	{
 		dir = -1;
 	}
-	else if (Trg(KEY_INPUT_RIGHT))
+	else if (Rep(KEY_INPUT_RIGHT))
 	{
 		dir = 1;
 	}
@@ -1080,12 +1546,12 @@ void PauseScene::MoveCursor(int& cursor, int count)
 		return;
 	}
 
-	if (Trg(KEY_INPUT_UP))
+	if (Rep(KEY_INPUT_UP))
 	{
 		cursor = (cursor + count - 1) % count;
 		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
 	}
-	else if (Trg(KEY_INPUT_DOWN))
+	else if (Rep(KEY_INPUT_DOWN))
 	{
 		cursor = (cursor + 1) % count;
 		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
@@ -1156,6 +1622,10 @@ void PauseScene::UpdatePartyHold(void)
 			mon->heldItemId = 0;
 			ShowMessage({ mon->nickname + "は なにも もっていません" }, Mode::PARTY_HOLD);
 		}
+		else if (inventory_->GetCount(held->id) >= Inventory::COUNT_MAX)
+		{
+			ShowMessage({ "バッグの " + held->name + "が いっぱいで", "あずかれない！" }, Mode::PARTY_HOLD);
+		}
 		else
 		{
 			inventory_->Add(held->id, 1);
@@ -1215,12 +1685,12 @@ void PauseScene::RefreshHoldList(void)
 	{
 		return;
 	}
-	for (const auto& pair : inventory_->GetAll())
+	for (int id : inventory_->GetOrder())	// バッグの ならび順で 出す
 	{
-		const ItemMasterData* item = items_->GetItem(pair.first);
-		if (item != nullptr && item->category == ItemCategory::HOLD && pair.second > 0)
+		const ItemMasterData* item = items_->GetItem(id);
+		if (item != nullptr && item->category == ItemCategory::HOLD && inventory_->GetCount(id) > 0)
 		{
-			holdList_.push_back(pair.first);
+			holdList_.push_back(id);
 		}
 	}
 }
@@ -1805,18 +2275,12 @@ void PauseScene::DrawLearnReplace(void)
 void PauseScene::RefreshBagList(void)
 {
 	bagList_.clear();
-	if (items_ == nullptr || inventory_ == nullptr)
+	if (items_ != nullptr && inventory_ != nullptr)
 	{
-		return;
+		bagList_ = inventory_->GetPocketItems(*items_, static_cast<BagPocket>(bagPocket_));
 	}
-
-	for (const auto& pair : inventory_->GetAll())
-	{
-		if (items_->GetItem(pair.first) != nullptr)
-		{
-			bagList_.push_back(pair.first);
-		}
-	}
+	const int last = std::max(0, static_cast<int>(bagList_.size()) - 1);
+	bagCursor_ = std::max(0, std::min(bagCursor_, last));
 }
 
 // 石で 進化させる（進化 → その レベルで おぼえる 技。技が いっぱいなら わすれる 技を えらぶ）
@@ -1983,10 +2447,30 @@ void PauseScene::DrawScreen(Mode mode)
 		DrawLearnReplace();
 		break;
 	case Mode::BAG:
+	case Mode::BAG_MOVE:
 		DrawBag();
+		break;
+	case Mode::BAG_ACTION:
+		DrawBag();
+		DrawBagAction();
+		break;
+	case Mode::BAG_TOSS_COUNT:
+		DrawBag();
+		DrawBagTossCount();
+		break;
+	case Mode::BAG_TOSS_CONFIRM:
+		DrawBag();
+		DrawBagTossConfirm();
+		break;
+	case Mode::BAG_SORT:
+		DrawBag();
+		DrawBagSort();
 		break;
 	case Mode::BAG_TARGET:
 		DrawPartyList(targetCursor_, -1, "だれに つかいますか？");
+		break;
+	case Mode::BAG_GIVE:
+		DrawPartyList(targetCursor_, -1, "だれに もたせますか？");
 		break;
 	case Mode::TRAINER:
 		DrawTrainer();
@@ -2490,64 +2974,181 @@ std::vector<std::string> PauseScene::WrapText(const std::string& text, int maxWi
 void PauseScene::DrawBag(void)
 {
 	DrawWindow(SX(20), SY(20), SX(620), SY(460));
-	UiSkin::DrawTitle(SX(36), SY(30), "もちもの");
+	UiSkin::DrawTitle(SX(36), SY(30), "バッグ");
 
+	// ---- ポケット（←→ で きりかえ） ----
+	const BagPocket pocket = static_cast<BagPocket>(bagPocket_);
+	const char* pocketName = Inventory::PocketName(pocket);
+	const int nameW = GetDrawStringWidth(pocketName, static_cast<int>(std::strlen(pocketName)));
+	const int cx = SX(400);
+	DrawFormatString(cx - SX(120), SY(30), UiSkin::TEXT_SUB, "←");
+	DrawFormatString(cx - nameW / 2, SY(30), UiSkin::GOLD, "%s", pocketName);
+	DrawFormatString(cx + SX(104), SY(30), UiSkin::TEXT_SUB, "→");
+	for (int i = 0; i < POCKET_COUNT; i++)
+	{
+		const int px = SX(400 - (POCKET_COUNT - 1) * 9 + i * 18);
+		UiSkin::DrawPip(px - SX(6), SY(56), px + SX(6), SY(66), i == bagPocket_);
+		// まだ 見ていない（NEW）アイテムが ある ポケットには 金の しるし
+		if (items_ != nullptr && inventory_ != nullptr && inventory_->HasNewInPocket(*items_, static_cast<BagPocket>(i)))
+		{
+			DrawBox(px - SX(2), SY(70), px + SX(2), SY(74), UiSkin::GOLD, TRUE);
+		}
+	}
+	UiSkin::DrawDivider(SX(36), SY(82), SX(604));
+
+	// ---- 一覧（カーソルが画面外に出ないようにスクロールさせる） ----
 	if (bagList_.empty())
 	{
-		DrawFormatString(SX(60), SY(80), UiSkin::TEXT_SUB, "もちものが ありません");
-		return;
+		DrawFormatString(SX(60), SY(100), UiSkin::TEXT_SUB, "この ポケットには なにも ありません");
 	}
-
-	// 一覧（カーソルが画面外に出ないようにスクロールさせる）
-	const int total = static_cast<int>(bagList_.size());
-	int top = bagCursor_ - BAG_VISIBLE / 2;
-	top = std::max(0, std::min(top, total - BAG_VISIBLE));
-
-	for (int row = 0; row < BAG_VISIBLE && top + row < total; row++)
+	else
 	{
-		const int index = top + row;
-		const int id = bagList_[index];
-		const ItemMasterData* item = items_->GetItem(id);
-		if (item == nullptr)
+		const int total = static_cast<int>(bagList_.size());
+		int top = bagCursor_ - BAG_ROWS / 2;
+		top = std::max(0, std::min(top, total - BAG_ROWS));
+
+		for (int row = 0; row < BAG_ROWS && top + row < total; row++)
 		{
-			continue;
+			const int index = top + row;
+			const int id = bagList_[index];
+			const ItemMasterData* item = items_->GetItem(id);
+			if (item == nullptr)
+			{
+				continue;
+			}
+
+			const int y = SY(98 + row * 34);
+			// ここで使えないもの（もたせる どうぐは のぞく）は灰色
+			const bool usable = IsFieldUsable(*item) || item->category == ItemCategory::HOLD;
+			const unsigned int color = usable ? UiSkin::TEXT : UiSkin::TEXT_OFF;
+
+			if (mode_ == Mode::BAG_MOVE && id == bagMoveFrom_)
+			{
+				UiSkin::DrawMarkRow(SX(54), y, SX(560));		// いどうする アイテム
+			}
+			if (index == bagCursor_)
+			{
+				UiSkin::DrawSelectRow(SX(54), y, SX(560));
+				UiSkin::DrawCursor(SX(40), y);
+			}
+			if (!item->iconPath.empty())
+			{
+				DrawImageFit(GetImage(item->iconPath), SX(58), y - SY(4), SY(26));	// アイコン（Data/Image/Item/）
+			}
+			DrawFormatString(SX(90), y, color, "%s", item->name.c_str());
+			if (inventory_->IsNew(id))
+			{
+				DrawFormatString(SX(360), y, UiSkin::GOLD, "NEW");
+			}
+			if (pocket != BagPocket::KEY)	// たいせつな ものは 数を 出さない
+			{
+				DrawFormatString(SX(460), y, color, "×%3d", inventory_->GetCount(id));
+			}
 		}
 
-		const int y = SY(62 + row * 34);
-		const unsigned int color = IsFieldUsable(*item) ? UiSkin::TEXT : UiSkin::TEXT_OFF;	// ここで使えないものは灰色
-
-		if (index == bagCursor_)
+		if (top > 0)
 		{
-			UiSkin::DrawSelectRow(SX(54), y, SX(560));
-			UiSkin::DrawCursor(SX(40), y);
+			UiSkin::DrawScrollArrow(SX(580), SY(92), true);
 		}
-		if (!item->iconPath.empty())
+		if (top + BAG_ROWS < total)
 		{
-			DrawImageFit(GetImage(item->iconPath), SX(58), y - SY(4), SY(26));	// アイコン（Data/Image/Item/）
+			UiSkin::DrawScrollArrow(SX(580), SY(98 + BAG_ROWS * 34 - 20), false);
 		}
-		DrawFormatString(SX(90), y, color, "%s", item->name.c_str());
-		DrawFormatString(SX(420), y, color, "x%2d", inventory_->GetCount(id));
 	}
 
-	if (top > 0)
-	{
-		UiSkin::DrawScrollArrow(SX(580), SY(56), true);
-	}
-	if (top + BAG_VISIBLE < total)
-	{
-		UiSkin::DrawScrollArrow(SX(580), SY(62 + BAG_VISIBLE * 34 - 20), false);
-	}
-
-	// 説明
-	const ItemMasterData* sel = items_->GetItem(bagList_[bagCursor_]);
+	// ---- 説明と 操作 ----
+	UiSkin::DrawSubWindow(SX(32), SY(346), SX(608), SY(444));
+	const ItemMasterData* sel = (items_ != nullptr) ? items_->GetItem(SelectedBagItem()) : nullptr;
 	if (sel != nullptr)
 	{
-		UiSkin::DrawSubWindow(SX(32), SY(346), SX(608), SY(444));
-		DrawFormatString(SX(50), SY(364), UiSkin::TEXT, "%s", sel->description.c_str());
-		if (!IsFieldUsable(*sel))
+		DrawFormatString(SX(50), SY(358), UiSkin::TEXT, "%s", sel->description.c_str());
+		if (sel->category == ItemCategory::HOLD)
 		{
-			DrawFormatString(SX(50), SY(400), UiSkin::TEXT_SUB, "（ここでは つかえません）");
+			DrawFormatString(SX(50), SY(386), UiSkin::TEXT_SUB, "（モンスターに もたせて つかう どうぐ）");
 		}
+		else if (!IsFieldUsable(*sel))
+		{
+			DrawFormatString(SX(50), SY(386), UiSkin::TEXT_SUB, "（ここでは つかえません）");
+		}
+	}
+	const char* guide = (mode_ == Mode::BAG_MOVE)
+		? "↑↓：いどうさき　Enter：ここに いどう　ESC：やめる"
+		: "←→：ポケット　↑↓：えらぶ　Enter：けってい　R：ならびかえ";
+	DrawFormatString(SX(50), SY(416), UiSkin::TEXT_SUB, "%s", guide);
+}
+
+void PauseScene::DrawBagAction(void)
+{
+	const int n = static_cast<int>(bagActions_.size());
+	const int x1 = SX(430);
+	const int y1 = SY(130);
+	DrawWindow(x1, y1, SX(610), y1 + SY(24 + n * 34));
+	for (int i = 0; i < n; i++)
+	{
+		const int y = y1 + SY(14 + i * 34);
+		if (i == bagActionCursor_)
+		{
+			UiSkin::DrawSelectRow(x1 + SX(26), y, SX(596));
+			UiSkin::DrawCursor(x1 + SX(12), y);
+		}
+		DrawFormatString(x1 + SX(34), y, UiSkin::TEXT, "%s", BagActionLabel(bagActions_[i]));
+	}
+}
+
+void PauseScene::DrawBagTossCount(void)
+{
+	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(usingItemId_) : nullptr;
+	if (item == nullptr)
+	{
+		return;
+	}
+	DrawWindow(SX(330), SY(190), SX(610), SY(320));
+	DrawFormatString(SX(352), SY(206), UiSkin::TEXT, "%s", item->name.c_str());
+	DrawFormatString(SX(352), SY(240), UiSkin::TEXT_SUB, "すてる かず");
+	DrawFormatString(SX(490), SY(240), UiSkin::GOLD, "×%3d", tossCount_);
+	UiSkin::DrawScrollArrow(SX(570), SY(232), true);
+	UiSkin::DrawScrollArrow(SX(570), SY(252), false);
+	DrawFormatString(SX(352), SY(280), UiSkin::TEXT_SUB, "↑↓：1こ　←→：10こ");
+}
+
+void PauseScene::DrawBagTossConfirm(void)
+{
+	const ItemMasterData* item = (items_ != nullptr) ? items_->GetItem(usingItemId_) : nullptr;
+	if (item == nullptr)
+	{
+		return;
+	}
+	DrawWindow(SX(100), SY(190), SX(540), SY(320));
+	DrawFormatString(SX(124), SY(206), UiSkin::TEXT, "%sを %dこ すてます。", item->name.c_str(), tossCount_);
+	DrawFormatString(SX(124), SY(234), UiSkin::TEXT, "よろしいですか？");
+
+	const char* labels[2] = { "はい", "いいえ" };
+	for (int i = 0; i < 2; i++)
+	{
+		const int x = SX(180 + i * 160);
+		if (i == confirmCursor_)
+		{
+			UiSkin::DrawCursor(x - SX(22), SY(280));
+		}
+		DrawFormatString(x, SY(280), UiSkin::TEXT, "%s", labels[i]);
+	}
+}
+
+void PauseScene::DrawBagSort(void)
+{
+	const int x1 = SX(380);
+	const int y1 = SY(120);
+	DrawWindow(x1, y1, SX(610), y1 + SY(56 + SORT_COUNT * 34));
+	DrawFormatString(x1 + SX(20), y1 + SY(14), UiSkin::TEXT_SUB, "どう ならべますか？");
+	for (int i = 0; i < SORT_COUNT; i++)
+	{
+		const int y = y1 + SY(46 + i * 34);
+		if (i == bagSortCursor_)
+		{
+			UiSkin::DrawSelectRow(x1 + SX(26), y, SX(596));
+			UiSkin::DrawCursor(x1 + SX(12), y);
+		}
+		DrawFormatString(x1 + SX(34), y, UiSkin::TEXT, "%s", SORT_LABELS[i]);
 	}
 }
 

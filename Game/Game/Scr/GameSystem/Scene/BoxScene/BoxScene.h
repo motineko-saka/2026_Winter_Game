@@ -1,7 +1,9 @@
 ﻿#pragma once
 
+#include <set>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 #include "../SceneBase.h"
 
@@ -22,7 +24,10 @@ struct MonsterInstance;
 // 操作：
 //   ↑↓←→ / WASD … カーソル移動（ボックスの左端で←を押すと、てもちへ）
 //   Q / E        … ボックスの切り替え　　R … ボックスの なまえを かえる
-//   Enter/Space  … 決定　　ESC/BackSpace … 戻る・閉じる
+//   M（パッドY） … ボックス いちらん（えらんだ ボックスへ とぶ）
+//   F（パッドLT）… しぼりこみ（タイプ・なまえ。あわない モンスターは くらく なる）
+//   Shift（パッドX）… まとめて いどう（Enter で えらぶ → Shift で うつす先の ボックスへ）
+//   Enter/Space/Z … 決定　　ESC/BackSpace/X … 戻る・閉じる
 class BoxScene : public SceneBase
 {
 public:
@@ -54,6 +59,10 @@ private:
 		SWAP_SELECT,	// いれかえる：てもちの相手を選ぶ
 		CONFIRM_RELEASE,// にがす：本当に逃がすか確認
 		MOVE,			// いどう：うつす 先の マスを えらぶ（Q / E で ほかの ボックスへ）
+		BOX_LIST,		// ボックス いちらん：とぶ 先の ボックスを えらぶ
+		FILTER,			// しぼりこみの せってい
+		MULTI_SELECT,	// まとめて いどう：うごかす モンスターを えらぶ（ほかの ボックスの 子も えらべる）
+		MULTI_MOVE,		// まとめて いどう：うつす 先の ボックスを えらぶ
 		MESSAGE,		// メッセージ表示（Enterで元の画面へ）
 	};
 
@@ -74,6 +83,7 @@ private:
 		MOVE,			// いどう（ボックスの 中・ほかの ボックスへ）
 		RENAME_BOX,		// ボックスの なまえを かえる
 		BACK,			// もどる
+		MULTI,			// まとめて いどう
 	};
 
 private:
@@ -87,6 +97,17 @@ private:
 	void RenameBox(void);												// 開いている ボックスの なまえを かえる
 	void UpdateConfirmRelease(void);
 	void UpdateMessage(void);
+	void UpdateBoxList(void);
+	void UpdateFilter(void);
+	void UpdateMultiSelect(void);
+	void UpdateMultiMove(void);
+
+	void OpenBoxList(void);												// ボックス いちらんを ひらく（とじたら 今の 画面に もどる）
+	void StartMulti(void);												// まとめて いどうを はじめる（カーソルの 子を えらんだ 状態で）
+	void DoMultiMove(void);												// えらんだ 子を 開いている ボックスの あいている ところへ うつす
+	bool IsFilterOn(void) const;										// しぼりこみ中か
+	bool MatchesFilter(const MonsterInstance& mon) const;				// しぼりこみに あう モンスターか
+	int CountMatches(int boxIndex) const;								// その ボックスで しぼりこみに あう 数
 
 	void OpenAction(void);												// 今のカーソルのモンスターに使える操作を並べて、選ばせる
 	void DoDeposit(void);
@@ -110,6 +131,8 @@ private:
 	void DrawActionWindow(void);
 	void DrawConfirmWindow(void);
 	void DrawMessage(void);
+	void DrawBoxList(void);
+	void DrawFilterWindow(void);
 	void DrawHpBar(int x, int y, int w, int h, float ratio);
 
 	// ---------- 補助 ----------
@@ -144,6 +167,18 @@ private:
 	int actionCursor_ = 0;
 	int swapCursor_ = 0;												// いれかえる相手（てもちの番号）
 	int confirmCursor_ = 1;												// 0:はい 1:いいえ
+
+	// ボックス いちらん
+	Mode listReturnMode_ = Mode::SELECT;								// いちらんを とじたら もどる 画面
+	int listCursor_ = 0;
+
+	// しぼりこみ
+	int filterType_ = -1;												// ElementType の 番号（-1＝すべて）
+	std::string filterName_;											// なまえの 一部（からなら しぼらない）
+	int filterCursor_ = 0;
+
+	// まとめて いどう：えらんだ 子（ボックス番号, マス）
+	std::set<std::pair<int, int>> marked_;
 
 	std::vector<ActionId> actions_;										// 今選べる操作
 	std::vector<std::string> msg_;										// 表示中のメッセージ

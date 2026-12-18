@@ -27,6 +27,12 @@ namespace
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
 
+	// 押しっぱなしで くりかえす（リストの カーソル移動用）
+	bool Rep(int key)
+	{
+		return InputManager::GetInstance()->IsTrgRepeat(key);
+	}
+
 	const char* TypeName(ElementType t)
 	{
 		static const char* const names[] =
@@ -113,7 +119,8 @@ void DexScene::LoadEnd(void)
 void DexScene::Update(void)
 {
 	if (data_ == nullptr || dex_ == nullptr || ids_.empty()
-		|| Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK))
+		|| Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK)
+		|| Trg(KEY_INPUT_V))	// V（フィールドの ショートカット）でも とじる
 	{
 		AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
 		Close();
@@ -122,10 +129,10 @@ void DexScene::Update(void)
 
 	const int count = static_cast<int>(ids_.size());
 	int next = cursor_;
-	if (Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_W))			{ next = cursor_ - 1; }
-	else if (Trg(KEY_INPUT_DOWN) || Trg(KEY_INPUT_S))	{ next = cursor_ + 1; }
-	else if (Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_A))	{ next = cursor_ - ROWS; }
-	else if (Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_D))	{ next = cursor_ + ROWS; }
+	if (Rep(KEY_INPUT_UP) || Rep(KEY_INPUT_W))			{ next = cursor_ - 1; }
+	else if (Rep(KEY_INPUT_DOWN) || Rep(KEY_INPUT_S))	{ next = cursor_ + 1; }
+	else if (Rep(KEY_INPUT_LEFT) || Rep(KEY_INPUT_A))	{ next = cursor_ - ROWS; }
+	else if (Rep(KEY_INPUT_RIGHT) || Rep(KEY_INPUT_D))	{ next = cursor_ + ROWS; }
 	next = std::max(0, std::min(next, count - 1));
 
 	if (next != cursor_)

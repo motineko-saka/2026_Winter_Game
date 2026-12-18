@@ -18,6 +18,12 @@ namespace
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
 
+	// 押しっぱなしで くりかえす（リストの カーソル移動用）
+	bool Rep(int key)
+	{
+		return InputManager::GetInstance()->IsTrgRepeat(key);
+	}
+
 	bool IsDecideTrg(void)
 	{
 		return Trg(KEY_INPUT_RETURN) || Trg(KEY_INPUT_Z);
@@ -139,12 +145,12 @@ void SaveSlotScene::UpdateSelect(void)
 		return;
 	}
 
-	if (Trg(KEY_INPUT_UP)) { MoveCursor(-1); }
-	if (Trg(KEY_INPUT_DOWN)) { MoveCursor(1); }
-	if (Trg(KEY_INPUT_LEFT)) { MoveCursor(-VISIBLE_ROWS); }		// 前のページ
-	if (Trg(KEY_INPUT_RIGHT)) { MoveCursor(VISIBLE_ROWS); }		// 次のページ
+	if (Rep(KEY_INPUT_UP)) { MoveCursor(-1); }
+	if (Rep(KEY_INPUT_DOWN)) { MoveCursor(1); }
+	if (Rep(KEY_INPUT_LEFT)) { MoveCursor(-VISIBLE_ROWS); }		// 前のページ
+	if (Rep(KEY_INPUT_RIGHT)) { MoveCursor(VISIBLE_ROWS); }		// 次のページ
 
-	if (Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_DOWN) || Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_RIGHT))
+	if (Rep(KEY_INPUT_UP) || Rep(KEY_INPUT_DOWN) || Rep(KEY_INPUT_LEFT) || Rep(KEY_INPUT_RIGHT))
 	{
 		Se(SoundID::SE_CURSOR);
 	}

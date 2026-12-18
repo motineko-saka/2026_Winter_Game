@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <DxLib.h>
 #include "InputManager.h"
 
@@ -44,6 +45,10 @@ namespace
 	// 左スティック（-32768～32767）。これより たおしたら 十字キーと同じ
 	const int STICK_DEAD_ZONE = 16000;
 
+	// 押しっぱなしの くりかえし（IsTrgRepeat）。60fps で 約0.4秒 待ってから 1秒に 15回
+	const int REPEAT_WAIT = 24;		// くりかえしが 始まるまでの フレーム数
+	const int REPEAT_STEP = 4;		// くりかえしの 間隔（フレーム）
+
 	// 調べるパッド（つながっている Xbox パッドなら どれでも操作できる）
 	const int PAD_INPUTS[] = { DX_INPUT_PAD1, DX_INPUT_PAD2, DX_INPUT_PAD3, DX_INPUT_PAD4 };
 }
@@ -84,8 +89,10 @@ void InputManager::Init(void)
 	Add(KEY_INPUT_Z);
 	Add(KEY_INPUT_X);
 	Add(KEY_INPUT_M);
-	Add(KEY_INPUT_B);
-	Add(KEY_INPUT_N);
+	Add(KEY_INPUT_B);		// フィールド：バッグ
+	Add(KEY_INPUT_N);		// フィールド：てもち（モンスター）
+	Add(KEY_INPUT_C);		// フィールド：ボックス
+	Add(KEY_INPUT_V);		// フィールド：ずかん
 	Add(KEY_INPUT_L);		// 会話のログ（パッドのビュー）／マップのデバッグ
 	Add(KEY_INPUT_P);		// メニューのデバッグ（ふしぎなアメ）
 
@@ -137,6 +144,7 @@ void InputManager::Update(void)
 		p.second.keyNew = (CheckHitKey(p.second.key) != 0) || (padKeys_.count(p.second.key) > 0);
 		p.second.keyTrgDown = p.second.keyNew && !p.second.keyOld;
 		p.second.keyTrgUp = !p.second.keyNew && p.second.keyOld;
+		p.second.holdFrames = p.second.keyNew ? p.second.holdFrames + 1 : 0;
 	}
 
 	// マウス検知
@@ -173,6 +181,7 @@ void InputManager::Add(int key)
 	info.keyNew = false;
 	info.keyTrgDown = false;
 	info.keyTrgUp = false;
+	info.holdFrames = 0;
 	keyInfos_.emplace(key, info);
 }
 
@@ -181,15 +190,16 @@ void InputManager::Clear(void)
 	keyInfos_.clear();
 }
 
-// WASD と矢印キー、スペースとエンターは、どのシーンでも同じキーとして扱う
-// （例：IsTrgDown(KEY_INPUT_UP) は W を押しても true になる）
+// WASD と矢印キー、決定（エンター・スペース・Z）、キャンセル（BackSpace・X）は、どのシーンでも同じキーとして扱う
+// （例：IsTrgDown(KEY_INPUT_UP) は W を押しても、IsTrgDown(KEY_INPUT_RETURN) は Z を押しても true になる）
 const int* InputManager::GetSameKeys(int key, int& count)
 {
 	static const int UP_KEYS[] = { KEY_INPUT_UP, KEY_INPUT_W };
 	static const int DOWN_KEYS[] = { KEY_INPUT_DOWN, KEY_INPUT_S };
 	static const int LEFT_KEYS[] = { KEY_INPUT_LEFT, KEY_INPUT_A };
 	static const int RIGHT_KEYS[] = { KEY_INPUT_RIGHT, KEY_INPUT_D };
-	static const int DECIDE_KEYS[] = { KEY_INPUT_RETURN, KEY_INPUT_SPACE };
+	static const int DECIDE_KEYS[] = { KEY_INPUT_RETURN, KEY_INPUT_SPACE, KEY_INPUT_Z };
+	static const int CANCEL_KEYS[] = { KEY_INPUT_BACK, KEY_INPUT_X };
 
 	count = 2;
 	switch (key)
@@ -198,7 +208,10 @@ const int* InputManager::GetSameKeys(int key, int& count)
 	case KEY_INPUT_DOWN:	case KEY_INPUT_S:		return DOWN_KEYS;
 	case KEY_INPUT_LEFT:	case KEY_INPUT_A:		return LEFT_KEYS;
 	case KEY_INPUT_RIGHT:	case KEY_INPUT_D:		return RIGHT_KEYS;
-	case KEY_INPUT_RETURN:	case KEY_INPUT_SPACE:	return DECIDE_KEYS;
+	case KEY_INPUT_RETURN:	case KEY_INPUT_SPACE:	case KEY_INPUT_Z:
+		count = 3;
+		return DECIDE_KEYS;
+	case KEY_INPUT_BACK:	case KEY_INPUT_X:		return CANCEL_KEYS;
 	default:
 		count = 0;
 		return nullptr;
@@ -296,6 +309,28 @@ bool InputManager::IsTrgDown(int key) const
 bool InputManager::IsTrgUp(int key) const
 {
 	return !IsAnyNew(key) && IsAnyOld(key);
+}
+
+bool InputManager::IsTrgRepeat(int key) const
+{
+	if (IsTrgDown(key))
+	{
+		return true;
+	}
+
+	// 組の中で いちばん 長く 押されている キーで 数える
+	int hold = 0;
+	int count = 0;
+	const int* keys = GetSameKeys(key, count);
+	if (keys == nullptr)
+	{
+		hold = Find(key).holdFrames;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		hold = (std::max)(hold, Find(keys[i]).holdFrames);
+	}
+	return hold >= REPEAT_WAIT && (hold - REPEAT_WAIT) % REPEAT_STEP == 0;
 }
 
 Vector2 InputManager::GetMousePos(void) const

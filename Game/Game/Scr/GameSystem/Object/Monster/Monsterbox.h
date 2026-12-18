@@ -6,14 +6,18 @@
 class MonsterParty;
 
 // ボックス（預かりシステム）
-// ・BOX_COUNT個のボックスに、それぞれSLOT_COUNT匹まで預けられる
+// ・ボックス（さいしょ BOX_COUNT_START 個、BOX_COUNT_MAX 個まで ふえる）に、それぞれSLOT_COUNT匹まで預けられる
 // ・スロットの位置は固定（途中が空いていてもよい）
 // ・手持ちとのやりとり（預ける／引き出す／入れ替え）もここで行う
 class MonsterBox
 {
 public:
 
-	static const int BOX_COUNT = 8;		// ボックスの数
+	// ボックスの数は さいしょ 8こ。うしろから 2ばんめの ボックス（7・15・23ばんめ）が
+	// いっぱいに なると 8こずつ ふえる（8 → 16 → 24 → 32）
+	static const int BOX_COUNT_START = 8;	// さいしょの ボックスの数
+	static const int BOX_COUNT_STEP = 8;	// 1かいに ふえる ボックスの数
+	static const int BOX_COUNT_MAX = 32;	// いちばん 多い ときの ボックスの数
 	static const int SLOT_COUNT = 30;	// 1ボックスの収容数
 
 	MonsterBox();
@@ -51,6 +55,9 @@ public:
 	MonsterInstance* Get(int boxIndex, int slotIndex);	// 空・範囲外ならnullptr
 	const MonsterInstance* Get(int boxIndex, int slotIndex) const;
 
+	int GetBoxCount(void) const { return static_cast<int>(boxes_.size()); }	// いまの ボックスの数
+	int TakeAddedBoxes(void);				// 前に よんでから ふえた ボックスの数（よぶと 0 に もどる。メッセージ用）
+
 	int GetCount(int boxIndex) const;		// そのボックスの匹数
 	int GetTotalCount(void) const;			// 全ボックスの匹数
 	int FindEmptyBox(void) const;			// 空きのある最初のボックス（なければ-1）
@@ -80,7 +87,11 @@ private:
 	};
 
 	bool IsValidPosition(int boxIndex, int slotIndex) const;
+	bool ExpandIfNeeded(void);					// うしろから 2ばんめが いっぱいなら ボックスを ふやす
 	int FindEmptySlot(int boxIndex) const;		// ボックス内の空きスロット（なければ-1）
 
+	void AppendBoxes(std::vector<Box>& boxes, int count) const;	// うしろに ボックスを たす（BOX_COUNT_MAX まで）
+
 	std::vector<Box> boxes_;
+	int addedBoxes_ = 0;	// まだ 知らせていない ふえた ボックスの数
 };

@@ -24,6 +24,7 @@
 #include "../../Object/Item/ItemUse.h"
 #include "../../Object/NPC/TrainerData.h"
 #include "../../UI/UiSkin.h"
+#include "../../Net/BattleNetLink.h"
 
 namespace
 {
@@ -56,6 +57,17 @@ namespace
 	bool IsDown(InputManager* in)		// 下：↓ / S
 	{
 		return WithSe(in->IsTrgDown(KEY_INPUT_DOWN) || in->IsTrgDown(KEY_INPUT_S), SoundID::SE_CURSOR);
+	}
+
+	// 押しっぱなしで くりかえす 上下（リストの カーソル移動用）
+	bool IsUpRep(InputManager* in)
+	{
+		return WithSe(in->IsTrgRepeat(KEY_INPUT_UP), SoundID::SE_CURSOR);
+	}
+
+	bool IsDownRep(InputManager* in)
+	{
+		return WithSe(in->IsTrgRepeat(KEY_INPUT_DOWN), SoundID::SE_CURSOR);
 	}
 
 	bool IsLeft(InputManager* in)		// 左：← / A
@@ -268,6 +280,27 @@ void BattleScene::SetupTrainer(const MonsterData* data, MonsterParty* party, con
 	prize_ = 0;
 }
 
+void BattleScene::SetupOnline(const MonsterData* data, MonsterParty* myParty, const std::vector<MonsterInstance>& oppTeam,
+	const std::string& oppName, BattleNetLink* link, int mySide, int seed)
+{
+	data_ = data;
+	party_ = myParty;
+	prize_ = 0;
+	online_ = true;
+	link_ = link;
+	mySide_ = (mySide == 1) ? 1 : 0;
+	netSeed_ = seed;
+	netOppTeam_ = oppTeam;
+
+	// あいては トレーナー あつかい（ボールは なげられない・つぎつぎ 出てくる）。なまえ だけ つかう
+	netTrainer_ = std::make_shared<TrainerMasterData>();
+	netTrainer_->id = 0;
+	netTrainer_->name = oppName.empty() ? std::string("あいて") : oppName;
+	netTrainer_->prize = 0;
+	netTrainer_->smart = 0;
+	trainer_ = netTrainer_.get();
+}
+
 SoundID BattleScene::GetBgm(void) const
 {
 	if (trainer_ != nullptr)
@@ -324,10 +357,32 @@ void BattleScene::Init(void)
 	wildCried_ = false;
 	moneyBonus_ = 0;
 	bagList_.clear();
+	bagPockets_.clear();
+	bagPocketIndex_ = 0;
 	usingItemId_ = 0;
 	itemTarget_ = 0;
 	result_ = Result::NONE;
 	cursor_ = 0;
+
+	// 通信対戦：2人で おなじ たねから らんすうを つくる
+	if (online_)
+	{
+		for (int i = 0; i < 3; i++)
+		{
+			netRng_[i].seed(static_cast<unsigned int>(netSeed_) * 2654435761u + static_cast<unsigned int>(i) * 40503u + 1u);
+		}
+		actor_ = -1;
+		netWait_ = NetWait::NONE;
+		remoteCmds_.clear();
+		remoteRepl_.clear();
+		myHash_.clear();
+		remoteHash_.clear();
+		myReplIdx_ = -1;
+		replDoneTurn_ = -1;
+		hashSentTurn_ = -1;
+		netDraw_ = false;
+		netDisconnected_ = false;
+	}
 
 	// わるあがき：PPが尽きたときの固定技（威力50、与えたダメージの1/4の反動）
 	struggle_ = MoveData{};
@@ -385,7 +440,16 @@ void BattleScene::Init(void)
 	}
 
 	// 開始メッセージ
-	if (trainer_ != nullptr)
+	if (online_)
+	{
+		Say(trainer_->name + "との つうしんたいせん！");
+		Push([this]()
+			{
+				Say(trainer_->name + "は " + enemy_.nickname + "を くりだした！");
+				StartSendOut(ENEMY);
+			});
+	}
+	else if (trainer_ != nullptr)
 	{
 		Say(trainer_->name + "が しょうぶを しかけてきた！");
 		if (!trainer_->introMessage.empty())
@@ -415,10 +479,22 @@ void BattleScene::Init(void)
 						Say(WeatherNowText(weather_));
 					}
 				});
-			Push([this]() { OnEnterField(PLAYER); });
-			Push([this]() { OnEnterField(ENEMY); });
+			// 出てきたときの とくせいは、通信対戦では 2人で おなじ じゅん（サーバーの がわ 0 → 1）
+			if (online_ && mySide_ == 1)
+			{
+				Push([this]() { OnEnterField(ENEMY); });
+				Push([this]() { OnEnterField(PLAYER); });
+			}
+			else
+			{
+				Push([this]() { OnEnterField(PLAYER); });
+				Push([this]() { OnEnterField(ENEMY); });
+			}
 		});
-	LoadStageWeather();
+	if (!online_)
+	{
+		LoadStageWeather();		// マップの 天気（通信対戦は 2人の いる 場所が ちがうので つかわない）
+	}
 	phase_ = Phase::MESSAGE;
 }
 
@@ -467,6 +543,7 @@ void BattleScene::Update(void)
 	UpdateSendOut();
 	UpdateCatch();
 	UpdateHpBars();
+	PumpNet();		// 通信対戦：あいてからの コマンドなどを うけとる
 
 	// ポーズ画面を積む
 	//if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE))
@@ -527,6 +604,12 @@ void BattleScene::Update(void)
 	case Phase::SHIFT_ASK:
 		UpdateShiftAsk();
 		break;
+	case Phase::NET_WAIT:
+		UpdateNetWait();
+		break;
+	case Phase::NET_SURRENDER:
+		UpdateNetSurrender();
+		break;
 	case Phase::END:
 		if (IsMessageTyping())
 		{
@@ -539,6 +622,10 @@ void BattleScene::Update(void)
 		}
 		if (IsConfirm(InputManager::GetInstance()))
 		{
+			if (online_ && link_ != nullptr)
+			{
+				link_->Finish();	// 通信対戦：サーバーから ぬける
+			}
 			// バトルが完全に終わったあとで進化する（進化がなければそのままゲーム画面に戻る）
 			evolveBegun_ = true;
 			if (!StartNextEvolve())
@@ -658,6 +745,13 @@ void BattleScene::Draw(void)
 	case Phase::SHIFT_ASK:
 		DrawMessageBox(ShownMessage());
 		DrawShiftAsk();
+		break;
+	case Phase::NET_WAIT:
+		DrawMessageBox((netWait_ == NetWait::REPLACE) ? "あいてが つぎの モンスターを えらんでいます…" : "あいての こうどうを まっています…");
+		break;
+	case Phase::NET_SURRENDER:
+		DrawMessageBox("こうさん しますか？（まけに なります）");
+		DrawNetSurrender();
 		break;
 	}
 
@@ -838,6 +932,12 @@ void BattleScene::Finish(void)
 		evolveState_ = EvolveState::NONE;
 	}
 
+	if (online_)
+	{
+		FinishOnline();
+		return;
+	}
+
 	// ひんしになったので、次に出すモンスターを選ばせる
 	if (needSwitch_ && result_ == Result::NONE)
 	{
@@ -942,9 +1042,17 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 
 	if (type == ActionType::SWITCH)
 	{
-		// 交代は技より先
-		Push([this, arg]() { SwitchPlayer(arg); });
-		pushEnemyAct();
+		// 交代は技より先（通信対戦で 2人とも 交代する ときは、2人で おなじ じゅん：がわ 0 → 1）
+		if (online_ && mySide_ == 1 && enemyAct.type == ActionType::SWITCH)
+		{
+			pushEnemyAct();
+			Push([this, arg]() { SwitchPlayer(arg); });
+		}
+		else
+		{
+			Push([this, arg]() { SwitchPlayer(arg); });
+			pushEnemyAct();
+		}
 		pushEnemyMove();
 	}
 	else if (type == ActionType::ITEM)
@@ -988,8 +1096,13 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 		const int slot = arg;
 		const int pPrio = GetPriority(PLAYER, slot);
 		const int ePrio = GetPriority(ENEMY, enemySlot);
-		bool playerFirst;
-		if (pPrio != ePrio)
+		bool playerFirst = true;
+		if (!enemyMoves)
+		{
+			// 相手が 技を つかわない（交代など）：じゅんばんを きめる ひつようが ない
+			// （らんすうも ひかない。通信対戦で 相手の ゲームと ひく 回数を そろえる ため）
+		}
+		else if (pPrio != ePrio)
 		{
 			playerFirst = pPrio > ePrio;
 		}
@@ -997,13 +1110,26 @@ void BattleScene::BeginTurn(ActionType type, int arg)
 		{
 			const int ps = EffectiveSpeed(PLAYER);
 			const int es = EffectiveSpeed(ENEMY);
-			playerFirst = (ps != es) ? (ps > es) : (Rand(0, 1) == 0);
+			if (ps != es)
+			{
+				playerFirst = ps > es;
+			}
+			else
+			{
+				// 同点：通信対戦では「がわ 0 が さきか」を 2人で おなじ 目で きめる
+				actor_ = -1;
+				const bool firstRoll = (Rand(0, 1) == 0);
+				playerFirst = online_ ? (firstRoll == (mySide_ == 0)) : firstRoll;
+			}
 
-			// はやうちの 持ち物：ときどき さきに うごける
+			// はやうちの 持ち物：ときどき さきに うごける（それぞれの がわの らんすうで）
 			const int pq = HeldValue(PLAYER, ItemEffect::HOLD_QUICK);
 			const int eq = HeldValue(ENEMY, ItemEffect::HOLD_QUICK);
+			actor_ = PLAYER;
 			const bool pFast = (pq > 0 && Rand(1, 100) <= pq);
+			actor_ = ENEMY;
 			const bool eFast = (eq > 0 && Rand(1, 100) <= eq);
+			actor_ = -1;
 			if (enemyMoves && pFast != eFast && pFast != playerFirst)
 			{
 				playerFirst = pFast;
@@ -1096,6 +1222,10 @@ int BattleScene::ChooseEnemyMove(void)
 
 BattleScene::EnemyAct BattleScene::ChooseEnemyAction(void)
 {
+	if (online_)
+	{
+		return remoteAct_;		// あいてが えらんだ 行動（通信で とどいた もの）
+	}
 	EnemyAct act;
 	const Combatant& me = side_[ENEMY];
 	if (enemySwitchWait_ > 0)
@@ -1637,26 +1767,52 @@ void BattleScene::UseItem(int itemId, int partyIndex)
 	}
 }
 
-// バッグに出すのは「持っていて、戦闘中に使える」アイテムだけ
+// バッグに出すのは「持っていて、戦闘中に使える」アイテムだけ（バッグの ならび順）
+//   「アイテム」から ひらいた ときは ポケット（かいふく／バトル など）ごとに 分ける
 void BattleScene::RefreshBagList(void)
 {
 	bagList_.clear();
+	bagPockets_.clear();
 	if (items_ == nullptr || inventory_ == nullptr)
 	{
 		return;
 	}
-	for (const auto& pair : inventory_->GetAll())
+
+	std::vector<int> usable;
+	for (int id : inventory_->GetOrder())
 	{
-		const ItemMasterData* item = items_->GetItem(pair.first);
-		if (item == nullptr || !item->usableInBattle || pair.second <= 0)
+		const ItemMasterData* item = items_->GetItem(id);
+		if (item == nullptr || !item->usableInBattle || inventory_->GetCount(id) <= 0)
 		{
 			continue;
 		}
 		// 「捕獲」ではボールだけ、「アイテム」ではボール以外を出す
 		const bool isBall = (item->effect == ItemEffect::CATCH);
-		if (isBall == bagForCatch_)
+		if (isBall != bagForCatch_)
 		{
-			bagList_.push_back(pair.first);
+			continue;
+		}
+		usable.push_back(id);
+		const BagPocket pocket = Inventory::GetPocket(*item);
+		if (std::find(bagPockets_.begin(), bagPockets_.end(), static_cast<int>(pocket)) == bagPockets_.end())
+		{
+			bagPockets_.push_back(static_cast<int>(pocket));
+		}
+	}
+	std::sort(bagPockets_.begin(), bagPockets_.end());	// ポケットの 順（かいふく→バトル→…）
+
+	if (bagForCatch_ || bagPockets_.empty())
+	{
+		bagList_ = usable;
+		return;
+	}
+	bagPocketIndex_ = std::max(0, std::min(bagPocketIndex_, static_cast<int>(bagPockets_.size()) - 1));
+	const int pocket = bagPockets_[bagPocketIndex_];
+	for (int id : usable)
+	{
+		if (static_cast<int>(Inventory::GetPocket(*items_->GetItem(id))) == pocket)
+		{
+			bagList_.push_back(id);
 		}
 	}
 }
@@ -1914,6 +2070,10 @@ void BattleScene::StoreCaughtMonster(void)
 		if (boxIndex >= 0 && box_->Add(enemy_, boxIndex))
 		{
 			Say(enemy_.nickname + "は " + box_->GetBoxName(boxIndex) + "に てんそうされた！");
+			if (box_->TakeAddedBoxes() > 0)
+			{
+				Say("ボックスが " + std::to_string(box_->GetBoxCount()) + "こに ふえた！");
+			}
 		}
 	}
 	else
@@ -1926,6 +2086,7 @@ void BattleScene::StoreCaughtMonster(void)
 
 void BattleScene::ExecMove(int atk, int slot)
 {
+	actor_ = atk;		// この 行動の あいだの らんすうは この がわの もの（通信対戦）
 	const int def = 1 - atk;
 	Combatant& a = side_[atk];
 	Combatant& d = side_[def];
@@ -3035,13 +3196,19 @@ void BattleScene::OnFaint(int side)
 	side_[side].chargeSlot = -1;
 	side_[side].hideKind = 0;
 	side_[side].subHp = 0;
-	if (side == PLAYER)
+	if (side == PLAYER && !online_)		// 通信対戦では かえない（あいての 計算と ずれる ため）
 	{
 		MonsterParty::AddFriendship(*side_[PLAYER].mon, -1);	// たおれると すこし なつき度が さがる
 	}
 	else if (trainer_ != nullptr && enemyIndex_ < static_cast<int>(enemyParty_.size()))
 	{
 		enemyParty_[enemyIndex_] = enemy_;		// たおれた ことを 手持ちに きろくする
+	}
+
+	// 通信対戦：経験値は なし。交代と かちまけは ターンの おわり（FinishOnline）で 2人 そろって きめる
+	if (online_)
+	{
+		return;
 	}
 
 	if (side == ENEMY)
@@ -3796,11 +3963,11 @@ void BattleScene::MoveCursor(int count)
 		return;
 	}
 	auto* input = InputManager::GetInstance();
-	if (IsUp(input))
+	if (IsUpRep(input))
 	{
 		cursor_ = (cursor_ + count - 1) % count;
 	}
-	if (IsDown(input))
+	if (IsDownRep(input))
 	{
 		cursor_ = (cursor_ + 1) % count;
 	}
@@ -3852,7 +4019,7 @@ void BattleScene::UpdateCommand(void)
 		}
 		else
 		{
-			BeginTurn(ActionType::MOVE, -1);	// わるあがき
+			PlayerAct(ActionType::MOVE, -1);	// わるあがき
 		}
 		break;
 	case CMD_MONSTER:	// モンスター（いれかえ）
@@ -3860,6 +4027,14 @@ void BattleScene::UpdateCommand(void)
 		cursor_ = activeIndex_;
 		break;
 	case CMD_ITEM:	// アイテム（ボール以外）
+		if (online_)
+		{
+			steps_.clear();
+			insertIdx_ = 0;
+			PushSay("つうしんたいせんでは どうぐは つかえない！");
+			StartMessages();
+			break;
+		}
 		bagForCatch_ = false;
 		RefreshBagList();
 		phase_ = Phase::BAG;
@@ -3867,6 +4042,14 @@ void BattleScene::UpdateCommand(void)
 		break;
 	case CMD_CATCH:	// 捕獲（ボールを選んで投げる）
 	{
+		if (online_)
+		{
+			steps_.clear();
+			insertIdx_ = 0;
+			PushSay("あいての モンスターは つかまえられない！");
+			StartMessages();
+			break;
+		}
 		std::string reason;
 		bagForCatch_ = true;
 		RefreshBagList();
@@ -3883,8 +4066,13 @@ void BattleScene::UpdateCommand(void)
 		cursor_ = 0;
 		break;
 	}
-	case CMD_RUN:	// にげる
-		if (trainer_ != nullptr)
+	case CMD_RUN:	// にげる（通信対戦では こうさん）
+		if (online_)
+		{
+			surrenderCursor_ = 1;		// うっかり おさないよう「いいえ」から
+			phase_ = Phase::NET_SURRENDER;
+		}
+		else if (trainer_ != nullptr)
 		{
 			// トレーナー戦では逃げられない（ターンは使わない）
 			steps_.clear();
@@ -3937,7 +4125,7 @@ void BattleScene::UpdateMoveSelect(void)
 		if (m.moveId != MonsterParty::MOVE_NONE && m.currentPp > 0)
 		{
 			lastMoveCursor_[side_[PLAYER].mon] = cursor_;	// つぎの ターンは ここから
-			BeginTurn(ActionType::MOVE, cursor_);
+			PlayerAct(ActionType::MOVE, cursor_);
 		}
 	}
 }
@@ -3994,6 +4182,15 @@ void BattleScene::UpdatePartySelect(void)
 	}
 
 	const int idx = cursor_;
+	if (online_ && needSwitch_)
+	{
+		// 通信対戦の ひんし交代：あいてにも つたえて、2人 そろったら 出す
+		needSwitch_ = false;
+		myReplIdx_ = idx;
+		link_->SendLine("R" + std::to_string(turn_) + ":" + std::to_string(idx));
+		FinishOnline();
+		return;
+	}
 	if (needSwitch_)
 	{
 		// ひんし後の入れ替え：相手は行動しない
@@ -4005,7 +4202,7 @@ void BattleScene::UpdatePartySelect(void)
 	}
 	else
 	{
-		BeginTurn(ActionType::SWITCH, idx);
+		PlayerAct(ActionType::SWITCH, idx);
 	}
 }
 
@@ -4100,6 +4297,29 @@ void BattleScene::UpdateLearnSelect(void)
 void BattleScene::UpdateBag(void)
 {
 	auto* input = InputManager::GetInstance();
+
+	// ←→：ポケットを きりかえる（「アイテム」から ひらいた とき）
+	if (!bagForCatch_ && bagPockets_.size() >= 2)
+	{
+		const int n = static_cast<int>(bagPockets_.size());
+		int dir = 0;
+		if (IsLeft(input))
+		{
+			dir = -1;
+		}
+		else if (IsRight(input))
+		{
+			dir = 1;
+		}
+		if (dir != 0)
+		{
+			bagPocketIndex_ = (bagPocketIndex_ + dir + n) % n;
+			RefreshBagList();
+			cursor_ = 0;
+			return;
+		}
+	}
+
 	MoveCursor(static_cast<int>(bagList_.size()));
 
 	if (IsCancel(input))
@@ -4164,6 +4384,7 @@ void BattleScene::UpdateItemTarget(void)
 	{
 		// バッグに戻る（さっき選んでいたアイテムにカーソルを合わせる）
 		phase_ = Phase::BAG;
+		RefreshBagList();
 		auto it = std::find(bagList_.begin(), bagList_.end(), usingItemId_);
 		cursor_ = (it != bagList_.end()) ? static_cast<int>(it - bagList_.begin()) : 0;
 		return;
@@ -4404,8 +4625,11 @@ void BattleScene::DrawCommandMenu(void) const
 	for (int i = 0; i < COMMAND_COUNT; i++)
 	{
 		// トレーナー戦では「ほかく」「にげる」を灰色にする（選ぶと理由が出る）
-		const bool disabled = (trainer_ != nullptr) && (i == CMD_CATCH || i == CMD_RUN);
-		DrawFormatString(SX(450), SY(365 + i * 21), disabled ? UiSkin::TEXT_OFF : UiSkin::TEXT, "%s", items[i]);
+		// 通信対戦では「アイテム」「ほかく」が 灰色、「にげる」は「こうさん」
+		const bool disabled = online_ ? (i == CMD_ITEM || i == CMD_CATCH)
+			: ((trainer_ != nullptr) && (i == CMD_CATCH || i == CMD_RUN));
+		const char* label = (online_ && i == CMD_RUN) ? "こうさん" : items[i];
+		DrawFormatString(SX(450), SY(365 + i * 21), disabled ? UiSkin::TEXT_OFF : UiSkin::TEXT, "%s", label);
 	}
 	UiSkin::DrawCursor(SX(425), SY(365 + cursor_ * 21));
 }
@@ -4650,14 +4874,37 @@ void BattleScene::DrawPartyBalls(int side, int rightX, int y) const
 void BattleScene::DrawBagMenu(void) const
 {
 	const unsigned int black = UiSkin::TEXT;
-	const int VISIBLE = 8;	// 一度に表示する行数
+	const int VISIBLE = 7;	// 一度に表示する行数
 	const int n = static_cast<int>(bagList_.size());
 
 	UiSkin::DrawWindow(SX(280), SY(20), SX(620), SY(340));
 
+	// ポケットの なまえ（「アイテム」から ひらいた ときは ←→ で きりかえ）
+	{
+		BagPocket pocket = BagPocket::BALL;
+		if (!bagForCatch_)
+		{
+			pocket = BagPocket::MEDICINE;
+			if (!bagPockets_.empty())
+			{
+				const int idx = std::max(0, std::min(bagPocketIndex_, static_cast<int>(bagPockets_.size()) - 1));
+				pocket = static_cast<BagPocket>(bagPockets_[idx]);
+			}
+		}
+		const char* name = Inventory::PocketName(pocket);
+		if (!bagForCatch_ && bagPockets_.size() >= 2)
+		{
+			DrawFormatString(SX(310), SY(30), UiSkin::GOLD, "← %s →", name);
+		}
+		else
+		{
+			DrawFormatString(SX(310), SY(30), UiSkin::GOLD, "%s", name);
+		}
+	}
+
 	if (n == 0)
 	{
-		DrawString(SX(310), SY(40), "つかえる どうぐが ない", black);
+		DrawString(SX(310), SY(66), "つかえる どうぐが ない", black);
 		DrawMessageBox("BACKキーで もどる");
 		return;
 	}
@@ -4672,18 +4919,18 @@ void BattleScene::DrawBagMenu(void) const
 		{
 			continue;
 		}
-		const int y = SY(36 + i * 34);
+		const int y = SY(62 + i * 34);
 		if (first + i == cursor_)
 		{
 			UiSkin::DrawSelectRow(SX(318), y, SX(604));
 		}
 		DrawFormatString(SX(330), y, black, "%s", item->name.c_str());
-		DrawFormatString(SX(540), y, black, "x%2d", inventory_->GetCount(id));
+		DrawFormatString(SX(530), y, black, "×%3d", inventory_->GetCount(id));
 	}
-	UiSkin::DrawCursor(SX(300), SY(36 + (cursor_ - first) * 34));
+	UiSkin::DrawCursor(SX(300), SY(62 + (cursor_ - first) * 34));
 	if (first > 0)
 	{
-		UiSkin::DrawScrollArrow(SX(595), SY(24), true);
+		UiSkin::DrawScrollArrow(SX(595), SY(52), true);
 	}
 	if (first + VISIBLE < n)
 	{
@@ -4767,6 +5014,11 @@ std::string BattleScene::Name(int side) const
 
 int BattleScene::Rand(int lo, int hi)
 {
+	if (online_)
+	{
+		const int stream = (actor_ == PLAYER || actor_ == ENEMY) ? Canon(actor_) : 2;
+		return std::uniform_int_distribution<int>(lo, hi)(netRng_[stream]);
+	}
 	return std::uniform_int_distribution<int>(lo, hi)(rng_);
 }
 
@@ -4775,6 +5027,18 @@ bool BattleScene::CreateEnemy(void)
 {
 	enemyParty_.clear();
 	enemyIndex_ = 0;
+
+	// 通信対戦：あいてが えらんだ 3匹
+	if (online_)
+	{
+		enemyParty_ = netOppTeam_;
+		if (enemyParty_.empty())
+		{
+			return false;
+		}
+		enemy_ = enemyParty_[0];
+		return data_->GetMonster(enemy_.monsterId) != nullptr;
+	}
 
 	// 野生：1匹だけ
 	if (trainer_ == nullptr)
@@ -6321,4 +6585,406 @@ void BattleScene::DrawWeather(void) const
 	const int lx = w - SX(12) - GetDrawStringWidth(label, static_cast<int>(std::strlen(label)));
 	DrawString(lx + 1, SY(8) + 1, label, GetColor(30, 30, 40));
 	DrawString(lx, SY(8), label, GetColor(255, 255, 255));
+}
+
+// =============================================================
+// 通信対戦
+//   2人の ゲームが おなじ たいせんを 同時に 計算する（おくるのは まいターンの コマンドだけ）。
+//   ずれて いないかは まいターン 計算けっかを くらべて たしかめる
+//
+//   あいてと やりとりする メッセージ
+//     C<ターン>:m,<技スロット>   … 技（-1＝わるあがき、-2＝はんどう）
+//     C<ターン>:s,<手持ちの番号> … 交代
+//     R<ターン>:<手持ちの番号>   … ひんしの かわりに 出す
+//     H<ターン>:<16進>           … その ターンの けっか（ずれ チェック）
+//     Q                          … こうさん
+// =============================================================
+
+void BattleScene::PlayerAct(ActionType type, int arg)
+{
+	if (!online_)
+	{
+		BeginTurn(type, arg);
+		return;
+	}
+	myCmdType_ = type;
+	myCmdArg_ = arg;
+	link_->SendLine("C" + std::to_string(turn_ + 1) + ":" + (type == ActionType::SWITCH ? "s," : "m,") + std::to_string(arg));
+	netWait_ = NetWait::COMMAND;
+	phase_ = Phase::NET_WAIT;
+	UpdateNetWait();	// もう とどいて いれば すぐ はじまる
+}
+
+void BattleScene::PumpNet(void)
+{
+	if (!online_ || link_ == nullptr)
+	{
+		return;
+	}
+	link_->Pump();
+
+	std::string line;
+	while (link_->PopLine(line))
+	{
+		if (line.empty())
+		{
+			continue;
+		}
+		const char kind = line[0];
+		if (kind == 'Q' || kind == 'X')
+		{
+			if (result_ == Result::NONE)
+			{
+				NetEndBattle(Result::WIN, trainer_->name + "は こうさんした！");
+			}
+			continue;
+		}
+		const size_t colon = line.find(':');
+		if (colon == std::string::npos)
+		{
+			continue;
+		}
+		int turn = 0;
+		try { turn = std::stoi(line.substr(1, colon - 1)); } catch (...) { continue; }
+		const std::string rest = line.substr(colon + 1);
+
+		if (kind == 'C' && rest.size() >= 3 && rest[1] == ',')
+		{
+			EnemyAct act;
+			act.type = (rest[0] == 's') ? ActionType::SWITCH : ActionType::MOVE;
+			try { act.arg = std::stoi(rest.substr(2)); } catch (...) { continue; }
+			remoteCmds_[turn] = act;
+		}
+		else if (kind == 'R')
+		{
+			try { remoteRepl_[turn] = std::stoi(rest); } catch (...) { continue; }
+		}
+		else if (kind == 'H')
+		{
+			remoteHash_[turn] = rest;
+			CheckHash(turn);
+		}
+	}
+
+	// あいてが いなくなった
+	if (result_ == Result::NONE && link_->IsClosed() && !netDisconnected_)
+	{
+		netDisconnected_ = true;
+		NetEndBattle(Result::ESCAPED, "あいてとの つうしんが きれました");
+	}
+}
+
+bool BattleScene::ValidRemoteAct(const EnemyAct& act) const
+{
+	if (act.type == ActionType::SWITCH)
+	{
+		return act.arg >= 0 && act.arg < static_cast<int>(enemyParty_.size()) && act.arg != enemyIndex_
+			&& enemyParty_[act.arg].currentHp > 0 && enemy_.currentHp > 0;
+	}
+	if (act.type != ActionType::MOVE)
+	{
+		return false;
+	}
+	if (act.arg == SLOT_RECHARGE || act.arg == -1)
+	{
+		return true;
+	}
+	return act.arg >= 0 && act.arg < 4 && enemy_.moves[act.arg].moveId != MonsterParty::MOVE_NONE;
+}
+
+void BattleScene::UpdateNetWait(void)
+{
+	if (result_ != Result::NONE)
+	{
+		return;
+	}
+	if (netWait_ == NetWait::COMMAND)
+	{
+		auto it = remoteCmds_.find(turn_ + 1);
+		if (it == remoteCmds_.end())
+		{
+			return;
+		}
+		remoteAct_ = it->second;
+		remoteCmds_.erase(it);
+		netWait_ = NetWait::NONE;
+		if (!ValidRemoteAct(remoteAct_))
+		{
+			NetEndBattle(Result::ESCAPED, "あいての こうどうが おかしいので しょうぶを ちゅうしします");
+			return;
+		}
+		BeginTurn(myCmdType_, myCmdArg_);
+	}
+	else if (netWait_ == NetWait::REPLACE)
+	{
+		if (remoteRepl_.count(turn_) != 0)
+		{
+			netWait_ = NetWait::NONE;
+			FinishOnline();
+		}
+	}
+}
+
+void BattleScene::FinishOnline(void)
+{
+	// 1. この ターンの けっかを あいてと くらべる（1ターンに 1回）
+	if (turn_ > 0 && hashSentTurn_ != turn_ && result_ == Result::NONE)
+	{
+		hashSentTurn_ = turn_;
+		myHash_[turn_] = NetStateHash();
+		link_->SendLine("H" + std::to_string(turn_) + ":" + myHash_[turn_]);
+		CheckHash(turn_);
+	}
+	if (result_ != Result::NONE)
+	{
+		phase_ = Phase::END;
+		return;
+	}
+
+	// 2. かちまけ（2人で おなじ けっかに なる）
+	bool oppAlive = false;
+	for (int i = 0; i < static_cast<int>(enemyParty_.size()); i++)
+	{
+		const int hp = (i == enemyIndex_) ? enemy_.currentHp : enemyParty_[i].currentHp;
+		if (hp > 0)
+		{
+			oppAlive = true;
+		}
+	}
+	const bool myAlive = party_->HasAlive();
+	if (!myAlive || !oppAlive)
+	{
+		steps_.clear();
+		insertIdx_ = 0;
+		if (!myAlive && !oppAlive)
+		{
+			result_ = Result::ESCAPED;
+			netDraw_ = true;
+			PushSay("おたがいの モンスターが たおれた！\nこの しょうぶは ひきわけ！");
+		}
+		else if (myAlive)
+		{
+			result_ = Result::WIN;
+			AudioManager::GetInstance()->PlayBGM(SoundID::BGM_VICTORY);
+			PushSay(trainer_->name + "との しょうぶに かった！");
+		}
+		else
+		{
+			result_ = Result::LOSE;
+			PushSay(trainer_->name + "との しょうぶに まけた…");
+		}
+		StartMessages();
+		return;
+	}
+
+	// 3. ひんしの 交代（2人とも きまったら、がわ 0 → 1 の じゅんに 出す）
+	const bool myNeed = side_[PLAYER].mon->currentHp <= 0;
+	const bool oppNeed = enemy_.currentHp <= 0;
+	if ((myNeed || oppNeed) && replDoneTurn_ != turn_)
+	{
+		if (myNeed && myReplIdx_ < 0)
+		{
+			needSwitch_ = true;
+			phase_ = Phase::PARTY_SELECT;
+			for (int i = 0; i < party_->GetCount(); i++)
+			{
+				if (party_->Get(i)->currentHp > 0)
+				{
+					cursor_ = i;
+					break;
+				}
+			}
+			return;
+		}
+		if (oppNeed && remoteRepl_.count(turn_) == 0)
+		{
+			netWait_ = NetWait::REPLACE;
+			phase_ = Phase::NET_WAIT;
+			return;
+		}
+
+		const int myIdx = myNeed ? myReplIdx_ : -1;
+		const int oppIdx = oppNeed ? remoteRepl_[turn_] : -1;
+		if (oppNeed && (oppIdx < 0 || oppIdx >= static_cast<int>(enemyParty_.size())
+			|| oppIdx == enemyIndex_ || enemyParty_[oppIdx].currentHp <= 0))
+		{
+			NetEndBattle(Result::ESCAPED, "あいての こうどうが おかしいので しょうぶを ちゅうしします");
+			return;
+		}
+		replDoneTurn_ = turn_;
+		myReplIdx_ = -1;
+		remoteRepl_.erase(turn_);
+		needSwitch_ = false;
+		netWait_ = NetWait::NONE;
+
+		steps_.clear();
+		insertIdx_ = 0;
+		auto pushMine = [this, myIdx]()
+			{
+				if (myIdx >= 0)
+				{
+					Push([this, myIdx]() { SwitchPlayer(myIdx); });
+				}
+			};
+		auto pushOpp = [this, oppIdx]()
+			{
+				if (oppIdx >= 0)
+				{
+					Push([this, oppIdx]() { EnemyReplace(oppIdx); });
+				}
+			};
+		if (mySide_ == 0)
+		{
+			pushMine();
+			pushOpp();
+		}
+		else
+		{
+			pushOpp();
+			pushMine();
+		}
+		StartMessages();
+		return;
+	}
+
+	// 4. はんどう・ため技：コマンドを えらばずに すすむ（あいてには ふつうに おくる）
+	if (side_[PLAYER].recharge)
+	{
+		PlayerAct(ActionType::MOVE, SLOT_RECHARGE);
+		return;
+	}
+	if (side_[PLAYER].chargeSlot >= 0)
+	{
+		PlayerAct(ActionType::MOVE, side_[PLAYER].chargeSlot);
+		return;
+	}
+	phase_ = Phase::COMMAND;
+}
+
+void BattleScene::EnemyReplace(int index)
+{
+	enemyIndex_ = index;
+	enemy_ = enemyParty_[index];
+	SetCombatant(ENEMY, &enemy_);
+	Say(trainer_->name + "は " + enemy_.nickname + "を くりだした！");
+	StartSendOut(ENEMY);
+	Push([this]() { OnEnterField(ENEMY); });
+}
+
+void BattleScene::NetEndBattle(Result result, const std::string& text)
+{
+	steps_.clear();
+	insertIdx_ = 0;
+	needSwitch_ = false;
+	netWait_ = NetWait::NONE;
+	result_ = result;
+	if (result == Result::WIN)
+	{
+		AudioManager::GetInstance()->PlayBGM(SoundID::BGM_VICTORY);
+	}
+	phase_ = Phase::MESSAGE;
+	Say(text);
+}
+
+void BattleScene::CheckHash(int turn)
+{
+	auto mine = myHash_.find(turn);
+	auto theirs = remoteHash_.find(turn);
+	if (mine == myHash_.end() || theirs == remoteHash_.end())
+	{
+		return;		// まだ そろって いない
+	}
+	const bool same = (mine->second == theirs->second);
+	myHash_.erase(mine);
+	remoteHash_.erase(theirs);
+	if (!same && result_ == Result::NONE)
+	{
+		netDisconnected_ = true;
+		NetEndBattle(Result::ESCAPED, "つうしんの ずれが おきたので しょうぶを ちゅうしします");
+	}
+}
+
+std::string BattleScene::NetStateHash(void) const
+{
+	// がわ 0 → がわ 1 の じゅんに、HP・状態・PP・能力変化などを ならべて ハッシュに する
+	auto monText = [](const MonsterInstance& m)
+		{
+			std::string t = std::to_string(m.monsterId) + "," + std::to_string(m.currentHp) + ","
+				+ std::to_string(static_cast<int>(m.ailment)) + "," + std::to_string(m.heldItemId);
+			for (const auto& slot : m.moves)
+			{
+				t += "," + std::to_string(slot.currentPp);
+			}
+			return t + ";";
+		};
+	auto combText = [](const Combatant& c)
+		{
+			return std::to_string(c.atkRank) + "," + std::to_string(c.defRank) + "," + std::to_string(c.spdRank) + ","
+				+ std::to_string(c.spAtkRank) + "," + std::to_string(c.spDefRank) + "," + std::to_string(c.accRank) + ","
+				+ std::to_string(c.evaRank) + "," + std::to_string(c.sleepTurns) + "," + std::to_string(c.subHp) + "|";
+		};
+
+	std::string mine = "a" + std::to_string(activeIndex_) + ":" + combText(side_[PLAYER]);
+	for (int i = 0; i < party_->GetCount(); i++)
+	{
+		mine += monText(*party_->Get(i));
+	}
+	std::string opp = "a" + std::to_string(enemyIndex_) + ":" + combText(side_[ENEMY]);
+	for (int i = 0; i < static_cast<int>(enemyParty_.size()); i++)
+	{
+		opp += monText((i == enemyIndex_) ? enemy_ : enemyParty_[i]);
+	}
+	const std::string all = ((mySide_ == 0) ? mine + "#" + opp : opp + "#" + mine)
+		+ "#w" + std::to_string(static_cast<int>(weather_)) + "," + std::to_string(weatherTurns_);
+
+	// FNV-1a（64ビット）
+	unsigned long long h = 1469598103934665603ull;
+	for (unsigned char c : all)
+	{
+		h ^= c;
+		h *= 1099511628211ull;
+	}
+	char buf[17];
+	snprintf(buf, sizeof(buf), "%016llx", h);
+	return buf;
+}
+
+void BattleScene::UpdateNetSurrender(void)
+{
+	auto* input = InputManager::GetInstance();
+	if (input->IsTrgDown(KEY_INPUT_UP) || input->IsTrgDown(KEY_INPUT_DOWN))
+	{
+		surrenderCursor_ = 1 - surrenderCursor_;
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CURSOR);
+	}
+	if (input->IsTrgDown(KEY_INPUT_BACK) || input->IsTrgDown(KEY_INPUT_ESCAPE))
+	{
+		AudioManager::GetInstance()->PlaySE(SoundID::SE_CANCEL);
+		phase_ = Phase::COMMAND;
+		return;
+	}
+	if (!input->IsTrgDown(KEY_INPUT_RETURN))
+	{
+		return;
+	}
+	AudioManager::GetInstance()->PlaySE(SoundID::SE_DECIDE);
+	if (surrenderCursor_ != 0)
+	{
+		phase_ = Phase::COMMAND;
+		return;
+	}
+	link_->SendLine("Q");
+	NetEndBattle(Result::LOSE, "こうさんした…");
+}
+
+void BattleScene::DrawNetSurrender(void) const
+{
+	const unsigned int black = UiSkin::TEXT;
+	const int x1 = SX(470);
+	const int y1 = SY(270);
+	UiSkin::DrawSubWindow(x1, y1, SX(600), SY(350));
+	UiSkin::DrawSelectRow(x1 + SX(28), y1 + SY(14 + surrenderCursor_ * 30), SX(590));
+	DrawString(x1 + SX(36), y1 + SY(14), "はい", black);
+	DrawString(x1 + SX(36), y1 + SY(44), "いいえ", black);
+	UiSkin::DrawCursor(x1 + SX(14), y1 + SY(14 + surrenderCursor_ * 30));
 }

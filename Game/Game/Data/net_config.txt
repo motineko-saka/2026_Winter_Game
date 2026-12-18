@@ -1,0 +1,4 @@
+# つうしん（通信交換・通信対戦）の サーバーの アドレス
+# Render などに サーバーを おいたら、下の url= を そのアドレスに かえてください
+# （例）url=https://game-net-relay.onrender.com
+url=https://game-net-relay.onrender.com

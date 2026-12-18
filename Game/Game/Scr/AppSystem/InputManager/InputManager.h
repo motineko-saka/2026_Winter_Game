@@ -86,6 +86,10 @@ public:
 	// キーを離した時の判定
 	bool IsTrgUp(int key) const;
 
+	// 押した瞬間と、押しっぱなしで しばらく たったあと 一定間隔ごとに true
+	// （リストや ボックスの カーソル移動用。押しっぱなしで どんどん すすむ）
+	bool IsTrgRepeat(int key) const;
+
 	// そのキーだけの押下判定（W と ↑ のような「同じ意味のキーの組」を使わない）
 	// パッドのボタンも入る。ノベル（Novel.hpp）のように、キーを1つずつ見たいところで使う
 	bool IsRawNew(int key) const;
@@ -129,6 +133,7 @@ private:
 		bool keyNew;		// 現フレームの押下状態
 		bool keyTrgDown;	// 現フレームでボタンが押されたか
 		bool keyTrgUp;		// 現フレームでボタンが離されたか
+		int holdFrames = 0;	// 押しつづけている フレーム数（離すと 0）
 	};
 
 	// マウス
@@ -186,7 +191,8 @@ private:
 	// 配列の中からキー情報を取得する
 	const InputManager::Info& Find(int key) const;
 
-	// 同じ意味として扱うキーの組を返す（W と ↑、A と ←、S と ↓、D と →、スペース と エンター）
+	// 同じ意味として扱うキーの組を返す（W と ↑、A と ←、S と ↓、D と →、
+	// スペース と エンター と Z（決定）、BackSpace と X（キャンセル））
 	// 組がないキーは nullptr を返す（そのキー単体で判定する）
 	static const int* GetSameKeys(int key, int& count);
 

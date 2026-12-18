@@ -17,6 +17,7 @@
 #include "../NovelScene/NovelScene.h"
 #include "../ShopScene/ShopScene.h"
 #include "../BoxScene/BoxScene.h"
+#include "../DexScene/DexScene.h"
 #include "../DaycareScene/DaycareScene.h"
 #include "../SaveSlotScene/SaveSystem.h"
 #include "../../../AppSystem/InputManager/InputManager.h"
@@ -665,36 +666,66 @@ void GameScene::Update(void)
 		arrivalTimer_--;
 	}
 
-	// ポーズ画面を積む（ESC か TAB）
-	if (InputManager::GetInstance()->IsTrgDown(KEY_INPUT_ESCAPE)
-		|| InputManager::GetInstance()->IsTrgDown(KEY_INPUT_TAB))
-	{
-		// メニュー画面を積む（手持ち・バッグ・セーブ処理を渡す）
-		auto pause = std::make_shared<PauseScene>();
-		pause->Setup(&monsterData_, &monsterParty_, &itemData_, &inventory_,
-			[this]() { return SaveGame(); });
-		pause->SetBox(&monsterBox_);		// メニューの「ボックス」で開けるように
-		pause->SetDex(&dex_);				// メニューの「ずかん」で開けるように
-		pause->SetPlayerInfo(money_, palaceData_.SyncRosarioFlags(flags_), palaceData_.GetRequiredRosarios());
-		pause->SetPlayTime(playFrames_ / 60);	// 「トレーナー」画面の プレイじかん
+	// メニュー画面を作る（手持ち・バッグ・セーブ処理を渡す）
+	auto makePause = [this]()
 		{
-			// 「トレーナー」画面の しょうごう
-			const int masterId = palaceData_.GetGrandMasterId();
-			const int strongId = palaceData_.GetStrongId(masterId);
-			if (strongId > 0 && defeatedTrainers_.count(strongId) > 0)	{ pause->SetTitle("しんの グランドマスター"); }
-			else if (defeatedTrainers_.count(masterId) > 0)				{ pause->SetTitle("グランドマスター"); }
-		}
-		pause->SetObjective(GetObjectiveText());	// メニューに「つぎの もくてき」
-		pause->SetOnRepel([this](int steps)			// まよけの おふだ
+			auto pause = std::make_shared<PauseScene>();
+			pause->Setup(&monsterData_, &monsterParty_, &itemData_, &inventory_,
+				[this]() { return SaveGame(); });
+			pause->SetBox(&monsterBox_);		// メニューの「ボックス」で開けるように
+			pause->SetDex(&dex_);				// メニューの「ずかん」で開けるように
+			pause->SetPlayerInfo(money_, palaceData_.SyncRosarioFlags(flags_), palaceData_.GetRequiredRosarios());
+			pause->SetPlayTime(playFrames_ / 60);	// 「トレーナー」画面の プレイじかん
 			{
-				if (flags_.Get(REPEL_FLAG) > 0)
+				// 「トレーナー」画面の しょうごう
+				const int masterId = palaceData_.GetGrandMasterId();
+				const int strongId = palaceData_.GetStrongId(masterId);
+				if (strongId > 0 && defeatedTrainers_.count(strongId) > 0)	{ pause->SetTitle("しんの グランドマスター"); }
+				else if (defeatedTrainers_.count(masterId) > 0)				{ pause->SetTitle("グランドマスター"); }
+			}
+			pause->SetObjective(GetObjectiveText());	// メニューに「つぎの もくてき」
+			pause->SetOnRepel([this](int steps)			// まよけの おふだ
 				{
-					return false;
-				}
-				flags_.Set(REPEL_FLAG, steps);
-				return true;
-			});
+					if (flags_.Get(REPEL_FLAG) > 0)
+					{
+						return false;
+					}
+					flags_.Set(REPEL_FLAG, steps);
+					return true;
+				});
+			return pause;
+		};
+
+	// ポーズ画面を積む（ESC か TAB）
+	auto* input = InputManager::GetInstance();
+	if (input->IsTrgDown(KEY_INPUT_ESCAPE) || input->IsTrgDown(KEY_INPUT_TAB))
+	{
+		SceneManager::GetInstance()->PushScene(makePause());
+	}
+	// ---- ショートカット（メニューを とばして ひらく。もどると フィールドへ） ----
+	else if (input->IsTrgDown(KEY_INPUT_B) || input->IsTrgDown(KEY_INPUT_Q))		// B（パッドの LB＝Q）：バッグ
+	{
+		auto pause = makePause();
+		pause->SetStartPage(PauseScene::StartPage::BAG);
 		SceneManager::GetInstance()->PushScene(pause);
+	}
+	else if (input->IsTrgDown(KEY_INPUT_N) || input->IsTrgDown(KEY_INPUT_E))		// N（パッドの RB＝E）：てもちの モンスター
+	{
+		auto pause = makePause();
+		pause->SetStartPage(PauseScene::StartPage::PARTY);
+		SceneManager::GetInstance()->PushScene(pause);
+	}
+	else if (input->IsTrgDown(KEY_INPUT_C))		// C：ボックス
+	{
+		auto boxScene = std::make_shared<BoxScene>();
+		boxScene->Setup(&monsterData_, &monsterParty_, &monsterBox_);
+		SceneManager::GetInstance()->PushScene(boxScene);
+	}
+	else if (input->IsTrgDown(KEY_INPUT_V))		// V：ずかん
+	{
+		auto dexScene = std::make_shared<DexScene>();
+		dexScene->Setup(&monsterData_, &dex_);
+		SceneManager::GetInstance()->PushScene(dexScene);
 	}
 
 	// バトル画面に遷移

@@ -73,7 +73,7 @@ void MonsterDex::SyncCaught(const MonsterParty& party, const MonsterBox* box)
 	{
 		return;
 	}
-	for (int b = 0; b < MonsterBox::BOX_COUNT; b++)
+	for (int b = 0; b < box->GetBoxCount(); b++)
 	{
 		if (box->GetCount(b) == 0)
 		{

@@ -39,6 +39,12 @@ namespace
 		return InputManager::GetInstance()->IsTrgDown(key);
 	}
 
+	// 押しっぱなしで くりかえす（リストの カーソル移動用）
+	bool Rep(int key)
+	{
+		return InputManager::GetInstance()->IsTrgRepeat(key);
+	}
+
 	// 押されたら効果音も鳴らす（SoundTable の SE_DECIDE / SE_CANCEL / SE_CURSOR）
 	bool WithSe(bool pressed, SoundID se)
 	{
@@ -59,10 +65,10 @@ namespace
 		return WithSe(Trg(KEY_INPUT_ESCAPE) || Trg(KEY_INPUT_BACK), SoundID::SE_CANCEL);
 	}
 
-	bool IsUp(void) { return WithSe(Trg(KEY_INPUT_UP) || Trg(KEY_INPUT_W), SoundID::SE_CURSOR); }
-	bool IsDown(void) { return WithSe(Trg(KEY_INPUT_DOWN) || Trg(KEY_INPUT_S), SoundID::SE_CURSOR); }
-	bool IsLeft(void) { return WithSe(Trg(KEY_INPUT_LEFT) || Trg(KEY_INPUT_A), SoundID::SE_CURSOR); }
-	bool IsRight(void) { return WithSe(Trg(KEY_INPUT_RIGHT) || Trg(KEY_INPUT_D), SoundID::SE_CURSOR); }
+	bool IsUp(void) { return WithSe(Rep(KEY_INPUT_UP) || Rep(KEY_INPUT_W), SoundID::SE_CURSOR); }
+	bool IsDown(void) { return WithSe(Rep(KEY_INPUT_DOWN) || Rep(KEY_INPUT_S), SoundID::SE_CURSOR); }
+	bool IsLeft(void) { return WithSe(Rep(KEY_INPUT_LEFT) || Rep(KEY_INPUT_A), SoundID::SE_CURSOR); }
+	bool IsRight(void) { return WithSe(Rep(KEY_INPUT_RIGHT) || Rep(KEY_INPUT_D), SoundID::SE_CURSOR); }
 }
 
 ShopScene::ShopScene(void)
@@ -417,14 +423,12 @@ void ShopScene::ShowMessage(const std::vector<std::string>& lines, Mode returnMo
 
 void ShopScene::RefreshSellList(void)
 {
-	// バッグの中身をそのまま並べる（売れないものは灰色で見せる）
+	// バッグの中身を ポケット順・バッグの ならび順で 並べる（売れないものは灰色で見せる）
 	sellList_.clear();
-	for (const auto& pair : inventory_->GetAll())
+	for (int p = 0; p < static_cast<int>(BagPocket::COUNT); p++)
 	{
-		if (pair.second > 0 && items_->GetItem(pair.first) != nullptr)
-		{
-			sellList_.push_back(pair.first);
-		}
+		const std::vector<int> ids = inventory_->GetPocketItems(*items_, static_cast<BagPocket>(p));
+		sellList_.insert(sellList_.end(), ids.begin(), ids.end());
 	}
 }
 
@@ -555,7 +559,7 @@ void ShopScene::DrawItemList(const std::vector<int>& list, int cursor, bool sell
 			UiSkin::DrawCursor(SX(40), y);
 		}
 		DrawFormatString(SX(64), y, color, "%s", item->name.c_str());
-		DrawFormatString(SX(330), y, color, "もっている %2d", inventory_->GetCount(id));
+		DrawFormatString(SX(330), y, color, "もっている %3d", inventory_->GetCount(id));
 
 		if (sell)
 		{

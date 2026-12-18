@@ -280,7 +280,7 @@ void DebugItemScene::Draw(void)
 			const ItemMasterData* item = items_->GetItem(id);
 			DrawFormatString(90, y, UiSkin::TEXT_SUB, "%3d", id);
 			DrawString(150, y, (item != nullptr) ? item->name.c_str() : "", color);
-			DrawFormatString(640, y, (have > 0 || selected) ? color : UiSkin::TEXT_OFF, "%2dこ", have);
+			DrawFormatString(640, y, (have > 0 || selected) ? color : UiSkin::TEXT_OFF, "%3dこ", have);
 			break;
 		}
 		}

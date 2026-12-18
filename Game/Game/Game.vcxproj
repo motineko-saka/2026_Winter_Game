@@ -160,6 +160,11 @@
     <ClCompile Include="Scr\GameSystem\Object\Stage\StageManager.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\BattleScene\BattleScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\BoxScene\BoxScene.cpp" />
+    <ClCompile Include="Scr\GameSystem\Scene\NetScene\NetScene.cpp" />
+    <ClCompile Include="Scr\GameSystem\Net\NetHttp.cpp" />
+    <ClCompile Include="Scr\GameSystem\Net\NetSession.cpp" />
+    <ClCompile Include="Scr\GameSystem\Net\NetTrade.cpp" />
+    <ClCompile Include="Scr\GameSystem\Net\NetBattle.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\GameClerScene\GameClerScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\GameEndScene\GameEndScene.cpp" />
     <ClCompile Include="Scr\GameSystem\Scene\GameScene\GameScene.cpp" />
@@ -244,6 +249,14 @@
     <ClInclude Include="Scr\GameSystem\Object\Stage\StageManager.h" />
     <ClInclude Include="Scr\GameSystem\Scene\BattleScene\BattleScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\BoxScene\BoxScene.h" />
+    <ClInclude Include="Scr\GameSystem\Scene\NetScene\NetScene.h" />
+    <ClInclude Include="Scr\GameSystem\Net\NetHttp.h" />
+    <ClInclude Include="Scr\GameSystem\Net\NetSession.h" />
+    <ClInclude Include="Scr\GameSystem\Net\NetTrade.h" />
+    <ClInclude Include="Scr\GameSystem\Net\NetBattle.h" />
+    <ClInclude Include="Scr\GameSystem\Net\BattleNetLink.h" />
+    <ClInclude Include="Scr\GameSystem\Net\NetJson.h" />
+    <ClInclude Include="Scr\GameSystem\Net\NetConfig.h" />
     <ClInclude Include="Scr\GameSystem\Scene\GameClerScene\GameClerScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\GameEndScene\GameEndScene.h" />
     <ClInclude Include="Scr\GameSystem\Scene\GameScene\GameScene.h" />
